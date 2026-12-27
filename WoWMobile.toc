@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: WoW Mobile
 ## Notes: A phone for Azeroth. Other addons can add their own apps to it.
-## Version: 3.0.0-alpha9
+## Version: 3.0.0-alpha10
 ## X-License: GPL-2.0-only
 ## IconTexture: Interface\AddOns\WoWMobile\Media\icon
 ## SavedVariables: WoWMobileDB

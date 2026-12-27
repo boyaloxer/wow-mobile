@@ -90,6 +90,7 @@ Phone.Layer = layer
 ---------------------------------------------------------------------------
 -- Building it (the first time it opens)
 ---------------------------------------------------------------------------
+local CHARGE = 13.7 -- how wide a full battery's bar is
 local function buildStatus()
 	local bar = CreateFrame("Button", nil, win)
 	bar:SetFrameLevel(win:GetFrameLevel() + LEVEL.status)
@@ -104,9 +105,12 @@ local function buildStatus()
 	ph.signal, ph.battery = P.Glyph(bar, "signal", 17, "text"), P.Glyph(bar, "battery", 25, "text")
 	ph.battery:SetPoint("RIGHT", bar, "RIGHT", -30, -3)
 	ph.signal:SetPoint("RIGHT", ph.battery, "LEFT", -5, 1)
-	ph.charge = P.Fill(bar, "text", nil, "OVERLAY")
-	ph.charge:SetPoint("LEFT", ph.battery, "LEFT", 4.5, 0)
-	ph.charge:SetHeight(6.5)
+	-- the charge: a rounded bar with the same gap to the shell on every side when it is full
+	local charge = CreateFrame("Frame", nil, bar)
+	charge:SetPoint("LEFT", ph.battery, "LEFT", 4.75, 0)
+	charge:SetSize(CHARGE, 6.4)
+	charge.bar = P.Round(charge, 2, "text", nil, "OVERLAY")
+	ph.charge = charge
 	local hover = CreateFrame("Frame", nil, bar)
 	hover:SetPoint("RIGHT", bar, "RIGHT", -26, -3)
 	hover:SetSize(56, 24)
@@ -333,7 +337,7 @@ function Phone.Tick()
 	ph.ms = math.max(tonumber(home) or 0, tonumber(world) or 0)
 	ph.signal:SetAlpha(ph.ms < 150 and 1 or ph.ms < 400 and .65 or .35)
 	ph.wear = wear()
-	ph.charge:SetWidth(math.max(1.5, 16.6 * ph.wear))
+	ph.charge:SetWidth(math.max(4, CHARGE * ph.wear)) -- (4: its two round ends)
 	Phone.PaintStatus()
 	P.Emit("TICK")
 end
@@ -342,8 +346,8 @@ function Phone.PaintStatus()
 	local c = (Phone.current and (ph.k or 1) > .6 and not Phone.clear and not Phone.locked and not P.CenterShown() and not P.RecentShown()) and "text" or "white"
 	P.Paint(ph.clock, "SetTextColor", c)
 	P.Paint(ph.signal, "SetVertexColor", c)
-	P.Paint(ph.battery, "SetVertexColor", c)
-	P.Paint(ph.charge, "SetVertexColor", ph.wear and ph.wear < .2 and "danger" or c)
+	P.Paint(ph.battery, "SetVertexColor", c, .5) -- the shell steps back behind the charge
+	ph.charge.bar:SetColor(ph.wear and ph.wear < .2 and "danger" or c)
 	ph.home.fill:SetColor(c, .8)
 end
 -- a clear app (Camera) shows the game world through the glass
@@ -435,7 +439,37 @@ function Phone.Hide()
 		Phone.out = 1
 	end, "away")
 end
-function Phone.Toggle() if Phone.IsShown() then Phone.Hide() else Phone.Show() end end
+local tapped -- when a click beside the phone put it away
+function Phone.Toggle()
+	if tapped == GetTime() then return end -- the same click, on a button that takes the phone out: it stays away
+	if Phone.IsShown() then Phone.Hide() else Phone.Show() end
+end
+
+-- A click beside the phone puts it away. The click still does what it does in the game: we only hear of it.
+-- Turning the camera is a press that moves or lasts, so it doesn't count. Nor does a click that is meant for the phone: linking
+-- something with Shift, or carrying something over to it.
+local press
+local function beside(x, y)
+	local s = ph.shell:GetEffectiveScale()
+	return x < ph.shell:GetLeft() * s - 10 or x > ph.shell:GetRight() * s + 10 or y < ph.shell:GetBottom() * s - 10 or y > ph.shell:GetTop() * s + 10
+end
+P.On("GLOBAL_MOUSE_DOWN", function(button)
+	press = nil
+	if button ~= "LeftButton" or not Phone.IsShown() or not win:IsVisible() or not P.db.tapAway then return end
+	if ph.alert and ph.alert:IsShown() then return end -- it asks something
+	if IsModifierKeyDown() or GetCursorInfo() then return end
+	local x, y = GetCursorPosition()
+	if beside(x, y) then press = { x = x, y = y, at = GetTime() } end
+end)
+P.On("GLOBAL_MOUSE_UP", function(button)
+	local p = press
+	press = nil
+	if not p or button ~= "LeftButton" or not Phone.IsShown() then return end
+	local x, y = GetCursorPosition()
+	if GetTime() - p.at > .35 or math.abs(x - p.x) + math.abs(y - p.y) > 8 then return end
+	tapped = GetTime()
+	Phone.Hide()
+end)
 P.On("PLAYER_REGEN_DISABLED", function() if P.db and P.db.combatHide then Phone.Hide() end end)
 P.On("UI_SCALE_CHANGED", function() if win then Phone.ApplySize() end end)
 P.On("DISPLAY_SIZE_CHANGED", function() if win then Phone.ApplySize() end end)

@@ -268,7 +268,7 @@ def glyphs():
     def lock(c): rr(c, 5, 10.5, 14, 10, 2.6); c.fill(); c.move_to(8, 11); c.line_to(8, 8); c.arc(12, 8, 4, P, 0); c.line_to(16, 11); c.stroke()
     def signal(c):
         for i in range(4): h = 5+i*4.2; rr(c, 2+i*5.3, 20-h, 3.8, h, 1.2); c.fill()
-    def battery(c): c.set_line_width(1.5); rr(c, 1.5, 6.5, 19, 11, 3.2); c.stroke(); rr(c, 21.6, 10, 1.6, 4, .8); c.fill()
+    def battery(c): c.set_line_width(1.4); rr(c, 1.5, 6.5, 19, 11, 3.6); c.stroke(); rr(c, 21.7, 10, 1.5, 4, .75); c.fill()
     def phone(c): rr(c, 6, 2.5, 12, 19, 3); c.stroke(); line(c, (10.6, 18.6), (13.4, 18.6)); c.stroke()
     def share(c): line(c, (12, 15), (12, 3.6)); c.stroke(); line(c, (8, 7.4), (12, 3.6), (16, 7.4)); c.stroke(); line(c, (6, 11), (5, 11), (5, 20.4), (19, 20.4), (19, 11), (18, 11)); c.stroke()
     G = [("back", st(lambda c: line(c, (15, 4.5), (7.5, 12), (15, 19.5)))), ("chevron", st(lambda c: line(c, (9, 5), (16, 12), (9, 19)))), ("close", st(lambda c: (line(c, (6, 6), (18, 18)), line(c, (18, 6), (6, 18))))),

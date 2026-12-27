@@ -179,4 +179,14 @@ s = Sim(saved=ON.replace("logins=9}", "logins=9},apps={market={range='gone',bell
 s = Sim(saved=ON + C, addons=MK); s.do("P.Phone.OpenApp('market') SIM.go(1.2)"); check(s, "without the companion: samples, and it says so", "not P.apps.market.market.LIVE and SIM.find('These are sample prices, made up to try the app. Run the WoW Mobile companion on your PC for real ones.')")
 if os.path.exists("/tmp/Data.lua"): # 7,503 items, from the companion's tests
     s = Sim(saved=ON + C + "DATA=function() " + open("/tmp/Data.lua").read() + " end ", addons=MK); s.do("ms=function(f) local t=os.clock() f() return (os.clock()-t)*1000 end A=P.apps.market M=A.market a=ms(function() P.Phone.OpenApp('market') end) SIM.go(1.2) b=ms(function() A:Open('browse') end) SIM.go(.6) c=ms(function() SIM.press('Armor') end) SIM.go(.6) d=ms(function() A.db.range='1M' A.Refresh() end) e=ms(function() A.Refresh() end)"); print("ms: open %.0f, browse %.0f, category %.0f, other range %.0f, again %.0f" % tuple(s.lua.eval(k) for k in "abcde")); check(s, "a whole auction house", "M.LIVE and #M.items>7000")
+s = Sim(saved=ON); s.do("function out() return P.Phone.IsShown() end P.Phone.Show(true) SIM.go(1) local e=P.Phone.parts.shell IN={e:GetLeft()*e:GetEffectiveScale()+60, e:GetBottom()*e:GetEffectiveScale()+200}")
+s.do("SIM.tap(IN[1],IN[2]) SIM.go(.5)"); check(s, "a click on the phone leaves it out", "out()")
+s.do("SIM.tap(100,300,.1,90) SIM.go(.5) SIM.tap(100,300,.6) SIM.go(.5)"); check(s, "turning the camera leaves it out", "out()")
+s.do("SIM.shift=true SIM.tap(100,300) SIM.shift=false SIM.carry='item' SIM.tap(100,300) SIM.carry=nil SIM.go(.5)"); check(s, "so does linking or carrying something", "out()")
+s.do("P.Set('tapAway',false) SIM.tap(100,300) SIM.go(.5)"); check(s, "and it can be off", "out()"); s.do("P.Set('tapAway',true)")
+s.do("SIM.tap(100,300) SIM.click(WoWMobileMinimapButton) SIM.go(1)"); check(s, "a click beside it puts it away, on the minimap button too", "not out() and not WoWMobilePhone:IsShown()")
+s.do("SIM.tap(100,300) SIM.go(.2) SIM.click(WoWMobileMinimapButton) SIM.go(1)"); check(s, "and the button takes it out again", "out()")
+s.do("P.Phone.OpenApp('settings') SIM.go(1) SIM.find('Click away to close')"); shot(s, "60-settings")
+for w in (100, 60, 10):
+    s.do(f"GetInventoryItemDurability=function() return {w},100 end P.Phone.Tick()"); check(s, f"battery at {w}%", f"math.abs(P.Phone.parts.charge:GetWidth()-math.max(4,13.7*{w/100}))<.01"); shot(s, f"61-battery-{w}")
 check(s, "every picture and font exists"); assert not CUT or not OUT, f"words cut off: {CUT}"; print(done, "checks passed")
