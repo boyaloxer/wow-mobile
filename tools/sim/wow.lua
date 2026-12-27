@@ -116,6 +116,19 @@ function T:SetBlendMode(b) assert(({ BLEND = 1, ADD = 1, MOD = 1 })[b]) self.ble
 function T:SetRotation(a) self.rot = num(a, "SetRotation") end
 function T:AddMaskTexture(m) self.mask = m end
 SIM.files = {}
+local L = {}
+function F:CreateLine(_, layer) return region(self, "Line", L, layer) end
+function L:SetTexture(p) self.file = p end
+function L:SetThickness(n) self.th = num(n, "thickness") end
+function L:SetVertexColor(r, g, b, a) self.color = { num(r, "color"), g, b, a or 1 } end
+function L:SetStartPoint(p, rel, x, y) self.s0 = { PT[p], rel, num(x, "x"), num(y, "y") } end
+function L:SetEndPoint(p, rel, x, y) self.s1 = { PT[p], rel, num(x, "x"), num(y, "y") } end
+function L:Ends()
+	local s, o = self:EffScale(), {}
+	for _, e in ipairs({ self.s0, self.s1 }) do local l, b, r, t = e[2]:Rect() o[#o + 1] = l + (r - l) * e[1][1] + e[3] * s o[#o + 1] = b + (t - b) * e[1][2] + e[4] * s end
+	return unpack(o)
+end
+function L:Rect() if not self.s0 then return end local a, b, c, d = self:Ends() return math.min(a, c), math.min(b, d), math.max(a, c), math.max(b, d) end
 function S:SetFont(p, s) assert(num(s, "font size") > 0) self.font, self.size = p, s SIM.files[p] = true return true end
 function S:GetFont() return self.font end
 function S:SetSpacing(n) self.spacing = n end
@@ -148,6 +161,7 @@ function S:GetStringWidth() local w = 0 for _, l in ipairs(self:Lines()) do w = 
 function S:GetStringHeight() if (self.text or "") == "" then return 0 end local n = #self:Lines() return n * self.size * 1.2 + (n - 1) * (self.spacing or 0) end
 inherit(F, R) inherit(T, R) inherit(S, R) inherit(M, T)
 local BC, EC = {}, {} inherit(BC, B) inherit(BC, F) inherit(EC, E) inherit(EC, F)
+inherit(L, R)
 function CreateFrame(kind, name, parent, template)
 	SIM.seq = SIM.seq + 1
 	local class = ({ Frame = F, Button = BC, EditBox = EC, GameTooltip = F })[kind] or error("CreateFrame: " .. tostring(kind))
@@ -245,7 +259,8 @@ function SIM.draws()
 			if r.shown and r.kind ~= "Mask" and not (r.kind == "FontString" and (r.text or "") == "") and alpha * r.alpha > .004 then
 				local l, b, R_, t = r:Rect()
 				if l then
-					out[#out + 1] = { kind = r.kind, l = l, b = b, r = R_, t = t, a = alpha * r.alpha * (r.color[4] or 1), c = r.color, clip = clip, file = r.file, tc = r.tc, mask = r.mask and r.mask.file, blend = r.blend, rot = r.rot, s = r:EffScale(),
+					local e = r.kind == "Line" and { r:Ends() } or {}
+					out[#out + 1] = { x0 = e[1], y0 = e[2], x1 = e[3], y1 = e[4], th = r.th, kind = r.kind, l = l, b = b, r = R_, t = t, a = alpha * r.alpha * (r.color[4] or 1), c = r.color, clip = clip, file = r.file, tc = r.tc, mask = r.mask and r.mask.file, blend = r.blend, rot = r.rot, s = r:EffScale(),
 						lines = r.kind == "FontString" and r:Lines(), size = r.size, font = r.font, justify = r.justify, spacing = r.spacing, key = { STRATA[f.strata], f.level, r.layer, r.kind == "FontString" and 1 or 0, r.sub, r.seq } }
 				end
 			end

@@ -131,4 +131,16 @@ s = Sim(saved="WoWMobileDB={phone={welcomed=true,logins=9}}"); s.do("SIM.go(8)")
 import os
 from sim import disk
 for f in s.lua.eval("SIM.files").keys(): assert os.path.exists(disk(f)), "missing file " + f
+# Market (examples/WoWMobile_Market)
+bags = "ICON=135000 bag={[13468]=3,[14047]=212} C_Item={GetItemCount=function(id) return bag[id] or 0 end}"
+s = Sim(saved="WoWMobileDB={phone={welcomed=true,logins=9}} "+bags, addons=("WoWMobile", "WoWMobile_Market")); s.do("P.Phone.OpenApp('market') SIM.go(1.2) A=P.apps.market"); check(s, "the market opens, with what you carry", "SIM.find('What you\\'re carrying is worth') and SIM.find('You have 212') and SIM.find('Watching')"); shot(s, "30-market")
+s.do("bag={} SIM.fire('BAG_UPDATE_DELAYED') SIM.go(.2)"); check(s, "with empty bags it shows what you watch", "SIM.find('One of each item you\\'re watching')")
+s.do("SIM.press('Black Lotus') SIM.go(1) B=A.screens.item.body C=B.top.chart"); check(s, "an item opens with its chart", "C.d.hours==168 and #C.at==83"); shot(s, "31-item")
+for r in ("1D", "1W", "1M", "All"): s.do(f"SIM.press('{r}') SIM.go(.6)"); check(s, f"range {r}", f"A.db.range=='{r}' and not C.step")
+s.do("SIM.press('1M') SIM.go(.6) local l,_,r=C:Rect() SIM.cursor={(l+r)/2,300} SIM.run(C,'OnEnter') SIM.go(.1)"); check(s, "pointing at the chart reads it", "C.pointed"); shot(s, "32-point"); s.do("SIM.go(31)"); check(s, "and a refresh doesn't take it away", "C.pointed"); s.do("SIM.run(C,'OnLeave')"); check(s, "until you leave", "not C.pointed")
+s.do("SIM.press('Candles') SIM.go(.5)"); check(s, "candles", "#C.d.bars==24"); shot(s, "33-candles"); s.do("SIM.press('Line') B.scroll:ScrollTo(420,true) SIM.go(.2)"); check(s, "history by day", "SIM.find('Yesterday')"); shot(s, "34-history")
+s.do("B.scroll:ScrollTo(0,true) SIM.go(.2) bell=nil for id in pairs(A.db.bells) do bell=id end"); check(s, "no alert yet", "bell==nil")
+s.do("A.db.bells[13468]=1000000 n0=#P.notes SIM.go(61)"); check(s, "an alert comes once when the price has moved", "#P.notes==n0+1 and P.notes[1].title:find('Black Lotus') and A.db.bells[13468]>1000000"); s.do("SIM.go(61)"); check(s, "and not again", "#P.notes==n0+1")
+s.do("A:Back() SIM.go(.6) SIM.press('Browse') SIM.go(.6) SIM.press('Potions') SIM.go(.2)"); check(s, "browse by kind", "SIM.find('Healing Potion') and not SIM.find('Linen Cloth')"); shot(s, "35-browse")
+s = Sim(saved="WoWMobileDB={phone={welcomed=true,logins=9}}", addons=("WoWMobile", "WoWMobile_Market")); s.do("P.Phone.OpenApp('market') SIM.go(1.2) P.apps.market.db.watch={} P.apps.market.Refresh() SIM.go(.2)"); check(s, "nothing watched, nothing carried: still fine", "not SIM.find('Watching')")
 check(s, "every picture and font exists"); assert not CUT or not OUT, f"words cut off: {CUT}"; print(done, "checks passed")

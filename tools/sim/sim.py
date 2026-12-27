@@ -3,7 +3,7 @@ import os, sys, functools, numpy as np
 from lupa import lua51
 from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.join(HERE, "..", "..")
-PLACES = {"WoWMobile": REPO, "WoWMobile_Errands": os.path.join(REPO, "examples", "WoWMobile_Errands")}
+PLACES = {"WoWMobile_Market": os.path.join(REPO, "examples", "WoWMobile_Market"), "WoWMobile": REPO, "WoWMobile_Errands": os.path.join(REPO, "examples", "WoWMobile_Errands")}
 FONTS = os.path.join(REPO, "Media", "fonts")
 @functools.lru_cache(None)
 def font(weight, px): return ImageFont.truetype(f"{FONTS}/Inter-{weight}.ttf", px)
@@ -38,7 +38,13 @@ class Sim:
         for d in (draws or self.lua.eval("SIM.draws()")).values():
             l, t, r, b = d["l"]*k, H-d["t"]*k, d["r"]*k, H-d["b"]*k; a = d["a"]; c = [d["c"][i] for i in (1, 2, 3)]
             cl = d["clip"]; box = (cl[1]*k, H-cl[4]*k, cl[3]*k, H-cl[2]*k) if cl else (0, 0, W, H)
-            if d["kind"] == "FontString":
+            if d["kind"] == "Line":
+                import cairocffi as ca
+                x0, y0, x1, y1 = d["x0"]*k, H-d["y0"]*k, d["x1"]*k, H-d["y1"]*k; th = d["th"]*d["s"]*k; ox, oy = int(min(x0, x1)-th-2), int(min(y0, y1)-th-2)
+                sf = ca.ImageSurface(ca.FORMAT_A8, int(abs(x1-x0)+2*th+6), int(abs(y1-y0)+2*th+6)); q = ca.Context(sf); q.set_line_width(th); q.move_to(x0-ox, y0-oy); q.line_to(x1-ox, y1-oy); q.stroke(); sf.flush()
+                m = np.frombuffer(sf.get_data(), np.uint8).reshape(sf.get_height(), sf.get_stride())[:, :sf.get_width()]
+                lay = Image.new("RGBA", (m.shape[1], m.shape[0]), tuple(int(v*255) for v in c)+(255,)); lay.putalpha(Image.fromarray(m.copy())); pos = (ox, oy)
+            elif d["kind"] == "FontString":
                 px = d["size"]*d["s"]*k; w = (d["font"] or "").split("-")[-1].split(".")[0]; f = font(w if w in ("Bold", "Medium") else "Regular", max(1, round(px, 1)))
                 step = px*1.2 + (d["spacing"] or 0)*d["s"]*k; lines = list(d["lines"].values())
                 y = (t+b)/2 - (len(lines)*step-(d["spacing"] or 0)*d["s"]*k)/2
