@@ -194,6 +194,7 @@ C_Container = { GetContainerNumFreeSlots = function(b) return ({ [0] = 3, 6, 2, 
 function UnitClass() return "Mage", "MAGE" end RAID_CLASS_COLORS = { MAGE = { r = .25, g = .78, b = .92 } }
 function EnumerateFrames(f) local n = 1 if f then for i, x in ipairs(SIM.all) do if x == f then n = i + 1 end end end return SIM.all[n] end
 function GetGameTime() return SIM.hour or 12, 0 end function IsIndoors() return false end
+function GetPlayerFacing() return SIM.facing or 1 end
 function DoEmote(e) SIM.emote = e end function ToggleSheath() SIM.sheath = true end
 function IsInGroup() return SIM.group end function IsInRaid() return false end
 function debugstack() return "" end
