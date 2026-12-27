@@ -26,6 +26,16 @@ local function makeIcon(parent, app)
 	b.badge.n:SetPoint("CENTER")
 	function b:Badge()
 		local n = app.badge
+		-- a higher number pops
+		if n > (self.count or 0) and self:IsVisible() then
+			local d = self.badge
+			P.Tween(d, .34, function(t)
+				local s = math.max(.3, P.Lerp(.3, 1, t))
+				d:SetScale(s)
+				d:SetPoint("CENTER", self, "TOPRIGHT", -4 / s, -4 / s)
+			end, nil, "spring")
+		end
+		self.count = n
 		self.badge:SetShown(n > 0)
 		self.badge.n:SetText(n > 99 and "99+" or n)
 		self.badge:SetWidth(n > 99 and 32 or n > 9 and 26 or 20)
@@ -36,10 +46,10 @@ end
 
 local function toPage(n)
 	n = math.max(1, math.min(pages, n))
-	local h, from, to = ph.homeScreen, ph.homeScreen.x or 0, -(n - 1) * P.W
-	page, h.x = n, to
+	local h = ph.homeScreen
+	page = n
 	for i, d in ipairs(h.dots) do d:SetAlpha(i == n and 1 or .35) end
-	P.Tween("page", .28, function(t) h.grid:SetPoint("TOPLEFT", h, "TOPLEFT", P.Lerp(from, to, t), 0) end)
+	P.Move(h, "x", -(n - 1) * P.W, .38, function(x) h.grid:SetPoint("TOPLEFT", h, "TOPLEFT", x, 0) end, nil, "swift")
 end
 
 local function fill()
@@ -181,27 +191,68 @@ function P.BuildLock()
 	l.wall = P.Tex(l, "wall\\" .. P.db.wallpaper, "BACKGROUND", -5)
 	l.wall:SetAllPoints(l)
 	P.WallMask(l, l.wall)
-	l.glyph = P.Glyph(l, "lock", 18, "white", "OVERLAY", .85)
-	l.glyph:SetPoint("TOP", l, "TOP", 0, -64)
-	l.day = P.Text(l, "", { size = 16, weight = "medium", color = "white", justify = "CENTER" })
-	l.day:SetPoint("TOP", l, "TOP", 0, -98)
-	l.time = P.Text(l, "", { size = 78, weight = "bold", color = "white", justify = "CENTER" })
-	l.time:SetPoint("TOP", l, "TOP", 0, -120)
-	l.notes = CreateFrame("Frame", nil, l)
-	l.notes:SetPoint("TOPLEFT", l, "TOPLEFT", 16, -250)
+	-- the words and notifications move; the picture is the home screen's own, so it can stay
+	local c = CreateFrame("Frame", nil, l)
+	c:SetSize(P.W, P.H)
+	c:SetPoint("TOPLEFT")
+	l.content = c
+	l.glyph = P.Glyph(c, "lock", 18, "white", "OVERLAY", .85)
+	l.glyph:SetPoint("TOP", c, "TOP", 0, -64)
+	l.day = P.Text(c, "", { size = 16, weight = "medium", color = "white", justify = "CENTER" })
+	l.day:SetPoint("TOP", c, "TOP", 0, -98)
+	l.time = P.Text(c, "", { size = 78, weight = "bold", color = "white", justify = "CENTER" })
+	l.time:SetPoint("TOP", c, "TOP", 0, -120)
+	l.notes = CreateFrame("Frame", nil, c)
+	l.notes:SetPoint("TOPLEFT", c, "TOPLEFT", 16, -250)
 	l.notes:SetSize(328, 300)
-	l.hint = P.Text(l, "Click or swipe up to open", { size = 13, weight = "medium", color = "white", alpha = .85, justify = "CENTER" })
-	l.hint:SetPoint("BOTTOM", l, "BOTTOM", 0, 34)
-	l:SetScript("OnMouseUp", function() Phone.Unlock() end)
-	l:SetScript("OnDragStart", function() Phone.Unlock() end)
+	l.hint = P.Text(c, "Click or swipe up to open", { size = 13, weight = "medium", color = "white", alpha = .85, justify = "CENTER" })
+	l.hint:SetPoint("BOTTOM", c, "BOTTOM", 0, 34)
+	-- the screen follows the pointer; let go past a quarter of the way, or with a flick, and it opens
+	local y0, last, speed
+	local function follow(_, dt)
+		local _, y = GetCursorPosition()
+		y = y / l:GetEffectiveScale()
+		if dt > 0 then speed = P.Lerp(speed, (y - last) / dt, .4) end
+		last = y
+		l.k = math.max(0, math.min(1, (y - y0) / 300))
+		P.LockAt(l.k)
+	end
+	l:SetScript("OnDragStart", function()
+		if not Phone.locked then return end
+		P.Settle(l, "k")
+		local _, y = GetCursorPosition()
+		y0, speed = y / l:GetEffectiveScale(), 0
+		last = y0
+		l:SetScript("OnUpdate", follow)
+	end)
+	local function release()
+		local dragged = l:GetScript("OnUpdate")
+		l:SetScript("OnUpdate", nil)
+		if not Phone.locked then return end
+		if dragged and l.k < .25 and speed < 500 then return P.Move(l, "k", 0, .3, P.LockAt, nil, "spring") end
+		Phone.Unlock()
+	end
+	l:SetScript("OnMouseUp", release)
+	l:SetScript("OnDragStop", function() if l:GetScript("OnUpdate") then release() end end)
+	l:SetScript("OnHide", function() l:SetScript("OnUpdate", nil) end)
 	l:Hide()
 	Phone.locked = false
 end
+-- k: how far it is open. First the words leave, then what is under it comes, so the two never lie over each other.
+function P.LockAt(k)
+	local l, h = ph.lock, ph.homeScreen
+	local come = P.Part(k, .4, 1)
+	l.content:SetPoint("TOPLEFT", l, "TOPLEFT", 0, 170 * k)
+	l.content:SetAlpha(1 - P.Part(k, .05, .45))
+	l.wall:SetAlpha(1 - come)
+	h:SetPoint("TOPLEFT", ph.screen, "TOPLEFT", 0, -34 * (1 - come))
+	h:SetPoint("BOTTOMRIGHT", ph.screen, "BOTTOMRIGHT", 0, -34 * (1 - come))
+end
 function Phone.SetLocked(on)
-	P.EndTween("lock")
+	P.Settle(ph.lock, "k")
 	Phone.locked = on
-	ph.lock:SetPoint("TOPLEFT", ph.screen, "TOPLEFT", 0, 0)
-	ph.lock:SetPoint("BOTTOMRIGHT", ph.screen, "BOTTOMRIGHT", 0, 0)
+	ph.lock.k = on and 0 or 1
+	P.LockAt(ph.lock.k)
 	ph.lock:SetShown(on)
 	if on then P.FillLock() end
 	if Phone.win:IsShown() then Phone.PaintStatus() end
@@ -212,10 +263,7 @@ function Phone.Unlock()
 	P.Sound("unlock")
 	Phone.PaintStatus()
 	local l = ph.lock
-	P.Tween("lock", .32, function(t)
-		l:SetPoint("TOPLEFT", ph.screen, "TOPLEFT", 0, P.H * t)
-		l:SetPoint("BOTTOMRIGHT", ph.screen, "BOTTOMRIGHT", 0, P.H * t)
-	end, function() l:Hide() P.Emit("MOVED") end, "inout")
+	P.Move(l, "k", 1, .24 + .2 * (1 - (l.k or 0)), P.LockAt, function() l:Hide() P.Emit("MOVED") end, "out")
 end
 
 ---------------------------------------------------------------------------
@@ -226,16 +274,19 @@ function P.Recent(app, remove)
 	for i = #recent, 1, -1 do if recent[i] == app then table.remove(recent, i) end end
 	if not remove then table.insert(recent, 1, app) end
 end
-function P.RecentShown() return ph.recent ~= nil and ph.recent:IsShown() end
+function P.RecentShown() return ph.recent ~= nil and ph.recent.open == true end
 
 function P.BuildRecent()
 	local r = Phone.Layer("recent")
 	ph.recent, r.cards = r, {}
 	r:EnableMouse(true)
-	P.Glass(r, { .045, .045, .065 })
-	local title = P.Text(r, "Recent apps", { size = 24, weight = "bold", color = "white" })
+	r.back = P.Glass(r, { .045, .045, .065 })
+	r.inner = CreateFrame("Frame", nil, r)
+	r.inner:SetSize(P.W, P.H)
+	r.inner:SetPoint("TOPLEFT")
+	local title = P.Text(r.inner, "Recent apps", { size = 24, weight = "bold", color = "white" })
 	title:SetPoint("TOPLEFT", r, "TOPLEFT", 22, -58)
-	r.none = P.Text(r, "Nothing is open.", { size = 14, color = "white", alpha = .6 })
+	r.none = P.Text(r.inner, "Nothing is open.", { size = 14, color = "white", alpha = .6 })
 	r.none:SetPoint("TOPLEFT", r, "TOPLEFT", 22, -100)
 	r:SetScript("OnMouseUp", function() P.ToggleRecent(false) end)
 	r:Hide()
@@ -246,7 +297,7 @@ local function fillRecent()
 		local app = i <= 6 and recent[i]
 		local c = r.cards[i]
 		if app and not c then
-			c = CreateFrame("Button", nil, r)
+			c = CreateFrame("Button", nil, r.inner)
 			c:SetSize(328, 84)
 			c:SetPoint("TOPLEFT", r, "TOPLEFT", 16, -104 - (i - 1) * 94)
 			c.bg = P.Round(c, 20, "white", .12)
@@ -277,21 +328,26 @@ local function fillRecent()
 	end
 	r.none:SetShown(#recent == 0)
 end
+local function recentAt(k)
+	local r = ph.recent
+	r.back:SetAlpha(P.Part(k, 0, .55))
+	r.inner:SetAlpha(P.Part(k, .4, 1))
+	for i, c in ipairs(r.cards) do c:SetPoint("TOPLEFT", r, "TOPLEFT", 16, -104 - (i - 1) * 94 - (1 - k) * (24 + 16 * i)) end
+end
 function P.ToggleRecent(on)
 	local r = ph.recent
 	if not r then return end
-	if on == nil then on = not r:IsShown() end
-	if on == r:IsShown() then return end
+	if on == nil then on = not r.open end
+	if on == (r.open or false) then return end
+	r.open = on
 	if on then
 		P.ToggleCenter(false)
 		P.HideSecure()
 		fillRecent()
 		r:Show()
-		P.Tween("recent", .22, function(t) r:SetAlpha(t) for i, c in ipairs(r.cards) do c:SetPoint("TOPLEFT", r, "TOPLEFT", 16, -104 - (i - 1) * 94 - (1 - t) * 30 * i) end end)
+		P.Move(r, "k", 1, .34, recentAt)
 	else
-		P.EndTween("recent")
-		r:Hide()
-		P.Emit("MOVED")
+		P.Move(r, "k", 0, .2, recentAt, function() r:Hide() P.Emit("MOVED") end)
 	end
 	Phone.PaintStatus()
 end

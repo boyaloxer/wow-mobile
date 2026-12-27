@@ -4,7 +4,7 @@ local ADDON, P = ...
 
 WoWMobile = { API_VERSION = 1, UI = {} }
 P.API, P.UI = WoWMobile, WoWMobile.UI
-P.VERSION = "3.0.0-alpha5"
+P.VERSION = "3.0.0-alpha6"
 P.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 
 ---------------------------------------------------------------------------
@@ -84,6 +84,9 @@ local ease = {
 	inout = function(t) return t < .5 and 4 * t * t * t or 1 - (-2 * t + 2) ^ 3 / 2 end,
 	spring = function(t) local u = t - 1 return 1 + 2.1 * u ^ 3 + 1.1 * u ^ 2 end,
 	linear = function(t) return t end,
+	-- starts gently, arrives softly: for things that travel
+	swift = function(t) return 1 - (1 - t ^ 1.35) ^ 4 end,
+	away = function(t) return t * t * (.4 + .6 * t) end,
 }
 local function endTween(key)
 	local tw = tweens[key]
@@ -119,6 +122,28 @@ function P.Tween(key, dur, step, done, how, delay)
 	clock:Show()
 end
 function P.Lerp(a, b, t) return a + (b - a) * t end
+-- how far k is on its way from a to b, 0 to 1
+function P.Part(k, a, b) return math.max(0, math.min(1, (k - a) / (b - a))) end
+
+-- P.Move(object, "field", to, seconds, step(value), done): carries object[field] from where it is NOW. A new move for the same
+-- field takes over in mid-air: the old one is dropped (its done too), so a change of mind turns round smoothly.
+local moves = setmetatable({}, { __mode = "k" })
+local function moveKey(obj, field)
+	local m = moves[obj] or {}
+	moves[obj] = m
+	m[field] = m[field] or {}
+	return m[field]
+end
+function P.Move(obj, field, to, dur, step, done, how)
+	local key, from = moveKey(obj, field), obj[field] or 0
+	tweens[key] = nil
+	P.Tween(key, from == to and 0 or dur, function(t)
+		obj[field] = P.Lerp(from, to, t)
+		step(obj[field])
+	end, done, how)
+end
+-- puts a move at its end at once
+function P.Settle(obj, field) endTween(moveKey(obj, field)) end
 
 ---------------------------------------------------------------------------
 -- Saved data

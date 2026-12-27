@@ -23,7 +23,7 @@ function P.Finish(id)
 	return c and { c.r, c.g, c.b } or P.FINISHES.silver
 end
 local function model() return P.MODELS[P.db.model] or P.MODELS.halo end
-local LEVEL = { home = 5, host = 30, card = 110, recent = 125, alert = 140, center = 160, lock = 180, banner = 200, status = 215, bezel = 230 }
+local LEVEL = { home = 5, card = 22, host = 30, recent = 125, alert = 140, center = 160, lock = 180, status = 200, banner = 218, bezel = 230 }
 P.LEVEL = LEVEL
 local win, ph = nil, {}
 Phone.parts = ph
@@ -35,14 +35,16 @@ function Phone.Covered() return not Phone.IsShown() or Phone.locked or P.CenterS
 -- Size and place
 ---------------------------------------------------------------------------
 local function scale() return math.max(.4, UIParent:GetHeight() * .8 / (H + 24) * P.db.size) end
-local function place(dy)
+-- Phone.out: how far the phone is out, from 0 (below the edge of the game's screen) to 1
+Phone.out = 1
+local function place()
 	local s, uw, uh = win:GetScale(), UIParent:GetWidth(), UIParent:GetHeight()
 	local i = model().inset
 	local left, top, right, bottom = (W / 2 + i[1]) * s, (H / 2 + i[2]) * s, (W / 2 + i[3]) * s, (H / 2 + i[4]) * s
 	local x, y = P.db.x or uw * .76, P.db.y or uh * .5
 	x, y = math.max(left, math.min(uw - right, x)), math.max(bottom, math.min(uh - top, y))
 	win:ClearAllPoints()
-	win:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / s, (y + (dy or 0)) / s)
+	win:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / s, (y - (1 - Phone.out) * (y + top + 30)) / s)
 end
 function Phone.ApplySize()
 	if not win then return end
@@ -52,9 +54,10 @@ function Phone.ApplySize()
 end
 local function dragFrom(f)
 	f:RegisterForDrag("LeftButton")
-	f:SetScript("OnDragStart", function() P.HideSecure() Phone.busy = true win:StartMoving() end)
+	f:SetScript("OnDragStart", function() P.HideSecure() Phone.busy = true win:SetClampedToScreen(true) win:StartMoving() end)
 	f:SetScript("OnDragStop", function()
 		win:StopMovingOrSizing()
+		win:SetClampedToScreen(false) -- it has to be free to leave the screen when it is put away
 		local x, y = win:GetCenter()
 		if x then P.db.x, P.db.y = x * win:GetScale(), y * win:GetScale() end
 		Phone.busy = false
@@ -143,7 +146,6 @@ local function build()
 	win:SetSize(W, H)
 	win:SetMovable(true)
 	win:EnableMouse(true)
-	win:SetClampedToScreen(true)
 	tinsert(UISpecialFrames, "WoWMobilePhone") -- Escape puts it away
 	local shell = CreateFrame("Frame", nil, win)
 	ph.shell = shell
@@ -238,8 +240,8 @@ local function build()
 		P.HideSecure()
 		Phone.closing = false
 		Phone.awayAt = GetTime()
-		P.EndTween("phone")
-		if Phone.moving then win:StopMovingOrSizing() end
+		P.Settle(Phone, "out")
+		Phone.SettleApp()
 		local app = Phone.current
 		if app and app.onClose then P.Guard(app, "onClose", app.onClose, app) end
 		P.Emit("PHONE", false)
@@ -337,7 +339,7 @@ function Phone.Tick()
 end
 -- white over pictures, the theme's text colour over an app's page
 function Phone.PaintStatus()
-	local c = (Phone.current and not Phone.clear and not Phone.locked and not P.CenterShown() and not P.RecentShown()) and "text" or "white"
+	local c = (Phone.current and (ph.k or 1) > .6 and not Phone.clear and not Phone.locked and not P.CenterShown() and not P.RecentShown()) and "text" or "white"
 	P.Paint(ph.clock, "SetTextColor", c)
 	P.Paint(ph.signal, "SetVertexColor", c)
 	P.Paint(ph.battery, "SetVertexColor", c)
@@ -396,8 +398,16 @@ function Phone.Show(noLock)
 		end
 	end
 	if Phone.IsShown() then return end
-	P.EndTween("phone")
-	Phone.closing = false
+	local function up()
+		Phone.busy = true
+		P.Move(Phone, "out", 1, .46, place, function() Phone.busy = false P.Emit("MOVED") end, "swift")
+	end
+	if Phone.closing then -- on its way out: it turns round
+		Phone.closing = false
+		P.Sound("open")
+		return up()
+	end
+	Phone.out = 0
 	Phone.ApplySize()
 	-- the lock screen greets you after a while away; it must not cost a click every time
 	local rested = not Phone.awayAt or GetTime() - Phone.awayAt > 600
@@ -406,8 +416,7 @@ function Phone.Show(noLock)
 	Phone.Tick()
 	Phone.PaintPill()
 	P.Sound("open")
-	Phone.busy = true
-	P.Tween("phone", .3, function(t) place(-70 * (1 - t)) win:SetAlpha(math.min(1, t * 1.6)) end, function() Phone.busy = false P.Emit("MOVED") end)
+	up()
 	local app = Phone.current
 	if app then
 		if app.broken or not app.root then Phone.GoHome(true)
@@ -420,11 +429,11 @@ function Phone.Hide()
 	P.HideSecure()
 	P.Sound("close")
 	Phone.closing = true
-	P.Tween("phone", .2, function(t) place(-60 * t) win:SetAlpha(1 - t) end, function()
-		Phone.closing = false
+	P.Move(Phone, "out", 0, .24, place, function()
+		Phone.closing, Phone.busy = false, false
 		win:Hide()
-		win:SetAlpha(1)
-	end)
+		Phone.out = 1
+	end, "away")
 end
 function Phone.Toggle() if Phone.IsShown() then Phone.Hide() else Phone.Show() end end
 P.On("PLAYER_REGEN_DISABLED", function() if P.db and P.db.combatHide then Phone.Hide() end end)
@@ -441,17 +450,57 @@ end)
 ---------------------------------------------------------------------------
 -- Between home and apps
 ---------------------------------------------------------------------------
--- the card between the app's icon on the home screen and the whole screen, k from 0 to 1
-local function cardAt(app, k)
+-- An app opens out of its icon. ph.k says how far it is open: 0 is the icon, 1 the whole screen. The card is the icon's shape
+-- growing and turning into the page; the app itself shows in it, in its place, through an opening of the same size (Phone.host).
+local function openAt(app, k)
+	local c, root = ph.card, app.root
 	local x, y, size = P.IconRect(app)
-	local c = ph.card
-	c:ClearAllPoints()
-	c:SetPoint("TOPLEFT", ph.screen, "TOPLEFT", P.Lerp(x, 0, k), -P.Lerp(y, 0, k))
-	c:SetSize(P.Lerp(size, W, k), P.Lerp(size, H, k))
+	local w, h = P.Lerp(size, W, k), P.Lerp(size, H, k)
+	for _, f in ipairs({ c, Phone.host }) do
+		f:ClearAllPoints()
+		f:SetPoint("TOPLEFT", ph.screen, "TOPLEFT", P.Lerp(x, 0, k), -P.Lerp(y, 0, k))
+		f:SetSize(w, h)
+	end
 	c.bg:SetRadius(P.Lerp(13, P.Corner() + 4, k))
-	local s = P.Lerp(size, 84, k)
+	local s, turn, seen = P.Lerp(size, 96, k), P.Part(k, .3, .85), P.Part(k, .5, .92)
 	c.icon:SetSize(s, s)
+	c.icon:SetAlpha(1 - P.Part(k, .25, .6))
+	local r, g, b = P.Rgba("bg")
+	c.bg:Each("SetVertexColor", P.Lerp(app.color[1], r, turn), P.Lerp(app.color[2], g, turn), P.Lerp(app.color[3], b, turn), 1)
+	c:SetAlpha(P.Part(k, 0, .06) * (ph.toClear and 1 - seen or 1))
+	if root then root:SetAlpha(seen) end
+	ph.homeScreen:SetAlpha(1 - P.Part(k, .1, .75))
+	if (k > .6) ~= ph.over then ph.over = k > .6 Phone.PaintStatus() end
 end
+-- while it grows the card is the page's background, with its round corners
+local function backs(app, on)
+	if not app.root then return end
+	local s = app.shown
+	app.root.bg:SetShown(on and not (s and s.def.transparent))
+	if s and s.fill then s.fill:SetShown(on) end
+end
+local function grow(app, to, dur)
+	Phone.growing, Phone.busy = app, true
+	backs(app, false)
+	ph.card.icon:SetApp(app)
+	ph.card:Show()
+	ph.homeScreen:Show()
+	if app.root then app.root:Show() end
+	P.Move(ph, "k", to, dur, function(k) openAt(app, k) end, function()
+		Phone.growing, Phone.busy, ph.toClear = nil, false, nil
+		ph.card:Hide()
+		Phone.host:SetAllPoints(ph.screen)
+		backs(app, true)
+		if app.root then
+			app.root:SetAlpha(1)
+			if to == 0 then app.root:Hide() end
+		end
+		if to == 1 then ph.homeScreen:Hide() end
+		Phone.PaintStatus()
+		P.Emit("MOVED")
+	end, "swift")
+end
+function Phone.SettleApp() P.Settle(ph, "k") end
 
 local function closeOverlays()
 	P.ToggleCenter(false)
@@ -470,7 +519,9 @@ function Phone.OpenApp(id, screen, arg)
 	if not Phone.IsShown() then Phone.Show(true) end
 	if Phone.locked then Phone.SetLocked(false) end
 	closeOverlays()
-	P.EndTween("app")
+	-- its card may still be on the way home: then it turns round
+	local turned = Phone.growing == app
+	if not turned then Phone.SettleApp() end
 	if Phone.current == app and app.shown then
 		if screen then return app:Open(screen, arg) end
 		return true
@@ -489,24 +540,9 @@ function Phone.OpenApp(id, screen, arg)
 		return false
 	end
 	P.Recent(app)
-	Phone.busy = true
-	local clear = Phone.clear
-	Phone.Transparent(false)
-	ph.card.icon:SetApp(app)
-	ph.card.bg:SetColor(app.color)
-	ph.card:SetAlpha(1)
-	ph.card:Show()
-	app.root:Hide()
-	P.Tween("app", .3, function(t)
-		cardAt(app, t)
-		ph.homeScreen:SetAlpha(1 - t)
-	end, function()
-		ph.homeScreen:Hide()
-		if Phone.current ~= app or not app.root then ph.card:Hide() Phone.busy = false return end
-		Phone.Transparent(clear)
-		app.root:Show()
-		P.Tween("app", .16, function(t) ph.card:SetAlpha(1 - t) end, function() ph.card:Hide() Phone.busy = false P.Emit("MOVED") end)
-	end)
+	if not turned then ph.k = 0 end
+	ph.toClear = Phone.clear
+	grow(app, 1, .42)
 	if app.onOpen then P.Guard(app, "onOpen", app.onOpen, app) end
 	return true
 end
@@ -517,21 +553,13 @@ function Phone.GoHome(instant)
 	closeOverlays()
 	if not app then return end
 	P.HideSecure()
-	P.EndTween("app")
+	local turned = Phone.growing == app
+	if not turned then Phone.SettleApp() ph.k = 1 end
 	Phone.current = nil
-	if app.root then app.root:Hide() end
 	if app.onClose then P.Guard(app, "onClose", app.onClose, app) end
+	ph.toClear = Phone.clear
 	Phone.Transparent(false)
-	ph.homeScreen:Show()
-	ph.card.icon:SetApp(app)
-	ph.card.bg:SetColor(app.color)
-	ph.card:SetAlpha(1)
-	ph.card:Show()
-	P.Tween("app", instant and 0 or .26, function(t)
-		cardAt(app, 1 - t)
-		ph.homeScreen:SetAlpha(t)
-		ph.card:SetAlpha(math.min(1, (1 - t) * 4))
-	end, function() ph.card:Hide() end)
+	grow(app, 0, instant and 0 or .36)
 	P.Emit("MOVED")
 end
 
@@ -557,7 +585,13 @@ function Phone.Alert(o)
 	for i, b in ipairs(list) do
 		local w = n == 2 and 126 or 260
 		local btn = P.UI.Button(box, { text = b[1], width = w, height = 42, style = b.danger and "danger" or b.primary and "primary" or "soft",
-			onClick = function() a:Hide() ph.alert = nil P.Emit("MOVED") if b[2] then P.Guard(o.app, "alert", b[2]) end end })
+			onClick = function()
+				if ph.alert ~= a then return end
+				ph.alert = nil
+				P.Tween(a, .14, function(t) a:SetAlpha(1 - t) end, function() a:Hide() end)
+				P.Emit("MOVED")
+				if b[2] then P.Guard(o.app, "alert", b[2]) end
+			end })
 		if n == 2 then btn:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 14 + (i - 1) * 134, 14)
 		else btn:SetPoint("BOTTOM", box, "BOTTOM", 0, 14 + (n - i) * 50) end
 	end

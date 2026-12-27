@@ -37,6 +37,7 @@ def shapes():
     s, c = surf(128, 128); rr(c, 40, 40, 48, 48, 20); c.set_source_rgb(1, 1, 1); c.fill()
     im = toim(s); a = im.getchannel("A").filter(ImageFilter.GaussianBlur(14)); w = Image.new("RGBA", im.size, (255, 255, 255, 0)); w.putalpha(a); save(w, "shadow")
     ramp = np.zeros((128, 8, 4), np.uint8); ramp[..., :3] = 255; ramp[..., 3] = np.linspace(0, 255, 128)[:, None] ; save(Image.fromarray(ramp, "RGBA"), "fade")
+    side = np.zeros((8, 64, 4), np.uint8); side[..., :3] = 255; side[..., 3] = (np.linspace(0, 1, 64)**2*255)[None]; save(Image.fromarray(side, "RGBA"), "side")
 
 # --- the handsets. Each is two pictures for a nine-slice: the metal (gray, tinted by the finish) and the glass front ---------
 # R: outer corner, m: how thick the metal is, inset: left, top, right, bottom from the edge to the screen, r: the screen's corner

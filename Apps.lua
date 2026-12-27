@@ -62,7 +62,9 @@ function P.Stop(app)
 	app:ClearLive()
 	app:SetBadge(0)
 	if P.Phone.current == app then P.Phone.GoHome(true) end
+	P.Phone.SettleApp()
 	if app.root then app.root:Hide() end
+	app.pair = nil
 	app.root, app.screens, app.stack = nil, {}, {} -- frames can't be deleted in WoW: the old ones stay hidden
 	P.SecureDrop(app)
 	P.Recent(app, true)
@@ -116,7 +118,7 @@ end
 local function buildRoot(app)
 	if app.root then return end
 	local root = CreateFrame("Frame", nil, P.Phone.host)
-	root:SetAllPoints(P.Phone.host)
+	root:SetAllPoints(P.Phone.parts.screen) -- not the host: that is the opening the app is seen through while it grows
 	root.wmApp = app
 	root.bg = P.Glass(root, "bg") -- stays put while pages slide over it, so the round corners do too
 	root:Hide()
@@ -166,6 +168,7 @@ local function ensure(app, name)
 	if not def.transparent then
 		-- only between the status bar and the home strip: a square page may not reach the glass's round corners
 		local fill = P.Fill(s, "bg")
+		s.fill = fill
 		fill:SetPoint("TOPLEFT", s, "TOPLEFT", 0, -P.STATUS)
 		fill:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, P.HOME)
 	end
@@ -204,7 +207,7 @@ end
 
 local function shown(app, s, arg)
 	P.Guard(app, "onShow", s.def.onShow or function() end, s.body, arg)
-	app.root.bg:SetShown(not s.def.transparent)
+	if P.Phone.growing ~= app then app.root.bg:SetShown(not s.def.transparent) end
 	P.Phone.Transparent(s.def.transparent)
 	for n, b in pairs(app.root.tabs or {}) do
 		local c = n == s.name and "accent" or "sub"
@@ -214,36 +217,72 @@ local function shown(app, s, arg)
 	P.Emit("MOVED")
 end
 
+-- What gives a page depth while it slides: a shadow and a fine edge at its side, and a veil over the page it covers
+local function depth(s)
+	if s.veil then return end
+	s.veil = CreateFrame("Frame", nil, s)
+	s.veil:SetFrameLevel(s:GetFrameLevel() + 18)
+	s.veil:SetPoint("TOPLEFT", s, "TOPLEFT", 0, -P.STATUS)
+	s.veil:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, P.HOME)
+	P.Fill(s.veil, "black"):SetAllPoints(s.veil)
+	s.side = CreateFrame("Frame", nil, s)
+	s.side:SetPoint("TOPRIGHT", s, "TOPLEFT", 0, -P.STATUS)
+	s.side:SetPoint("BOTTOMRIGHT", s, "BOTTOMLEFT", 0, P.HOME)
+	s.side:SetWidth(26)
+	local shade = P.Tex(s.side, "side", "BACKGROUND")
+	shade:SetAllPoints(s.side)
+	shade:SetVertexColor(0, 0, 0, .6)
+	local line = P.Fill(s.side, "line", nil, "ARTWORK")
+	line:SetPoint("TOPRIGHT") line:SetPoint("BOTTOMRIGHT")
+	line:SetWidth(1)
+end
+-- k: how far the upper page is off to the right, 1 to 0
+local function slideAt(app, k)
+	local over, under = app.pair[1], app.pair[2]
+	over:SetPoint("TOPLEFT", app.root, "TOPLEFT", P.W * k, 0)
+	under:SetPoint("TOPLEFT", app.root, "TOPLEFT", -P.W * .3 * (1 - k), 0)
+	under.veil:SetAlpha(.45 * (1 - k))
+	over.side:SetAlpha(math.min(1, (1 - k) * 5) * math.min(1, k * 5))
+end
+
 local function swap(app, s, arg, dir)
 	local old = app.shown
 	if old == s then
 		return shown(app, s, arg)
 	end
-	P.EndTween(app)
+	local visible = old and dir ~= 0 and app.root:IsVisible()
+	local over, under = dir > 0 and s or old, dir > 0 and old or s
+	-- turning back while these two are still sliding: go on from where they are
+	local turned = visible and app.pair and app.pair[1] == over and app.pair[2] == under
+	if not turned then P.Settle(app, "slide") end
 	app.shown = s
 	if old then P.Guard(app, "onHide", old.def.onHide or function() end, old.body) end
 	s:Show()
-	local visible = old and dir ~= 0 and app.root:IsVisible()
 	P.moving = visible and app or nil -- (Secure.lua keeps its buttons away while a page slides)
 	shown(app, s, arg)
-	local over, under = dir > 0 and s or old, dir > 0 and old or s
-	if visible then
-		over:SetFrameLevel(app.root:GetFrameLevel() + 20)
-		under:SetFrameLevel(app.root:GetFrameLevel() + 1)
-	end
-	P.Tween(app, visible and .26 or 0, function(t)
-		if visible then
-			local k = dir > 0 and 1 - t or t
-			over:SetPoint("TOPLEFT", app.root, "TOPLEFT", P.W * k, 0)
-			under:SetPoint("TOPLEFT", app.root, "TOPLEFT", -P.W * .28 * (1 - k), 0)
-		else
-			s:SetPoint("TOPLEFT", app.root, "TOPLEFT", 0, 0)
-		end
-	end, function()
+	if not app.root then return end
+	if not visible then
+		s:SetPoint("TOPLEFT", app.root, "TOPLEFT", 0, 0)
+		if s.veil then s.veil:Hide() s.side:Hide() end
 		if old then old:Hide() end
+		return P.Emit("MOVED")
+	end
+	app.pair = { over, under }
+	for _, page in ipairs(app.pair) do depth(page) end
+	over:SetFrameLevel(app.root:GetFrameLevel() + 20)
+	under:SetFrameLevel(app.root:GetFrameLevel() + 1)
+	over.veil:Hide() over.side:Show()
+	under.veil:Show() under.side:Hide()
+	if not turned then app.slide = dir > 0 and 1 or 0 end
+	P.Move(app, "slide", dir > 0 and 0 or 1, .34, function(k) slideAt(app, k) end, function()
+		for _, page in ipairs(app.pair) do
+			page.veil:Hide() page.side:Hide()
+			page:SetShown(page == app.shown)
+		end
+		app.pair = nil
 		P.moving = nil
 		P.Emit("MOVED")
-	end)
+	end, "swift")
 end
 
 -- Makes the app ready to be shown on a screen. false when it broke.

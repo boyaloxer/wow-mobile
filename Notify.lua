@@ -52,14 +52,17 @@ end
 ---------------------------------------------------------------------------
 local away
 local function slide(f, key, y0, y1, point)
+	local fresh = not f:IsShown()
 	f:Show()
 	f.token = (f.token or 0) + 1
 	local token = f.token
 	local function at(y) f:SetPoint("TOP", f:GetParent(), "TOP", 0, y) end
-	P.Tween(key, .32, function(t) at(P.Lerp(y0, y1, t)) f:SetAlpha(math.min(1, t * 2)) end, nil, "spring")
+	if fresh then f.y = y0 end -- one that is up already just changes its words
+	f:SetAlpha(1)
+	P.Move(f, "y", y1, .42, at, nil, "spring")
 	P.After(5, function()
 		if f.token ~= token or not f:IsShown() then return end
-		P.Tween(key, .22, function(t) at(P.Lerp(y1, y0, t)) f:SetAlpha(1 - t) end, function() if f.token == token then f:Hide() end end)
+		P.Move(f, "y", y0, .26, at, function() f:Hide() end, "away")
 	end)
 end
 
@@ -78,6 +81,7 @@ function P.Notify(app, o)
 			local layer = Phone.Layer("banner")
 			ph.banner = noteCard(layer, true)
 			P.Shadow(ph.banner, 12, .5)
+			ph.banner:Hide()
 		end
 		ph.banner:SetNote(n)
 		slide(ph.banner, "banner", 70, -48)
@@ -86,6 +90,7 @@ function P.Notify(app, o)
 			away = noteCard(UIParent, true)
 			away:SetFrameStrata("DIALOG")
 			P.Shadow(away, 12, .5)
+			away:Hide()
 		end
 		away:SetNote(n)
 		slide(away, "away", 80, -90)
@@ -113,7 +118,7 @@ function P.FillLock()
 	end
 end
 
-function P.CenterShown() return ph.center ~= nil and ph.center:IsShown() end
+function P.CenterShown() return ph.center ~= nil and ph.center.open == true end
 
 local function fillCenter()
 	local c = ph.center
@@ -136,6 +141,12 @@ function P.BuildCenter()
 	local c = Phone.Layer("center")
 	ph.center, c.cards = c, {}
 	c:EnableMouse(true)
+	c:SetClipsChildren(true)
+	-- what is in it is uncovered as the lower edge comes down
+	local inner = CreateFrame("Frame", nil, c)
+	inner:SetSize(P.W, P.H)
+	inner:SetPoint("TOPLEFT")
+	c.inner = inner
 	P.Glass(c, { .05, .05, .08 })
 	local tiles = {
 		{ "moon", "Quiet", function() return P.db.dnd end, function() P.Set("dnd", not P.db.dnd) end },
@@ -145,9 +156,9 @@ function P.BuildCenter()
 	}
 	c.tiles = {}
 	for i, t in ipairs(tiles) do
-		local b = CreateFrame("Button", nil, c)
+		local b = CreateFrame("Button", nil, inner)
 		b:SetSize(76, 76)
-		b:SetPoint("TOPLEFT", c, "TOPLEFT", 16 + (i - 1) * 84, -58)
+		b:SetPoint("TOPLEFT", inner, "TOPLEFT", 16 + (i - 1) * 84, -58)
 		b.off, b.on = P.Round(b, 20, "white", .13), P.Round(b, 20, "accent", nil, "BORDER")
 		P.Glyph(b, t[1], 26, "white"):SetPoint("TOP", b, "TOP", 0, -14)
 		P.Text(b, t[2], { size = 11, weight = "medium", color = "white" }):SetPoint("BOTTOM", b, "BOTTOM", 0, 11)
@@ -155,23 +166,32 @@ function P.BuildCenter()
 		P.Press(b, function() t[4]() for _, x in ipairs(c.tiles) do x:Refresh() end end)
 		c.tiles[i] = b
 	end
-	P.Text(c, "Notifications", { size = 18, weight = "bold", color = "white" }):SetPoint("TOPLEFT", c, "TOPLEFT", 20, -156)
-	c.clear = P.UI.Button(c, { text = "Clear", style = "plain", width = 60, height = 30, size = 14, onClick = function() wipe(notes) P.Emit("NOTES") end })
-	c.clear:SetPoint("TOPRIGHT", c, "TOPRIGHT", -14, -152)
-	c.none = P.Text(c, "No new notifications.", { size = 14, color = "white", alpha = .55 })
-	c.none:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -192)
-	local area = CreateFrame("Frame", nil, c)
+	P.Text(inner, "Notifications", { size = 18, weight = "bold", color = "white" }):SetPoint("TOPLEFT", inner, "TOPLEFT", 20, -156)
+	c.clear = P.UI.Button(inner, { text = "Clear", style = "plain", width = 60, height = 30, size = 14, onClick = function() wipe(notes) P.Emit("NOTES") end })
+	c.clear:SetPoint("TOPRIGHT", inner, "TOPRIGHT", -14, -152)
+	c.none = P.Text(inner, "No new notifications.", { size = 14, color = "white", alpha = .55 })
+	c.none:SetPoint("TOPLEFT", inner, "TOPLEFT", 20, -192)
+	local area = CreateFrame("Frame", nil, inner)
 	area:SetSize(P.W, P.H - 190 - P.HOME)
-	area:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -190)
+	area:SetPoint("TOPLEFT", inner, "TOPLEFT", 0, -190)
 	c.scroll = P.UI.Scroll(area)
 	c:Hide()
+end
+-- k: how far it is down. Its top edge stays put, so its round corners stay in the phone's; the lower edge comes down.
+local function centerAt(k)
+	local c = ph.center
+	c:SetPoint("TOPLEFT", ph.screen, "TOPLEFT", 0, 0)
+	c:SetPoint("BOTTOMRIGHT", ph.screen, "BOTTOMRIGHT", 0, P.H - math.max(100, P.H * k))
+	c:SetAlpha(P.Part(k, 0, .12))
+	c.inner:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 14 * (1 - k)) -- no further, or it would run into the clock
+	c.inner:SetAlpha(P.Part(k, .15, .6))
 end
 function P.ToggleCenter(on)
 	local c = ph.center
 	if not c then return end
-	if on == nil then on = not c:IsShown() end
-	if on == c:IsShown() then return end
-	local function at(y) c:SetPoint("TOPLEFT", ph.screen, "TOPLEFT", 0, y) c:SetPoint("BOTTOMRIGHT", ph.screen, "BOTTOMRIGHT", 0, y) end
+	if on == nil then on = not c.open end
+	if on == (c.open or false) then return end
+	c.open = on
 	if on then
 		P.ToggleRecent(false)
 		P.HideSecure()
@@ -179,11 +199,9 @@ function P.ToggleCenter(on)
 		c:Show()
 		fillCenter()
 		if ph.banner then ph.banner:Hide() end
-		P.Tween("center", .3, function(t) at(P.H * (1 - t)) end)
+		P.Move(c, "k", 1, .44, centerAt, nil, "swift")
 	else
-		P.EndTween("center")
-		c:Hide()
-		P.Emit("MOVED")
+		P.Move(c, "k", 0, .26, centerAt, function() c:Hide() P.Emit("MOVED") end)
 	end
 	Phone.PaintStatus()
 end

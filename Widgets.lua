@@ -21,9 +21,18 @@ function UI.Box(parent, radius, colour, alpha) return P.Round(parent, radius or 
 -- a button that dims while it is pressed
 local function press(b, onClick)
 	b:RegisterForClicks("LeftButtonUp")
-	b:SetScript("OnMouseDown", function(self) self:SetAlpha(.6) end)
-	b:SetScript("OnMouseUp", function(self) self:SetAlpha(1) end)
-	b:SetScript("OnHide", function(self) self:SetAlpha(1) end)
+	-- down at once, back up softly; an app's icon also sinks a little
+	b.sunk = 0
+	local function at(k)
+		b:SetAlpha(1 - .35 * k)
+		if b.sinks then
+			b.tex:SetPoint("TOPLEFT", b, "TOPLEFT", 3.5 * k, -3.5 * k)
+			b.tex:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3.5 * k, 3.5 * k)
+		end
+	end
+	b:SetScript("OnMouseDown", function(self) P.Move(self, "sunk", 1, .07, at) end)
+	b:SetScript("OnMouseUp", function(self) P.Move(self, "sunk", 0, .22, at) end)
+	b:SetScript("OnHide", function(self) P.Move(self, "sunk", 0, 0, at) end)
 	b:SetScript("OnClick", function(self, ...)
 		P.Sound("tap")
 		run(self, "OnClick", onClick, self, ...)
@@ -208,27 +217,64 @@ function UI.Scroll(parent)
 	s.body, s.items, s.at, s.total, s.isScroll = body, {}, 0, 0, true
 	local function range() return math.max(0, s.total - s:GetHeight()) end
 	local function put(y)
-		s.at = math.max(0, math.min(range(), y))
-		body:SetPoint("TOPLEFT", s, "TOPLEFT", 0, s.at)
+		s.at = y
+		body:SetPoint("TOPLEFT", s, "TOPLEFT", 0, y)
+	end
+	local function within(y) return math.max(0, math.min(range(), y)) end
+	local function moving(on) -- (Secure.lua keeps its buttons away meanwhile)
+		if on then P.moving = s elseif P.moving == s then P.moving = nil end
+		P.Emit("MOVED")
+	end
+	local function rest()
+		s:SetScript("OnUpdate", nil)
+		s.goal = nil
+		moving(false)
 	end
 	function s:ScrollTo(y, instant)
-		local from, to = self.at, math.max(0, math.min(range(), y))
-		self.goal = to
-		P.Tween(self, instant and 0 or .22, function(t) put(P.Lerp(from, to, t)) end, function() self.goal = nil P.Emit("MOVED") end)
+		self:SetScript("OnUpdate", nil)
+		self.goal = within(y)
+		moving(true)
+		P.Move(self, "at", self.goal, instant and 0 or .3, put, rest)
 	end
 	s:SetScript("OnMouseWheel", function(self, d) self:ScrollTo((self.goal or self.at) - d * 70) end)
 	s:RegisterForDrag("LeftButton")
+	-- a drag holds the page to the pointer, more loosely past its ends. Let go, and it glides on and comes to rest.
+	local speed, last = 0, 0
 	s:SetScript("OnDragStart", function(self)
+		P.Settle(self, "at")
 		local _, y0 = GetCursorPosition()
-		local at = self.at
-		self:SetScript("OnUpdate", function()
+		local from = self.at
+		speed, last = 0, from
+		moving(true)
+		self:SetScript("OnUpdate", function(_, dt)
 			local _, y = GetCursorPosition()
-			put(at + (y - y0) / self:GetEffectiveScale())
+			local want = from + (y - y0) / self:GetEffectiveScale()
+			local held = within(want)
+			if dt > 0 then speed = P.Lerp(speed, (want - last) / dt, .35) end
+			last = want
+			put(held + (want - held) * .35)
 		end)
 	end)
-	local function stop(self) self:SetScript("OnUpdate", nil) P.Emit("MOVED") end
-	s:SetScript("OnDragStop", stop)
-	s:SetScript("OnHide", stop)
+	s:SetScript("OnDragStop", function(self)
+		if P.db.reduceMotion then put(within(self.at)) return rest() end
+		self:SetScript("OnUpdate", function(_, dt)
+			dt = math.min(dt, .05)
+			local y = self.at + speed * dt
+			local past = y - within(y)
+			if past ~= 0 then -- beyond an end: slow down hard and be drawn back
+				speed = speed * math.exp(-22 * dt)
+				y = y - past * (1 - math.exp(-11 * dt))
+			else
+				speed = speed * math.exp(-3.6 * dt)
+			end
+			put(y)
+			if math.abs(speed) < 12 and math.abs(y - within(y)) < .4 then put(within(y)) rest() end
+		end)
+	end)
+	s:SetScript("OnHide", function(self)
+		P.Settle(self, "at")
+		if self:GetScript("OnUpdate") then put(within(self.at)) rest() end
+	end)
 	function s:Layout()
 		local y = 0
 		for _, it in ipairs(self.items) do
@@ -242,7 +288,7 @@ function UI.Scroll(parent)
 		end
 		self.total = y + 20
 		body:SetHeight(math.max(1, self.total))
-		put(self.at)
+		if not self:GetScript("OnUpdate") then put(within(self.at)) end
 	end
 	function s:Add(widget, gap, left)
 		self.items[#self.items + 1] = { w = widget, gap = gap or 12, left = left or 16 }
@@ -335,10 +381,11 @@ function P.AppIcon(parent, size, kind, name)
 	f:SetSize(size, size)
 	f.tex = f:CreateTexture(nil, "ARTWORK")
 	f.tex:SetAllPoints(f)
+	f.sinks = true
 	if f.CreateMaskTexture then
 		f.mask = f:CreateMaskTexture()
 		f.mask:SetTexture(P.MEDIA .. "squircle", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-		f.mask:SetAllPoints(f)
+		f.mask:SetAllPoints(f.tex)
 		f.tex:AddMaskTexture(f.mask)
 	end
 	function f:SetApp(app)
