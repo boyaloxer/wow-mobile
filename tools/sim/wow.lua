@@ -185,6 +185,7 @@ for _, e in ipairs({ "SCREENSHOT_STARTED", "SCREENSHOT_SUCCEEDED", "SCREENSHOT_F
 ActionStatus:SetScript("OnEvent", function() SIM.captured = (SIM.captured or 0) + 1 end)
 Minimap = CreateFrame("Frame", "Minimap", UIParent) Minimap:SetSize(140, 140) Minimap:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -20, -20)
 GameTooltip = CreateFrame("GameTooltip", "GameTooltip", UIParent) GameTooltip:Hide()
+function GameTooltip:SetItemByID(id) SIM.tip = id end
 for n in ("SetOwner SetText AddLine"):gmatch("%S+") do GameTooltip[n] = function() end end
 
 -- the globals the addon uses
