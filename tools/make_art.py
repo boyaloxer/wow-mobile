@@ -195,24 +195,53 @@ def wallpapers():
     out(g, "graphite")
 
 def camera_layers():
-    y, x = np.mgrid[0:512, 0:512]/511.0*2-1; d = np.sqrt((x*.98)**2+(y*.98)**2)
-    v = np.zeros((512, 512, 4), np.uint8); r = np.random.RandomState(2); t = np.clip((d-.42)/.98, 0, 1); t = t*t*(3-2*t)
-    v[..., 3] = np.clip(t*238+r.rand(512, 512)-.5, 0, 255); save(Image.fromarray(v, "RGBA"), "cam/vignette")
+    def rgba(a, col=(255, 255, 255)): v = np.zeros(a.shape+(4,), np.uint8); v[..., :3] = col; v[..., 3] = np.clip(a*255+r.rand(*a.shape)-.5, 0, 255); return Image.fromarray(v, "RGBA")
+    r = np.random.RandomState(2); y, x = np.mgrid[0:512, 0:512]/511.0*2-1; d = np.hypot(x, y); sm = lambda t: (lambda q: q*q*(3-2*q))(np.clip(t, 0, 1))
+    save(rgba(sm((d*.98-.42)/.98)*.93, 0), "cam/vignette")
     g = r.normal(0, 1, (256, 256)); w = np.zeros((256, 256, 4), np.uint8); w[..., :3] = np.where(g > 0, 255, 0)[..., None]; w[..., 3] = np.clip(np.abs(g)*46, 0, 150); save(Image.fromarray(w, "RGBA"), "cam/grain")
-    y, x = np.mgrid[0:512, 0:512]/511.0; L = np.zeros((512, 512, 3))
-    for cx, cy, sx, sy, col, a in [(1.05, .1, .45, .55, "#ff8a3c", .85), (1.0, .55, .22, .5, "#ff4d4d", .45), (-.05, .95, .3, .35, "#ffb45e", .4)]:
-        L += np.exp(-((x-cx)/sx)**2-((y-cy)/sy)**2)[..., None]*a*np.array(hexc(col))
-    L = np.clip(L*255+r.rand(512, 512, 1)-.5, 0, 255).astype(np.uint8); save(Image.fromarray(L, "RGB").convert("RGBA"), "cam/light")
+    save(rgba(np.repeat(sm(np.linspace(0, 1, 256))[:, None], 16, 1)), "cam/ramp")
+    # light, all centred on the point it comes from
+    save(rgba(np.clip(np.exp(-(d*2.1)**2)-.012, 0, 1)), "cam/leak"); save(rgba(np.clip(.65*np.exp(-(d*3.1)**2)+.35*np.exp(-(d*11)**2)-.001, 0, 1)*sm((1-d)*6)), "cam/glow")
+    ang = np.arctan2(y, x); beams = np.zeros_like(d)
+    for _ in range(34):
+        c0, wd, am = r.rand()*2*np.pi-np.pi, .02+r.rand()**2*.13, .3+.7*r.rand(); q = np.abs((ang-c0+np.pi)%(2*np.pi)-np.pi); beams = 1-(1-beams)*(1-am*np.exp(-(q/wd)**2))
+    save(rgba(beams*np.clip(1-d, 0, 1)**1.5*sm(d*9)*.8), "cam/rays")
+    save(rgba((sm((.96-d)*5.5)*(.36+.5*sm((d-.45)*2.2)))), "cam/ghost")
+    # weather
+    y, x = np.mgrid[0:64, 0:64]/63.0*2-1; e = np.hypot(x, y); save(rgba(sm((.96-e)*1.7)), "cam/flake"); save(rgba(np.clip(.55*np.exp(-(e*2.3)**2)+.6*np.exp(-(e*5.5)**2), 0, 1)*sm((1-e)*5)), "cam/dot")
+    save(rgba(np.exp(-(x*2.2)**2)*sm((1-np.abs(y))*1.6)), "cam/streak")
+    s, c = surf(64, 64); c.translate(32, 32); c.move_to(0, 28); c.curve_to(-22, 12, -20, -18, -5, -27); c.curve_to(-2, -22, 2, -22, 5, -27); c.curve_to(20, -18, 22, 12, 0, 28)
+    g = cairo.LinearGradient(0, -28, 0, 28); g.add_color_stop_rgba(0, 1, 1, 1, 1); g.add_color_stop_rgba(1, .84, .7, .76, 1); c.set_source(g); c.fill(); save(toim(s).filter(ImageFilter.GaussianBlur(.6)), "cam/petal")
+    s, c = surf(64, 64); c.translate(32, 32); c.move_to(0, -29); c.curve_to(20, -14, 17, 12, 0, 24); c.curve_to(-17, 12, -20, -14, 0, -29); c.set_source_rgb(1, 1, 1); c.fill(); c.set_source_rgb(.62, .5, .42); c.set_line_width(2); c.move_to(0, -22); c.line_to(0, 30); c.stroke(); c.set_line_width(1.2)
+    for yy in (-10, 0, 10): c.move_to(0, yy+5); c.line_to(9, yy-3); c.move_to(0, yy+5); c.line_to(-9, yy-3)
+    c.stroke(); save(toim(s).filter(ImageFilter.GaussianBlur(.5)), "cam/leaf")
+    # fog: noise that meets itself left and right
+    fy, fx = np.meshgrid(np.fft.fftfreq(512)*512/1.0, np.fft.fftfreq(512)*512, indexing="ij"); q = np.hypot(fx, fy*.55); q[0, 0] = 1
+    fog = np.real(np.fft.ifft2(np.fft.fft2(r.normal(size=(512, 512)))*np.where(q > 60, 0, q**-1.75)))[:256]; yy = np.mgrid[0:256, 0:512][0]
+    fog = (fog-fog.min())/np.ptp(fog); save(rgba(sm((fog-.28)*1.7)*sm(yy/255*1.35)*sm((255-yy)/255*1.0+.55)*.85, (226, 232, 240)), "cam/fog")
+    # frames: one hole of a film strip, repeated; and the poster
+    s, c = surf(64, 64); c.set_source_rgb(.035, .034, .04); c.paint(); c.set_operator(cairo.OPERATOR_CLEAR); rr(c, 17, 14, 30, 36, 6); c.fill(); c.set_operator(cairo.OPERATOR_OVER); rr(c, 17, 14, 30, 36, 6); c.set_source_rgba(.95, .93, .88, .93); c.fill(); save(toim(s), "cam/film")
+    n = np.zeros((512, 1024)); 
+    for k, a in ((6, .5), (14, .28), (40, .16), (120, .1)): n += a*np.asarray(Image.fromarray((r.rand(k//2+2, k+2)*255).astype(np.uint8)).resize((1024, 512), Image.BICUBIC)).astype(float)/255
+    n = (n-n.min())/np.ptp(n); yy, xx = np.mgrid[0:512, 0:1024]; ex = np.minimum(xx, 1023-xx)/1023; ey = np.minimum(yy, 511-yy)/511; edge = np.minimum(ex*1.78, ey); burn = np.exp(-np.clip(edge+(n-.5)*.035, 0, 1)*13)
+    col = (np.array(hexc("#d9b983"))*(.78+.34*n)[..., None])*(1-burn[..., None]*.75)+np.array(hexc("#3a1c0b"))*burn[..., None]*.75
+    wob = (n-.5)*.012; X, Y = xx/1023, yy/511; inside = np.minimum(np.minimum(X-.27, .73-X)*1.78, np.minimum(Y-.215, .765-Y))+wob*.5; al = sm(-inside*260+.5); rim = np.exp(-np.clip(-inside, 0, 1)*70); col = col*(1-rim[..., None]*.55); al *= sm((edge+wob)*210-.6)
+    out = np.dstack([np.clip(col*255, 0, 255), al*255]).astype(np.uint8); save(Image.fromarray(out, "RGBA"), "cam/wanted")
     # the little scene on the filter buttons
-    n = 128; q = np.linspace(0, 1, n); sky = np.stack([np.interp(q, [0, .6], [hexc("#4a8fd0")[i], hexc("#cfe6ee")[i]]) for i in range(3)], 1)[:, None].repeat(n, 1)
+    n = 128; q = np.linspace(0, 1, n); sky = np.stack([np.interp(q, [0, .6], [hexc("#7fa6c4")[i], hexc("#f4e9d6")[i]]) for i in range(3)], 1)[:, None].repeat(n, 1)
     for f, amp, b, c0, c1 in [(1.1, .10, .50, "#7f97a8", "#93a9b2"), (1.6, .06, .66, "#5d8a4e", "#3f6b3a"), (.9, .05, .82, "#c49a5c", "#8a6236")]:
         e = b+amp*np.sin(q*2*np.pi*f+f*3); m = np.clip((q[:, None]-e[None])*n, 0, 1)[..., None]; k = np.clip((q[:, None]-e[None])*3, 0, 1)[..., None]; sky = sky*(1-m)+m*(np.array(hexc(c0))*(1-k)+np.array(hexc(c1))*k)
-    # one for each filter in Camera.lua, worked out as the game will draw it
+    # one for each filter in CameraLook.lua, worked out as the game will draw it
     import re
-    m128, c = surf(128, 128); squircle(c, 1, 1, 126); c.set_source_rgb(1, 1, 1); c.fill(); mask = toim(m128).getchannel("A"); vig = v[2::4, 2::4, 3:4]/255
-    for fid, mu, ad, rest in re.findall(r'id = "(\w+)".*?m = \{([^}]*)\}, a = \{([^}]*)\}(.*)', open(os.path.join(ROOT, "Apps", "Camera.lua")).read()):
-        g = re.search(r"vignette = ([\d.]+)", rest); im = np.clip(sky*np.array([float(x) for x in mu.split(",")])+np.array([float(x) for x in ad.split(",")]), 0, 1)*(1-vig*(float(g[1]) if g else 0)*.8)
-        im = Image.fromarray((im*255).astype(np.uint8), "RGB").convert("RGBA"); im.putalpha(mask); save(im, "cam/f_"+fid)
+    from lupa import lua51
+    src = open(os.path.join(ROOT, "Apps", "CameraLook.lua")).read(); T = lua51.LuaRuntime().execute("return "+re.search(r"cam\.FILTERS = (\{.*?\n\})", src, re.S)[1])
+    m128, c = surf(128, 128); squircle(c, 1, 1, 126); c.set_source_rgb(1, 1, 1); c.fill(); mask = toim(m128).getchannel("A"); yy, xx = np.mgrid[0:n, 0:n]/(n-1)*2-1; vig = sm((np.hypot(xx, yy)*.98-.42)/.98)[..., None]*.93
+    up = sm(1-(q/.62))[:, None, None]; dn = up[::-1]; arr = lambda t: np.array([t[1], t[2], t[3]])
+    for f in T.values():
+        im = np.clip(sky*arr(f.m)+arr(f.a), 0, 1)
+        for t, g in ((f.sky, up), (f.ground, dn)): im = im if t is None else im*(1-g*t[4])+arr(t)*g*t[4]
+        for t, g in ((f.sun, up), (f.deep, dn)): im = im if t is None else np.clip(im+arr(t)*g, 0, 1)
+        im = Image.fromarray((im*(1-vig*(f.vignette or 0))*255).astype(np.uint8), "RGB").convert("RGBA"); im.putalpha(mask); save(im, "cam/f_"+f.id)
 
 # --- glyphs: 24-unit line icons, 64 px cells in one 512 sheet ----------------------------------
 def glyphs():
@@ -257,7 +286,7 @@ def glyphs():
     G = [("back", st(lambda c: line(c, (15, 4.5), (7.5, 12), (15, 19.5)))), ("chevron", st(lambda c: line(c, (9, 5), (16, 12), (9, 19)))), ("close", st(lambda c: (line(c, (6, 6), (18, 18)), line(c, (18, 6), (6, 18))))),
          ("check", st(lambda c: line(c, (5, 12.6), (10, 17.6), (19, 7)))), ("plus", st(lambda c: (line(c, (12, 5), (12, 19)), line(c, (5, 12), (19, 12))))), ("gear", gear), ("camera", camera), ("bell", bell),
          ("moon", moon), ("sun", sun), ("flip", flip), ("timer", timer), ("palette", palette), ("image", image), ("sound", sound), ("trash", trash),
-         ("info", info), ("grid", grid), ("lock", lock), ("signal", signal), ("battery", battery), ("phone", phone), ("share", share), ("circle", st(lambda c: c.arc(12, 12, 9.2, 0, 7))), ("coin", lambda c: (c.arc(12, 12, 9, 0, 7), c.stroke(), c.arc(12, 12, 4.6, 0, 7), c.fill())), ("bag", lambda c: (rr(c, 4, 8.5, 16, 12, 3.4), c.fill(), c.arc(12, 8.5, 4, P, 0), c.stroke())), ("shield", lambda c: (c.move_to(12, 2.6), c.line_to(20, 5.6), c.curve_to(20.4, 13, 17.6, 18.4, 12, 21.4), c.curve_to(6.4, 18.4, 3.6, 13, 4, 5.6), c.close_path(), c.fill())), ("star", lambda c: ([(c.line_to if i else c.move_to)(12+(9.6 if i % 2 == 0 else 4.2)*math.sin(i*P/5), 12.6-(9.6 if i % 2 == 0 else 4.2)*math.cos(i*P/5)) for i in range(10)], c.close_path(), c.fill())), ("list", st(lambda c: [line(c, (9, y), (20, y)) or line(c, (4, y), (4.4, y)) for y in (6, 12, 18)]))]
+         ("info", info), ("grid", grid), ("lock", lock), ("signal", signal), ("battery", battery), ("phone", phone), ("share", share), ("circle", st(lambda c: c.arc(12, 12, 9.2, 0, 7))), ("coin", lambda c: (c.arc(12, 12, 9, 0, 7), c.stroke(), c.arc(12, 12, 4.6, 0, 7), c.fill())), ("bag", lambda c: (rr(c, 4, 8.5, 16, 12, 3.4), c.fill(), c.arc(12, 8.5, 4, P, 0), c.stroke())), ("shield", lambda c: (c.move_to(12, 2.6), c.line_to(20, 5.6), c.curve_to(20.4, 13, 17.6, 18.4, 12, 21.4), c.curve_to(6.4, 18.4, 3.6, 13, 4, 5.6), c.close_path(), c.fill())), ("star", lambda c: ([(c.line_to if i else c.move_to)(12+(9.6 if i % 2 == 0 else 4.2)*math.sin(i*P/5), 12.6-(9.6 if i % 2 == 0 else 4.2)*math.cos(i*P/5)) for i in range(10)], c.close_path(), c.fill())), ("cloud", lambda c: (c.arc(8, 14.5, 4.6, 0, 7), c.fill(), c.arc(13.4, 11.4, 5.8, 0, 7), c.fill(), c.arc(17.6, 15.2, 3.9, 0, 7), c.fill(), rr(c, 7, 13, 12, 6.1, 3), c.fill())), ("dice", st(lambda c: (rr(c, 4, 4, 16, 16, 4), c.stroke(), [(c.arc(px, py, 1.35, 0, 7), c.fill()) for px, py in ((8.4, 8.4), (15.6, 8.4), (12, 12), (8.4, 15.6), (15.6, 15.6))]))), ("list", st(lambda c: [line(c, (9, y), (20, y)) or line(c, (4, y), (4.4, y)) for y in (6, 12, 18)]))]
     s, c = surf(512, 512)
     for i, (n, f) in enumerate(G):
         c.save(); c.translate(i % 8*64+4, i//8*64+4); c.scale(56/24, 56/24); c.rectangle(-1, -1, 26, 26); c.clip(); c.push_group()

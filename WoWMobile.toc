@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: WoW Mobile
 ## Notes: A phone for Azeroth. Other addons can add their own apps to it.
-## Version: 3.0.0-alpha6
+## Version: 3.0.0-alpha7
 ## X-License: GPL-2.0-only
 ## IconTexture: Interface\AddOns\WoWMobile\Media\icon
 ## SavedVariables: WoWMobileDB
@@ -18,4 +18,5 @@ Notify.lua
 Secure.lua
 Launcher.lua
 Apps\Settings.lua
+Apps\CameraLook.lua
 Apps\Camera.lua

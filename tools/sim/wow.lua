@@ -113,6 +113,7 @@ function T:SetTexture(p) self.file = p if type(p) == "string" and p:find("AddOns
 function T:SetTexCoord(a, b, c, d) self.tc = { num(a, "tc"), num(b, "tc"), num(c, "tc"), num(d, "tc") } end
 function T:SetVertexColor(r, g, b, a) self.color = { num(r, "color"), num(g, "color"), num(b, "color"), a or 1 } end
 function T:SetBlendMode(b) assert(({ BLEND = 1, ADD = 1, MOD = 1 })[b]) self.blend = b end
+function T:SetRotation(a) self.rot = num(a, "SetRotation") end
 function T:AddMaskTexture(m) self.mask = m end
 SIM.files = {}
 function S:SetFont(p, s) assert(num(s, "font size") > 0) self.font, self.size = p, s SIM.files[p] = true return true end
@@ -161,7 +162,7 @@ SIM.w, SIM.h = 1365, 768
 UIParent = CreateFrame("Frame", "UIParent")
 UIParent.secure = true
 WorldFrame = CreateFrame("Frame", "WorldFrame")
-SIM.vars = { UnitNameOwn = "0", UnitNameNPC = "1", UnitNameFriendlyPlayerName = "1", UnitNamePlayerGuild = "1" }
+SIM.vars = { UnitNameOwn = "0", UnitNameNPC = "1", UnitNameFriendlyPlayerName = "1", UnitNamePlayerGuild = "1", Brightness = "50", Contrast = "55" }
 C_CVar = { GetCVar = function(n) return SIM.vars[n] end, SetCVar = function(n, v) assert(SIM.vars[n], "unknown CVar") SIM.vars[n] = v return true end }
 SIM.plates = true
 function SetUIVisibility(v) if SIM.combat and not v then SIM.errors[#SIM.errors + 1] = "SetUIVisibility(false) blocked in combat" return end SIM.plates = v end
@@ -191,9 +192,12 @@ function PlaySound() SIM.sounds = SIM.sounds + 1 end
 function GetMoney() return 12847362 end function UnitLevel() return 42 end function UnitXP() return 31000 end function UnitXPMax() return 50000 end function GetXPExhaustion() return 21000 end function GetMaxPlayerLevel() return 60 end
 C_Container = { GetContainerNumFreeSlots = function(b) return ({ [0] = 3, 6, 2, 8, 4 })[b], 0 end, GetContainerNumSlots = function() return 16 end }
 function UnitClass() return "Mage", "MAGE" end RAID_CLASS_COLORS = { MAGE = { r = .25, g = .78, b = .92 } }
+function EnumerateFrames(f) local n = 1 if f then for i, x in ipairs(SIM.all) do if x == f then n = i + 1 end end end return SIM.all[n] end
+function GetGameTime() return SIM.hour or 12, 0 end function IsIndoors() return false end
+function DoEmote(e) SIM.emote = e end function ToggleSheath() SIM.sheath = true end
 function IsInGroup() return SIM.group end function IsInRaid() return false end
 function debugstack() return "" end
-function Screenshot() SIM.shots = (SIM.shots or 0) + 1 SIM.shot = SIM.draws() SIM.shotUI, SIM.shotPlates, SIM.shotNames, SIM.shotBar = UIParent:IsVisible(), SIM.plates, SIM.vars.UnitNameNPC, P.Camera.bar:IsVisible() SIM.fire("SCREENSHOT_SUCCEEDED") end
+function Screenshot() SIM.shots = (SIM.shots or 0) + 1 SIM.shot = SIM.draws() SIM.shotUI, SIM.shotPlates, SIM.shotNames, SIM.shotBar = UIParent:IsVisible(), SIM.plates, SIM.vars.UnitNameNPC, P.Camera.bar:IsVisible() or P.Camera.handle:IsVisible() SIM.fire("SCREENSHOT_SUCCEEDED") end
 function CameraZoomIn() end function CameraZoomOut() end
 Enum = { SendAddonMessageResult = { Success = 0, AddonMessageThrottle = 3, ChannelThrottle = 8 } }
 C_ChatInfo = { RegisterAddonMessagePrefix = function() return true end, SendAddonMessage = function(...) SIM.sent[#SIM.sent + 1] = { ... } return 0 end }
@@ -241,7 +245,7 @@ function SIM.draws()
 			if r.shown and r.kind ~= "Mask" and not (r.kind == "FontString" and (r.text or "") == "") and alpha * r.alpha > .004 then
 				local l, b, R_, t = r:Rect()
 				if l then
-					out[#out + 1] = { kind = r.kind, l = l, b = b, r = R_, t = t, a = alpha * r.alpha * (r.color[4] or 1), c = r.color, clip = clip, file = r.file, tc = r.tc, mask = r.mask and r.mask.file, blend = r.blend, s = r:EffScale(),
+					out[#out + 1] = { kind = r.kind, l = l, b = b, r = R_, t = t, a = alpha * r.alpha * (r.color[4] or 1), c = r.color, clip = clip, file = r.file, tc = r.tc, mask = r.mask and r.mask.file, blend = r.blend, rot = r.rot, s = r:EffScale(),
 						lines = r.kind == "FontString" and r:Lines(), size = r.size, font = r.font, justify = r.justify, spacing = r.spacing, key = { STRATA[f.strata], f.level, r.layer, r.kind == "FontString" and 1 or 0, r.sub, r.seq } }
 				end
 			end

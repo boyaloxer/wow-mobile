@@ -54,12 +54,16 @@ class Sim:
                 if not isinstance(p, str) or "AddOns" not in p: lay = Image.new("RGBA", size, "white")
                 else:
                     s = tex(p)
-                    if p.endswith("grain"): s2 = Image.new("RGBA", (int(s.width*d["tc"][2])+1, int(s.height*d["tc"][4])+1)); [s2.paste(s, (gx, gy)) for gx in range(0, s2.width, s.width) for gy in range(0, s2.height, s.height)]; s = s2; d["tc"][2] = d["tc"][4] = 1
                     tc = [d["tc"][i] for i in (1, 2, 3, 4)]
+                    if max(tc) > 1.001 or min(tc) < -.001: # repeats
+                        nx, ny = int(np.ceil(max(tc[:2])))+1, int(np.ceil(max(tc[2:])))+1; s2 = Image.new("RGBA", (s.width*nx, s.height*ny)); [s2.paste(s, (gx*s.width, gy*s.height)) for gx in range(nx) for gy in range(ny)]; tc = [tc[0]/nx, tc[1]/nx, tc[2]/ny, tc[3]/ny]; s = s2
+                    if tc[2] > tc[3]: s = s.transpose(Image.FLIP_TOP_BOTTOM); tc[2:] = [1-tc[2], 1-tc[3]]
                     lay = s.resize(size, Image.LANCZOS if s.width*(tc[1]-tc[0]) > size[0] else Image.BICUBIC, box=(tc[0]*s.width, tc[2]*s.height, tc[1]*s.width, tc[3]*s.height))
                 if d["mask"] and "AddOns" in d["mask"]: lay.putalpha(Image.fromarray((np.asarray(lay)[..., 3].astype(float)*np.asarray(tex(d["mask"]).resize(size, Image.LANCZOS))[..., 3]/255).astype(np.uint8)))
                 arr = np.asarray(lay).astype(float); arr[..., :3] *= c; lay = Image.fromarray(arr.astype(np.uint8), "RGBA"); pos = (x0, y0)
+                if d["rot"]: lay = lay.rotate(np.degrees(d["rot"]), Image.BICUBIC, expand=True); pos = ((x0+x1-lay.width)//2, (y0+y1-lay.height)//2)
             if d["blend"] in ("MOD", "ADD"):
+                if lay.width*lay.height > 9e6 and (pos[0] < 0 or pos[1] < 0): q = (max(0, -pos[0]), max(0, -pos[1]), min(lay.width, W-pos[0]), min(lay.height, H-pos[1])); lay = lay.crop(q); pos = (pos[0]+q[0], pos[1]+q[1])
                 under = np.asarray(im.crop((pos[0], pos[1], pos[0]+lay.width, pos[1]+lay.height)).convert("RGB")).astype(float); src = np.asarray(lay).astype(float)
                 res = under*src[..., :3]/255 if d["blend"] == "MOD" else under+src[..., :3]*src[..., 3:]/255*a
                 lay = Image.fromarray(np.clip(res, 0, 255).astype(np.uint8), "RGB").convert("RGBA"); a = 1

@@ -1,8 +1,5 @@
--- Camera: a full-screen camera. The phone and the whole interface go away (as Alt-Z does), a slim bar with filters and the shutter
--- stays at the bottom, and that goes too for the moment the picture is taken. Only the world and the chosen look are in it.
---
--- WoW lets no addon read or change the picture itself. A look is made of see-through layers over the world, which a screenshot
--- does record: one that multiplies (tints, darkens), one that adds (lifts, warms), and vignette, light, grain, bars and border.
+-- Camera: a full-screen camera. The phone and the whole interface go away (as Alt-Z does), a slim bar with the shutter and what a picture
+-- can have on it (CameraLook.lua) stays at the bottom, and that goes too for the moment the picture is taken. Only the world and the chosen look are in it.
 --
 -- The one thing that must never fail is getting the interface back. restore() does that and nothing else. It runs when the camera
 -- closes, when a fight starts (the event comes just before the game locks frames), at a loading screen, on any error in here, and
@@ -10,27 +7,15 @@
 local _, P = ...
 local UI = P.UI
 local ROLL = 60
-local cam = { on = false }
-P.Camera = cam
+local cam = P.Camera
+local LOOKS = 5 -- looks of their own a player can keep
 
--- m: multiply, a: add (red, green, blue). vignette, light, grain: what the look brings along
-local FILTERS = {
-	{ id = "none", name = "Original", m = { 1, 1, 1 }, a = { 0, 0, 0 } },
-	{ id = "golden", name = "Golden", m = { 1, .85, .56 }, a = { .13, .07, 0 }, vignette = .25, light = .4 },
-	{ id = "ember", name = "Ember", m = { 1, .68, .46 }, a = { .055, .015, .05 }, vignette = .45 },
-	{ id = "frost", name = "Frost", m = { .72, .9, 1 }, a = { .04, .075, .13 }, vignette = .2 },
-	{ id = "faded", name = "Faded", m = { .74, .74, .76 }, a = { .17, .16, .17 }, grain = .25 },
-	{ id = "rose", name = "Rose", m = { 1, .82, .88 }, a = { .08, .02, .055 }, light = .2 },
-	{ id = "fel", name = "Fel", m = { .76, 1, .66 }, a = { .01, .055, 0 }, vignette = .5 },
-	{ id = "twilight", name = "Twilight", m = { .82, .7, 1 }, a = { .05, .005, .1 }, vignette = .4 },
-	{ id = "night", name = "Moonlit", m = { .36, .48, .8 }, a = { .005, .015, .055 }, vignette = .6 },
-	{ id = "drama", name = "Dramatic", m = { .74, .72, .72 }, a = { 0, 0, 0 }, vignette = 1 },
-	{ id = "tale", name = "Old Tale", m = { .74, .64, .48 }, a = { .21, .165, .095 }, vignette = .5, grain = .5 },
-}
-local EFFECTS = { { "vignette", "Vignette" }, { "light", "Light leak" }, { "grain", "Film grain" }, { "bars", "Cinema bars" }, { "border", "Border" } }
 local NAMES = { "UnitNameOwn", "UnitNameNPC", "UnitNameFriendlyPlayerName", "UnitNameFriendlyPetName", "UnitNameFriendlyGuardianName", "UnitNameFriendlyTotemName",
 	"UnitNameEnemyPlayerName", "UnitNameEnemyPetName", "UnitNameEnemyGuardianName", "UnitNameEnemyTotemName", "UnitNamePlayerGuild", "UnitNamePlayerPVPTitle",
 	"UnitNameNonCombatCreatureName", "UnitNameFriendlySpecialNPCName", "UnitNameHostleNPC", "UnitNameInteractiveNPC" }
+
+local LIGHTING = { "Brightness", "Contrast" } -- the game's own, moved while the camera is open and then put back
+local POSES = { { "WAVE", "Wave" }, { "CHEER", "Cheer" }, { "FLEX", "Flex" }, { "SALUTE", "Salute" }, { "BOW", "Bow" }, { "POINT", "Point" }, { "KNEEL", "Kneel" }, { "SIT", "Sit" }, { "SLEEP", "Sleep" }, { "DANCE", "Dance" }, { "STAND", "Stand" } }
 
 local app = P.API:RegisterApp({ id = "camera", name = "Camera", icon = P.MEDIA .. "app\\camera", color = { .95, .5, .28 }, version = P.VERSION, system = true, start = "roll",
 	launch = function() cam.Enter() end })
@@ -51,14 +36,42 @@ local function hideNames()
 	if app.db.names then return end
 	local was = {}
 	for _, n in ipairs(NAMES) do was[n] = getVar(n) end
+	for _, n in ipairs(LIGHTING) do was[n] = getVar(n) end
 	app.db.names = was
-	for n, v in pairs(was) do if v ~= "0" then setVar(n, "0") end end
+	for _, n in ipairs(NAMES) do if was[n] and was[n] ~= "0" then setVar(n, "0") end end
 end
 local function showNames()
 	local was = app.db and app.db.names
 	if not was then return end
 	for n, v in pairs(was) do setVar(n, v) end
 	app.db.names = nil
+end
+-- 0 to 1, .5 is how the player has it
+local function lighting()
+	local was = app.db.names
+	if not was then return end
+	for _, n in ipairs(LIGHTING) do
+		local base = tonumber(was[n])
+		if base then setVar(n, tostring(math.floor(math.max(0, math.min(100, base + ((cam.set[n] or .5) - .5) * 80)) + .5))) end
+	end
+end
+-- what other addons draw outside the interface (Alt-Z leaves it on the screen)
+local strays = {}
+local function hideStrays()
+	local walk = global("EnumerateFrames")
+	if not walk then return end
+	local f = walk()
+	while f do
+		if not (f.IsForbidden and f:IsForbidden()) and f:GetParent() == nil and f ~= UIParent and f ~= WorldFrame and f ~= cam.look and f ~= cam.bar and f ~= cam.top and f ~= cam.handle and f:IsShown() and f:GetAlpha() > 0 then
+			strays[f] = f:GetAlpha()
+			f:SetAlpha(0)
+		end
+		f = walk(f)
+	end
+end
+local function showStrays()
+	for f, a in pairs(strays) do if f:GetAlpha() == 0 then f:SetAlpha(a) end end
+	wipe(strays)
 end
 -- the game's "Screen Captured" in the middle of the screen
 local CAPTURED = { "SCREENSHOT_STARTED", "SCREENSHOT_SUCCEEDED", "SCREENSHOT_FAILED" }
@@ -75,80 +88,68 @@ local function restore()
 	if vis then pcall(vis, true) end
 	if not UIParent:IsShown() then UIParent:Show() end
 	pcall(showNames)
+	pcall(showStrays)
 end
 
 ---------------------------------------------------------------------------
--- The look
+-- Settings of the picture, and looks the player keeps
 ---------------------------------------------------------------------------
-local function filter() for _, f in ipairs(FILTERS) do if f.id == app.db.filter then return f end end return FILTERS[1] end
-local function mix(f, k)
-	local m, a = f.m, f.a
-	return 1 + (m[1] - 1) * k, 1 + (m[2] - 1) * k, 1 + (m[3] - 1) * k, a[1] * k, a[2] * k, a[3] * k
+local function copy(t) local o = {} for k, v in pairs(t) do o[k] = type(v) == "table" and copy(v) or v end return o end
+local FRESH = { filter = "none", strength = 1, scene = "auto", air = "none", airAmount = .5, light = {}, lightX = .8, lightY = .84, frame = "none", caption = true, fx = {}, Brightness = .5, Contrast = .5 }
+local function settings(db)
+	if type(db.set) ~= "table" then
+		db.set = copy(FRESH)
+		db.set.filter = cam.Filter(db.filter).id
+		db.set.strength = tonumber(db.strength) or 1
+	end
+	for k, v in pairs(FRESH) do if type(db.set[k]) ~= type(v) then db.set[k] = type(v) == "table" and {} or v end end
+	db.filter, db.strength, db.effects = nil, nil, nil -- (before alpha7)
+	if type(db.looks) ~= "table" then db.looks = {} end
+	cam.set = db.set
 end
-local function buildLook()
-	local w = CreateFrame("Frame", nil, nil) -- no parent: UIParent is hidden, and everything under it
-	cam.look = w
-	w:SetFrameStrata("BACKGROUND")
-	w:SetAllPoints(WorldFrame)
-	w:EnableMouse(false)
-	local function full(file, sub, blend)
-		local t = w:CreateTexture(nil, "BACKGROUND", nil, sub)
-		t:SetTexture(file == "white" and "Interface\\Buttons\\WHITE8X8" or P.MEDIA .. "cam\\" .. file)
-		t:SetBlendMode(blend)
-		t:SetAllPoints(w)
-		return t
-	end
-	w.mul, w.add = full("white", 1, "MOD"), full("white", 2, "ADD")
-	w.light, w.vignette = full("light", 3, "ADD"), full("vignette", 4, "BLEND")
-	w.grain = w:CreateTexture(nil, "BACKGROUND", nil, 5)
-	w.grain:SetTexture(P.MEDIA .. "cam\\grain", "REPEAT", "REPEAT")
-	w.grain:SetAllPoints(w)
-	w.top, w.bottom = full("white", 6, "BLEND"), full("white", 6, "BLEND")
-	for _, t in ipairs({ w.top, w.bottom }) do t:SetVertexColor(0, 0, 0, 1) end
-	w.edges = {}
-	for i, e in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
-		local t = full("white", 7, "BLEND")
-		t:SetVertexColor(.965, .955, .93, 1)
-		t:ClearAllPoints()
-		t:SetPoint(e[1], w, e[1], 0, 0)
-		t:SetPoint(e[2], w, e[2], 0, 0)
-		w.edges[i] = t
-	end
-	w:Hide()
+local function change() app.db.kept = nil cam.Paint() end -- it is no longer the kept look it came from
+local function useLook(i)
+	local look = app.db.looks[i]
+	if not look then return end
+	local scene = cam.set.scene
+	app.db.set = copy(look)
+	settings(app.db)
+	cam.set.scene, app.db.kept = scene, i
+	cam.Paint()
 end
-function cam.PaintLook()
-	local w, db = cam.look, app.db
-	local f, k = filter(), db.strength
-	local mr, mg, mb, ar, ag, ab = mix(f, k)
-	w.mul:SetVertexColor(mr, mg, mb, 1)
-	w.add:SetVertexColor(ar, ag, ab, 1)
-	-- an effect switched on by hand is at full strength; else what the filter brings
-	local function part(name) return math.max(db.effects[name] and .8 or 0, (f[name] or 0) * k) end
-	w.vignette:SetAlpha(part("vignette"))
-	w.light:SetAlpha(part("light"))
-	w.grain:SetAlpha(part("grain") * .5)
-	local W, H = w:GetWidth(), w:GetHeight()
-	w.grain:SetTexCoord(0, W / 256, 0, H / 256)
-	-- bars: the picture becomes 2.39 to 1
-	local bar = math.max(H * .06, (H - W / 2.39) / 2)
-	for _, t in ipairs({ w.top, w.bottom }) do
-		local p = t == w.top and "TOP" or "BOTTOM"
-		t:ClearAllPoints()
-		t:SetPoint(p .. "LEFT", w, p .. "LEFT", 0, 0)
-		t:SetPoint(p .. "RIGHT", w, p .. "RIGHT", 0, 0)
-		t:SetHeight(bar)
-		t:SetShown(db.effects.bars or false)
+local function keepLook()
+	local db = app.db
+	if db.kept then -- again: it is taken off
+		table.remove(db.looks, db.kept)
+		db.kept = nil
+		cam.bar.hint:SetText("Look removed.")
+	elseif #db.looks >= LOOKS then
+		cam.bar.hint:SetText("You have " .. LOOKS .. " looks. Pick one and click the star to make room.")
+	else
+		table.insert(db.looks, copy(cam.set))
+		db.kept = #db.looks
+		cam.bar.hint:SetText("Look saved. It's with the filters.")
 	end
-	for i, t in ipairs(w.edges) do
-		if i <= 2 then t:SetHeight(H * .028) else t:SetWidth(H * .028) end
-		t:SetShown(db.effects.border or false)
-	end
+	cam.Paint()
+end
+local function pick(list) return list[math.random(#list)] end
+local function shuffle()
+	local s = cam.set
+	s.filter, s.strength = cam.FILTERS[math.random(2, #cam.FILTERS)].id, .7 + math.random() * .3
+	s.air, s.airAmount = math.random() < .5 and pick(cam.AIR).id or "none", .3 + math.random() * .5
+	s.light = {}
+	if math.random() < .5 then s.light[pick(cam.LIGHT).id] = .4 + math.random() * .4 end
+	s.lightX, s.lightY = .12 + math.random() * .76, .62 + math.random() * .3
+	s.fx = { bars = math.random() < .2 or nil }
+	change()
 end
 
 ---------------------------------------------------------------------------
 -- The bar at the bottom
 ---------------------------------------------------------------------------
-local THUMB, STEP = 62, 74
+local THUMB, STEP = 58, 66
+local TABS = { { "filters", "Filters" }, { "air", "Weather" }, { "light", "Light" }, { "frames", "Frames" }, { "adjust", "Adjust" }, { "pose", "Pose" } }
+
 local function buildBar()
 	local b = CreateFrame("Frame", nil, nil)
 	cam.bar = b
@@ -156,71 +157,146 @@ local function buildBar()
 	b:SetFrameStrata("DIALOG")
 	b:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
 	b:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", 0, 0)
-	b:SetHeight(250)
+	b:SetHeight(300)
 	b:EnableMouse(false) -- a drag on the world still turns the view
 	local dark = P.Tex(b, "fade", "BACKGROUND")
 	dark:SetAllPoints(b)
-	dark:SetVertexColor(0, 0, 0, .78)
-	local mid = CreateFrame("Frame", nil, b)
-	mid:SetSize(#FILTERS * STEP, 250)
-	mid:SetPoint("BOTTOM", b, "BOTTOM", 0, 0)
-	b.mid = mid
-
-	-- filters: little pictures of what each does
-	b.filters = CreateFrame("Frame", nil, mid)
-	b.filters:SetAllPoints(mid)
-	b.thumbs = {}
-	for i, f in ipairs(FILTERS) do
-		local t = CreateFrame("Button", nil, b.filters)
-		t:SetSize(THUMB, THUMB)
-		t:SetPoint("BOTTOMLEFT", mid, "BOTTOMLEFT", (i - 1) * STEP + (STEP - THUMB) / 2, 148)
-		t.ring = P.Tex(t, "squircle", "BACKGROUND")
-		P.Paint(t.ring, "SetVertexColor", "accent")
-		t.ring:SetPoint("TOPLEFT", t, "TOPLEFT", -4, 4)
-		t.ring:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT", 4, -4)
-		local pic = P.Tex(t, "cam\\f_" .. f.id) -- drawn by tools/make_art.py from the numbers above
-		pic:SetAllPoints(t)
-		t.label = P.Text(t, f.name, { size = 11, weight = "medium", color = "white", justify = "CENTER" })
-		t.label:SetPoint("TOP", t, "BOTTOM", 0, -6)
-		P.Press(t, function() app.db.filter = f.id cam.Paint() end)
-		b.thumbs[f.id] = t
+	dark:SetVertexColor(0, 0, 0, .8)
+	b.pages, b.chips = {}, {}
+	local function page(name, width)
+		local f = CreateFrame("Frame", nil, b)
+		f:SetSize(width, 90)
+		f:SetPoint("BOTTOM", b, "BOTTOM", 0, 158)
+		f.wide = width
+		b.pages[name] = f
+		return f
 	end
-
-	-- effects: on or off, over whatever filter is chosen
-	b.effects = CreateFrame("Frame", nil, mid)
-	b.effects:SetAllPoints(mid)
-	b.chips = {}
 	local function chip(parent, text, w, fn)
 		local c = CreateFrame("Button", nil, parent)
 		c:SetSize(w, 38)
 		c.off, c.on = P.Round(c, 19, "white", .18), P.Round(c, 19, "accent", nil, "BORDER")
 		c.label = P.Text(c, text, { size = 13, weight = "medium", color = "white", justify = "CENTER" })
 		c.label:SetPoint("CENTER")
+		c.on:SetShown(false)
 		return P.Press(c, fn)
 	end
-	for i, e in ipairs(EFFECTS) do
-		local c = chip(b.effects, e[2], 116, function() app.db.effects[e[1]] = not app.db.effects[e[1]] or nil cam.Paint() end)
-		c:SetPoint("BOTTOM", mid, "BOTTOM", (i - (#EFFECTS + 1) / 2) * 126, 156)
-		b.chips[e[1]] = c
+	local function chipRow(name, list, w, fn)
+		local f = page(name, #list * (w + 10))
+		b.chips[name] = {}
+		for i, e in ipairs(list) do
+			local id, text = e.id or e[1], e.name or e[2]
+			local c = chip(f, text, w, function() fn(id) end)
+			c:SetPoint("LEFT", f, "LEFT", (i - 1) * (w + 10) + 5, -6)
+			b.chips[name][id] = c
+		end
+		return f
 	end
-	b.effects:Hide()
 
-	-- the row under it
-	b.tabs = UI.Segment(b, { width = 190, options = { { "filters", "Filters" }, { "effects", "Effects" } }, get = function() return cam.tab end, set = function(v) cam.tab = v cam.Paint() end })
-	b.tabs:SetPoint("BOTTOM", b, "BOTTOM", -230, 48)
+	-- filters: little pictures of what each does, then the player's own looks
+	local filters = page("filters", (#cam.FILTERS + LOOKS) * STEP)
+	b.thumbs, b.looks = {}, {}
+	local function thumb(i, name, fn)
+		local t = CreateFrame("Button", nil, filters)
+		t:SetSize(THUMB, THUMB)
+		t:SetPoint("TOPLEFT", filters, "TOPLEFT", (i - 1) * STEP + (STEP - THUMB) / 2, -4)
+		t.ring = P.Tex(t, "squircle", "BACKGROUND")
+		P.Paint(t.ring, "SetVertexColor", "accent")
+		t.ring:SetPoint("TOPLEFT", t, "TOPLEFT", -4, 4)
+		t.ring:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT", 4, -4)
+		t.pic = P.Tex(t, "cam\\f_none")
+		t.pic:SetAllPoints(t)
+		t.label = P.Text(t, name, { size = 10, weight = "medium", color = "white", justify = "CENTER" })
+		t.label:SetPoint("TOP", t, "BOTTOM", 0, -6)
+		return P.Press(t, fn)
+	end
+	for i, f in ipairs(cam.FILTERS) do
+		local t = thumb(i, f.name, function() cam.set.filter = f.id change() end)
+		t.pic:SetTexture(P.MEDIA .. "cam\\f_" .. f.id) -- drawn by tools/make_art.py from the numbers in CameraLook.lua
+		b.thumbs[f.id] = t
+	end
+	for i = 1, LOOKS do
+		local t = thumb(#cam.FILTERS + i, "Look " .. i, function() useLook(i) end)
+		t.star = P.Glyph(t, "star", 20, "white")
+		t.star:SetPoint("CENTER")
+		b.looks[i] = t
+	end
+
+	local none = { { id = "none", name = "None" } }
+	for _, a in ipairs(cam.AIR) do none[#none + 1] = a end
+	chipRow("air", none, 92, function(id) cam.set.air = id change() end)
+	chipRow("light", cam.LIGHT, 118, function(id)
+		local l = cam.set.light
+		-- on and chosen; chosen already: off
+		if l[id] and cam.lightPick == id then l[id] = nil else l[id] = l[id] or .6 end
+		cam.lightPick = id
+		change()
+	end)
+	local frames = chipRow("frames", cam.FRAMES, 112, function(id) cam.set.frame = id change() end)
+	frames:SetWidth(frames.wide + 122)
+	frames.wide = frames.wide + 122
+	b.caption = chip(frames, "Words", 112, function() cam.set.caption = not cam.set.caption change() end)
+	b.caption:SetPoint("LEFT", frames, "LEFT", #cam.FRAMES * 122 + 5, -6)
+	-- adjust: what goes over any filter
+	local list = {}
+	for _, n in ipairs(LIGHTING) do if getVar(n) then list[#list + 1] = { n, n, function(v) cam.set[n] = v lighting() end, function() return cam.set[n] end } end end
+	for _, e in ipairs({ { "vignette", "Vignette" }, { "grain", "Film grain" }, { "haze", "Haze" } }) do
+		list[#list + 1] = { e[1], e[2], function(v) cam.set.fx[e[1]] = v > 0 and v or nil cam.PaintLook() end, function() return cam.set.fx[e[1]] or 0 end }
+	end
+	local adjust = page("adjust", #list * 146 + 260)
+	b.sliders = {}
+	for i, e in ipairs(list) do
+		local sl = UI.Slider(adjust, { min = 0, max = 1, step = .05, width = 126, get = e[4], set = function(v) app.db.kept = nil e[3](v) end })
+		sl:SetPoint("LEFT", adjust, "LEFT", (i - 1) * 146 + 8, -14)
+		P.Text(adjust, e[2], { size = 12, weight = "medium", color = "white", alpha = .85 }):SetPoint("BOTTOMLEFT", sl, "TOPLEFT", 0, 1)
+		b.sliders[e[1]] = sl
+	end
+	b.scene = chip(adjust, "", 132, function() cam.set.scene = ({ auto = "dark", dark = "bright", bright = "auto" })[cam.set.scene] cam.Paint() end)
+	b.scene:SetPoint("LEFT", adjust, "LEFT", #list * 146 + 4, -6)
+	b.bars = chip(adjust, "Cinema bars", 112, function() cam.set.fx.bars = not cam.set.fx.bars or nil change() end)
+	b.bars:SetPoint("LEFT", b.scene, "RIGHT", 10, 0)
+	-- poses: the character's own emotes
+	local pose = chipRow("pose", POSES, 74, function(id)
+		local C, do_ = rawget(_G, "C_ChatInfo"), global("DoEmote")
+		if C and type(C.PerformEmote) == "function" then pcall(C.PerformEmote, id) elseif do_ then pcall(do_, id) end
+	end)
+	pose:SetWidth(pose.wide + 146)
+	pose.wide = pose.wide + 146
+	b.weapon = chip(pose, "Weapon in or out", 136, function() local f = global("ToggleSheath") if f then pcall(f) end end)
+	b.weapon:SetPoint("LEFT", pose, "LEFT", #POSES * 84 + 5, -6)
+
+	b.tabs = UI.Segment(b, { width = 560, options = TABS, get = function() return cam.tab end, set = function(v) cam.tab = v cam.Paint() end })
+	b.tabs:SetPoint("BOTTOM", b, "BOTTOM", 0, 116)
+
+	-- the row at the very bottom
 	b.shutter = CreateFrame("Button", nil, b)
-	b.shutter:SetSize(76, 76)
-	b.shutter:SetPoint("BOTTOM", b, "BOTTOM", 0, 26)
-	P.Circle(b.shutter, 76, "white", "BACKGROUND"):SetPoint("CENTER")
-	P.Circle(b.shutter, 67, "black", "BORDER"):SetPoint("CENTER")
-	P.Circle(b.shutter, 60, "white", "ARTWORK"):SetPoint("CENTER")
+	b.shutter:SetSize(72, 72)
+	b.shutter:SetPoint("BOTTOM", b, "BOTTOM", 0, 28)
+	P.Circle(b.shutter, 72, "white", "BACKGROUND"):SetPoint("CENTER")
+	P.Circle(b.shutter, 64, "black", "BORDER"):SetPoint("CENTER")
+	P.Circle(b.shutter, 57, "white", "ARTWORK"):SetPoint("CENTER")
 	P.Press(b.shutter, function() cam.Press() end)
+	local function round(glyph, x, tipText, fn)
+		local r = UI.IconButton(b, { glyph = glyph, size = 42, glyphSize = 21, color = "white", background = "white", backgroundAlpha = .18, onClick = fn })
+		r:SetPoint("BOTTOM", b, "BOTTOM", x, 43)
+		r:HookScript("OnEnter", function() b.hint:SetText(tipText) end) -- (the game's own tooltip is hidden with the interface)
+		return r
+	end
+	b.shuffle = round("dice", -92, "Surprise me: a random look.", shuffle)
+	b.keep = round("star", -146, "Keep this look, or remove a kept one.", keepLook)
 	b.timer = chip(b, "", 96, function() app.db.timer = ({ [0] = 3, [3] = 10, [10] = 0 })[app.db.timer] or 0 cam.Paint() end)
-	b.timer:SetPoint("BOTTOM", b, "BOTTOM", 110, 45)
-	b.strengthName = P.Text(b, "Strength", { size = 11, weight = "medium", color = "white", alpha = .75 })
-	b.strength = UI.Slider(b, { min = 0, max = 1, step = .05, width = 130, get = function() return app.db.strength end, set = function(v) app.db.strength = v cam.PaintLook() end })
-	b.strength:SetPoint("BOTTOM", b, "BOTTOM", 246, 43)
-	b.strengthName:SetPoint("BOTTOMLEFT", b.strength, "TOPLEFT", 0, -1)
+	b.timer:SetPoint("BOTTOM", b, "BOTTOM", 114, 45)
+	-- one slider for what is chosen on the page that is up: the filter, the weather, a light
+	b.amount = UI.Slider(b, { min = 0, max = 1, step = .05, width = 150, get = function()
+		if cam.tab == "air" then return cam.set.airAmount elseif cam.tab == "light" then return cam.set.light[cam.lightPick] or 0 end
+		return cam.set.strength
+	end, set = function(v)
+		app.db.kept = nil
+		if cam.tab == "air" then cam.set.airAmount = v elseif cam.tab == "light" then cam.set.light[cam.lightPick] = v else cam.set.strength = v end
+		cam.PaintLook()
+	end })
+	b.amount:SetPoint("BOTTOM", b, "BOTTOM", 262, 43)
+	b.amountName = P.Text(b, "", { size = 11, weight = "medium", color = "white", alpha = .8 })
+	b.amountName:SetPoint("BOTTOMLEFT", b.amount, "TOPLEFT", 0, -1)
 	b.pictures = UI.IconButton(b, { glyph = "image", size = 42, color = "white", background = "white", backgroundAlpha = .18, onClick = function() cam.Leave() app:Open("roll") end })
 	b.pictures:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 28, 43)
 	b.close = UI.IconButton(b, { glyph = "close", size = 42, glyphSize = 17, color = "white", background = "white", backgroundAlpha = .18, onClick = function() cam.Leave(true) end })
@@ -228,6 +304,31 @@ local function buildBar()
 	b.hint = P.Text(b, "", { size = 12, color = "white", alpha = .75, justify = "CENTER" })
 	b.hint:SetPoint("BOTTOM", b, "BOTTOM", 0, 6)
 	b:Hide()
+
+	-- where the light comes from
+	local h = CreateFrame("Button", nil, nil)
+	cam.handle = h
+	h.wmApp = app
+	h:SetFrameStrata("HIGH")
+	h:SetSize(46, 46)
+	P.Circle(h, 46, "white", "BACKGROUND", 0, .35):SetPoint("CENTER")
+	P.Circle(h, 38, "black", "BORDER", 0, .45):SetPoint("CENTER")
+	P.Glyph(h, "sun", 22, "white"):SetPoint("CENTER")
+	h:SetScript("OnMouseDown", function(self)
+		self:SetScript("OnUpdate", function()
+			local x, y = GetCursorPosition()
+			local s = self:GetEffectiveScale()
+			cam.set.lightX = math.max(0, math.min(1, x / s / cam.look:GetWidth()))
+			cam.set.lightY = math.max(0, math.min(1, y / s / cam.look:GetHeight()))
+			app.db.kept = nil
+			cam.PaintLook()
+			cam.PlaceHandle()
+		end)
+	end)
+	local function drop(self) self:SetScript("OnUpdate", nil) end
+	h:SetScript("OnMouseUp", drop)
+	h:SetScript("OnHide", drop)
+	h:Hide()
 
 	local top = CreateFrame("Frame", nil, nil) -- the countdown and the flash
 	cam.top = top
@@ -243,21 +344,54 @@ local function buildBar()
 	top.big:SetShadowColor(0, 0, 0, .5)
 	top:Hide()
 end
+
+function cam.PlaceHandle()
+	local h, s = cam.handle, cam.set
+	h:SetShown(cam.on and not cam.shooting and cam.tab == "light" and next(s.light) ~= nil)
+	h:SetPoint("CENTER", cam.look, "BOTTOMLEFT", s.lightX * cam.look:GetWidth(), s.lightY * cam.look:GetHeight())
+end
 function cam.Paint()
-	local b, db = cam.bar, app.db
+	local b, s, db = cam.bar, cam.set, app.db
 	cam.PaintLook()
 	for id, t in pairs(b.thumbs) do
-		t.ring:SetShown(id == filter().id)
-		P.Paint(t.label, "SetTextColor", "white", id == filter().id and 1 or .7)
+		local on = id == s.filter and not db.kept
+		t.ring:SetShown(on)
+		P.Paint(t.label, "SetTextColor", "white", on and 1 or .7)
 	end
-	for id, c in pairs(b.chips) do c.on:SetShown(db.effects[id] or false) end
-	b.filters:SetShown(cam.tab == "filters")
-	b.effects:SetShown(cam.tab == "effects")
+	for i, t in ipairs(b.looks) do
+		local look = db.looks[i]
+		t:SetShown(look ~= nil)
+		if look then
+			t.pic:SetTexture(P.MEDIA .. "cam\\f_" .. cam.Filter(look.filter).id)
+			t.ring:SetShown(db.kept == i)
+			P.Paint(t.label, "SetTextColor", "white", db.kept == i and 1 or .7)
+		end
+	end
+	-- the filters stay in the middle whatever number of looks follows them
+	b.pages.filters:SetWidth((#cam.FILTERS + #db.looks) * STEP)
+	for id, c in pairs(b.chips.air) do c.on:SetShown(s.air == id) end
+	for id, c in pairs(b.chips.light) do c.on:SetShown(s.light[id] ~= nil) c.on:SetAlpha(cam.lightPick == id and 1 or .55) end
+	for id, c in pairs(b.chips.frames) do c.on:SetShown(s.frame == id) end
+	b.caption.on:SetShown(s.caption)
+	b.caption:SetShown(s.frame ~= "none" and s.frame ~= "border")
+	for name, p in pairs(b.pages) do p:SetShown(cam.tab == name) end
+	for _, sl in pairs(b.sliders) do sl:Refresh() end
+	b.bars.on:SetShown(s.fx.bars or false)
+	b.scene.label:SetText(({ auto = "Scene: auto", dark = "Scene: dark", bright = "Scene: bright" })[s.scene])
 	b.timer.label:SetText(db.timer == 0 and "Timer off" or "Timer " .. db.timer .. "s")
 	b.timer.on:SetShown(db.timer > 0)
-	local original = filter().id == "none"
-	b.strength:SetShown(not original)
-	b.strengthName:SetShown(not original)
+	P.Paint(b.keep.glyph, "SetVertexColor", db.kept and "warn" or "white")
+	local name
+	if cam.tab == "filters" then name = s.filter ~= "none" and "Filter strength"
+	elseif cam.tab == "air" then name = s.air ~= "none" and "How much"
+	elseif cam.tab == "light" then
+		for _, l in ipairs(cam.LIGHT) do if l.id == cam.lightPick and s.light[l.id] then name = l.name .. " strength" end end
+	end
+	b.amount:SetShown(name and true or false)
+	b.amountName:SetShown(name and true or false)
+	if name then b.amountName:SetText(name) b.amount:Refresh() end
+	lighting()
+	cam.PlaceHandle()
 end
 
 ---------------------------------------------------------------------------
@@ -275,28 +409,28 @@ function cam.Leave(back)
 	restore()
 	pcall(stopCountdown)
 	P.EndTween("flash")
-	for _, f in ipairs({ cam.look or false, cam.bar or false, cam.top or false }) do if f then f:Hide() end end
+	for _, f in ipairs({ cam.look or false, cam.bar or false, cam.top or false, cam.handle or false }) do if f then f:Hide() end end
 	-- the text of the last picture must not come up now
 	P.After(1, function() if not cam.on then captured(true) end end)
 	if back then P.Phone.Show(true) end
 end
 
 local function enter()
-	if not cam.bar then buildLook() buildBar() end
+	if not cam.look then cam.BuildLook() end
+	if not cam.bar then buildBar() end
 	local s = UIParent:GetEffectiveScale()
-	for _, f in ipairs({ cam.look, cam.bar, cam.top }) do f:SetScale(s) end
+	for _, f in ipairs({ cam.look, cam.bar, cam.top, cam.handle }) do f:SetScale(s) end
 	-- everything must fit across the screen
-	local fit = math.min(1, UIParent:GetWidth() / (#FILTERS * STEP + 40))
-	cam.bar.mid:SetScale(fit)
+	for _, p in pairs(cam.bar.pages) do p:SetScale(math.min(1, (UIParent:GetWidth() - 30) / p.wide)) end
 	cam.tab = "filters"
 	cam.bar.tabs:Refresh()
-	cam.bar.strength:Refresh()
 	cam.on = true
 	UIParent:Hide()
 	local vis = global("SetUIVisibility") -- nameplates
 	if vis then pcall(vis, false) end
 	hideNames()
 	captured(false)
+	hideStrays()
 	cam.look:Show()
 	cam.top:Show()
 	cam.bar:Show()
@@ -328,9 +462,10 @@ local function finished(ok)
 	cam.shooting = nil
 	if not cam.on then return end
 	cam.bar:Show()
+	cam.PlaceHandle()
 	if not ok then return cam.bar.hint:SetText("The game didn't take that one. Try again in a moment.") end
 	local roll = app.db.roll
-	table.insert(roll, 1, { t = time(), zone = P.Readable(GetZoneText()) or "", sub = P.Readable(GetSubZoneText()) or "", who = P.Readable(UnitName("player")) or "", look = filter().id ~= "none" and filter().name or nil })
+	table.insert(roll, 1, { t = time(), zone = P.Readable(GetZoneText()) or "", sub = P.Readable(GetSubZoneText()) or "", who = P.Readable(UnitName("player")) or "", look = cam.set.filter ~= "none" and cam.Filter(cam.set.filter).name or nil })
 	if #roll > ROLL then roll[ROLL + 1] = nil end
 	cam.bar.hint:SetText("Saved to your Screenshots folder.")
 	cam.top.flash:Show()
@@ -345,6 +480,8 @@ local function shoot()
 	P.EndTween("flash")
 	P.EndTween("camera")
 	cam.bar:Hide()
+	cam.handle:Hide()
+	pcall(hideStrays) -- some may have come up since
 	pcall(GameTooltip.Hide, GameTooltip)
 	-- a few frames later, so the bar has really left the screen
 	P.After(.12, function() if cam.shooting == this and not pcall(take) then finished(false) end end)
@@ -369,8 +506,8 @@ app.onStop = function() if cam.on then cam.Leave() end end
 app.onInit = function()
 	local db = app.db
 	if type(db.roll) ~= "table" then db.roll = {} end
-	if type(db.effects) ~= "table" then db.effects = {} end
-	db.filter, db.strength, db.timer = db.filter or "none", tonumber(db.strength) or 1, tonumber(db.timer) or 0
+	settings(db)
+	db.timer = tonumber(db.timer) or 0
 	showNames() -- the game closed with the camera open last time
 	app:RegisterEvent("SCREENSHOT_SUCCEEDED", function() finished(true) end)
 	app:RegisterEvent("SCREENSHOT_FAILED", function() finished(false) end)
