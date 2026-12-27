@@ -196,6 +196,8 @@ function print(...) SIM.printed[#SIM.printed + 1] = table.concat({ ... }, " ") e
 function GetTime() return SIM.t end
 time = os.time
 function date(f, t) return os.date(f, t or os.time({ year = 2026, month = 12, day = 27, hour = 21, min = 41 })) end
+function ReloadUI() SIM.reloaded = true end
+function BreakUpLargeNumbers(n) return (("%d"):format(n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")) end
 function InCombatLockdown() return SIM.combat end
 function UnitName() return "Jaina" end function GetRealmName() return "Proudmoore" end function GetLocale() return "enUS" end
 function GetZoneText() return "Dustwallow Marsh" end function GetSubZoneText() return "Theramore Isle" end
