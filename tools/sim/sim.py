@@ -3,7 +3,7 @@ import os, sys, functools, numpy as np
 from lupa import lua51
 from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.join(HERE, "..", "..")
-PLACES = {"WoWMobile_Market": os.path.join(REPO, "examples", "WoWMobile_Market"), "WoWMobile": REPO, "WoWMobile_Errands": os.path.join(REPO, "examples", "WoWMobile_Errands")}
+PLACES = {"WoWMobile": REPO, "WoWMobile_Errands": os.path.join(REPO, "examples", "WoWMobile_Errands")}
 FONTS = os.path.join(REPO, "Media", "fonts")
 @functools.lru_cache(None)
 def font(weight, px): return ImageFont.truetype(f"{FONTS}/Inter-{weight}.ttf", px)
