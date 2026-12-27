@@ -57,7 +57,7 @@ class Sim:
                     if p.endswith("grain"): s2 = Image.new("RGBA", (int(s.width*d["tc"][2])+1, int(s.height*d["tc"][4])+1)); [s2.paste(s, (gx, gy)) for gx in range(0, s2.width, s.width) for gy in range(0, s2.height, s.height)]; s = s2; d["tc"][2] = d["tc"][4] = 1
                     tc = [d["tc"][i] for i in (1, 2, 3, 4)]
                     lay = s.resize(size, Image.LANCZOS if s.width*(tc[1]-tc[0]) > size[0] else Image.BICUBIC, box=(tc[0]*s.width, tc[2]*s.height, tc[1]*s.width, tc[3]*s.height))
-                if d["mask"]: lay.putalpha(Image.fromarray((np.asarray(lay)[..., 3].astype(float)*np.asarray(tex(d["mask"]).resize(size, Image.LANCZOS))[..., 3]/255).astype(np.uint8)))
+                if d["mask"] and "AddOns" in d["mask"]: lay.putalpha(Image.fromarray((np.asarray(lay)[..., 3].astype(float)*np.asarray(tex(d["mask"]).resize(size, Image.LANCZOS))[..., 3]/255).astype(np.uint8)))
                 arr = np.asarray(lay).astype(float); arr[..., :3] *= c; lay = Image.fromarray(arr.astype(np.uint8), "RGBA"); pos = (x0, y0)
             if d["blend"] in ("MOD", "ADD"):
                 under = np.asarray(im.crop((pos[0], pos[1], pos[0]+lay.width, pos[1]+lay.height)).convert("RGB")).astype(float); src = np.asarray(lay).astype(float)
@@ -69,6 +69,6 @@ class Sim:
             if a < 1: lay.putalpha(lay.getchannel("A").point(lambda v: int(v*a)))
             im.alpha_composite(lay, (cx0, cy0))
         if crop:
-            x, y = self.lua.eval("WoWMobilePhone:GetCenter()"); s = self.lua.eval("WoWMobilePhone:GetScale()"); x, y = x*s*k, H-y*s*k; w, h = 215*s*k, 415*s*k
+            x, y = self.lua.eval("WoWMobilePhone:GetCenter()"); s = self.lua.eval("WoWMobilePhone:GetScale()"); x, y = x*s*k, H-y*s*k; w, h = 222*s*k, 470*s*k
             im = im.crop((int(x-w), int(max(0, y-h)), int(x+w), int(min(H, y+h))))
         os.makedirs(out, exist_ok=True); im.convert("RGB").save(f"{out}/{name}.png"); return im

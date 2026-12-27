@@ -118,7 +118,7 @@ local function buildRoot(app)
 	local root = CreateFrame("Frame", nil, P.Phone.host)
 	root:SetAllPoints(P.Phone.host)
 	root.wmApp = app
-	root.bg = P.Round(root, 40, "bg") -- stays put while pages slide over it, so the round corners do too
+	root.bg = P.Glass(root, "bg") -- stays put while pages slide over it, so the round corners do too
 	root:Hide()
 	app.root = root
 	if app.tabs then
@@ -128,7 +128,7 @@ local function buildRoot(app)
 		bar:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", 0, 0)
 		bar:SetHeight(TABS + P.HOME)
 		bar:EnableMouse(true)
-		P.Round(bar, 40, "surface")
+		P.Glass(bar, "surface")
 		local cover = P.Fill(bar, "surface", nil, "BACKGROUND", 1) -- squares off the round top corners
 		cover:SetPoint("TOPLEFT") cover:SetPoint("TOPRIGHT") cover:SetHeight(42)
 		local line = P.Fill(bar, "line", nil, "BORDER")

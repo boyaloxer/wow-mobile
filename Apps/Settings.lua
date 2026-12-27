@@ -9,11 +9,13 @@ app:AddScreen("main", { title = "Settings",
 	build = function(body)
 		local s = UI.Scroll(body)
 		local look = s:Add(UI.Group(s.body), 8)
+		look:Row({ glyph = "phone", glyphColor = { .1, .68, .62 }, title = "Phone model", chevron = true, onClick = function() app:Open("model") end })
 		look:Row({ glyph = "palette", glyphColor = { .55, .36, .95 }, title = "Look", chevron = true, onClick = function() app:Open("look") end })
 		look:Row({ glyph = "bell", glyphColor = { .96, .35, .32 }, title = "Notifications", chevron = true, onClick = function() app:Open("notify") end })
 		look:Row({ glyph = "grid", glyphColor = { .2, .52, .98 }, title = "Apps", chevron = true, onClick = function() app:Open("apps") end })
 		s:Layout()
 		local use = s:Add(UI.Group(s.body), 18)
+		use:Row({ glyph = "grid", glyphColor = { .55, .36, .95 }, title = "Home screen widgets", toggle = bool("widgets") })
 		use:Row({ glyph = "lock", glyphColor = { .16, .7, .47 }, title = "Lock screen", sub = "After ten minutes away", toggle = bool("lock") })
 		use:Row({ glyph = "sound", glyphColor = { .95, .3, .5 }, title = "Sounds", toggle = bool("sound") })
 		use:Row({ glyph = "timer", glyphColor = { .95, .6, .15 }, title = "24-hour clock", toggle = bool("clock24") })
@@ -57,7 +59,14 @@ app:AddScreen("look", { title = "Look", build = function(body)
 		local b = CreateFrame("Button", nil, walls)
 		b:SetSize(74, 156)
 		b:SetPoint("TOPLEFT", walls, "TOPLEFT", (i - 1) * 84.6, 0)
-		P.Tex(b, "wall\\" .. k):SetAllPoints(b)
+		local pic = P.Tex(b, "wall\\" .. k)
+		pic:SetAllPoints(b)
+		if b.CreateMaskTexture then
+			local m = b:CreateMaskTexture()
+			m:SetTexture(P.MEDIA .. "model\\halo_mask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+			m:SetAllPoints(pic)
+			pic:AddMaskTexture(m)
+		end
 		local dot = CreateFrame("Frame", nil, b)
 		dot:SetSize(26, 26)
 		dot:SetPoint("BOTTOM", b, "BOTTOM", 0, 10)
@@ -71,9 +80,57 @@ app:AddScreen("look", { title = "Look", build = function(body)
 	s:Heading("Phone size")
 	s:Add(UI.Slider(s.body, { min = .7, max = 1.3, step = .05, width = 320, onRelease = true, get = function() return P.db.size end, set = function(v) P.Set("size", v) end }), 6, 20)
 	local g = s:Add(UI.Group(s.body), 18)
-	g:Row({ title = "Reduce motion", sub = "Pages and apps change without animation", toggle = bool("reduceMotion") })
+	g:Row({ title = "Reduce motion", sub = "Turns the animations off", toggle = bool("reduceMotion") })
 	s:Layout()
 end })
+
+app:AddScreen("model", { title = "Phone model", build = function(body)
+	local s = UI.Scroll(body)
+	local row, picks = CreateFrame("Frame", nil, s.body), {}
+	row:SetSize(328, 164)
+	local dots = {}
+	local function mark()
+		for id, p in pairs(picks) do
+			local on = P.db.model == id
+			p.on:SetShown(on)
+			P.Paint(p.name, "SetTextColor", on and "text" or "sub")
+		end
+		for id, d in pairs(dots) do d:SetShown(P.db.finish == id) end
+	end
+	for i, id in ipairs(P.MODEL_ORDER) do
+		local b = CreateFrame("Button", nil, row)
+		b:SetSize(63, 164)
+		b:SetPoint("TOPLEFT", row, "TOPLEFT", (i - 1) * 66.25, 0)
+		P.Round(b, 14, "surface")
+		b.on = P.Outline(b, 14, "accent")
+		b.on.middle:Hide()
+		local pic = P.Tex(b, "model\\" .. id .. "_small")
+		pic:SetSize(62, 124)
+		pic:SetPoint("TOP", b, "TOP", 0, -8)
+		b.name = P.Text(b, P.MODELS[id].name, { size = 12, weight = "medium", justify = "CENTER" })
+		b.name:SetPoint("BOTTOM", b, "BOTTOM", 0, 11)
+		P.Press(b, function() P.Set("model", id) mark() end)
+		picks[id] = b
+	end
+	s:Add(row, 8)
+	s:Heading("Finish")
+	local swatches = CreateFrame("Frame", nil, s.body)
+	swatches:SetSize(328, 44)
+	for i, id in ipairs(P.FINISH_ORDER) do
+		local b = CreateFrame("Button", nil, swatches)
+		b:SetSize(37, 40)
+		b:SetPoint("LEFT", swatches, "LEFT", (i - 1) * 41.5, 0)
+		P.Circle(b, 35, "faint", "BACKGROUND"):SetPoint("CENTER")
+		P.Circle(b, 32, P.Finish(id)):SetPoint("CENTER")
+		dots[id] = P.Glyph(b, "check", 18, { .08, .08, .1 })
+		dots[id]:SetPoint("CENTER")
+		P.Press(b, function() P.Set("finish", id) mark() end)
+	end
+	s:Add(swatches, 6)
+	s:Paragraph("The last one is your class color.")
+	body.mark = mark
+	mark()
+end, onShow = function(body) body.mark() end })
 
 app:AddScreen("notify", { title = "Notifications",
 	build = function(body)
@@ -118,7 +175,7 @@ app:AddScreen("apps", { title = "Apps",
 	end,
 })
 
-app:AddScreen("app", { title = "App",
+app:AddScreen("app", { title = "App info",
 	build = function(body)
 		local s = UI.Scroll(body)
 		body.s = s
@@ -135,7 +192,7 @@ app:AddScreen("app", { title = "App",
 		body.author = body.g:Row({ title = "Made by", value = "" })
 		s:Layout()
 		body.err = s:Paragraph("")
-		body.clear = s:Add(UI.Button(s.body, { text = "Erase this app's data", style = "soft", onClick = function()
+		body.clear = s:Add(UI.Button(s.body, { text = "Erase this app's data", style = "danger", onClick = function()
 			local a = body.a
 			app:Alert({ title = "Erase " .. a.name .. "'s data?", text = "Everything it saved, for all your characters, is deleted. This can't be undone.", buttons = { { "Cancel" }, { "Erase", danger = true, function()
 				P.Stop(a)

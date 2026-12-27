@@ -72,7 +72,7 @@ app:AddScreen("main", {
 					row = group:Row({ title = "", chevron = true, onClick = function(self) app:Open("detail", self.item) end })
 					row.title:SetPoint("LEFT", row, "LEFT", 52, 0)
 					row.title:SetWidth(236)
-					local check = UI.IconButton(row, { glyph = "check", size = 26, glyphSize = 15, color = "white", background = "accent", onClick = function()
+					local check = UI.IconButton(row, { glyph = "check", size = 26, glyphSize = 20, color = "white", background = "accent", onClick = function()
 						row.item.done = not row.item.done
 						app:Changed()
 					end })
@@ -85,8 +85,9 @@ app:AddScreen("main", {
 				if item then
 					row:Set({ title = item.text })
 					UI.Paint(row.title, "SetTextColor", item.done and "faint" or "text")
-					UI.Paint(row.check.bg, "SetVertexColor", item.done and "accent" or "raised")
-					row.check.glyph:SetShown(item.done)
+					row.check.bg:SetShown(item.done)
+					row.check:SetGlyph(item.done and "check" or "circle")
+					UI.Paint(row.check.glyph, "SetVertexColor", item.done and "white" or "sub")
 				end
 			end
 			empty:SetShown(#list == 0)

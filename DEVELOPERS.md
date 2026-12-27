@@ -114,7 +114,7 @@ Create it out of combat: in combat `SecureButton` returns nil and `"combat"`.
 |---|---|
 | `Text(parent, text, { size, weight, color, justify, width, lines })` | `weight`: regular, medium, bold. Give `lines` to wrap. |
 | `Button(parent, { text, style, width, height, onClick })` | `style`: primary, soft, danger, plain |
-| `IconButton(parent, { glyph, size, color, background, onClick })` | |
+| `IconButton(parent, { glyph, size, color, background, onClick })` | `:SetGlyph(name)` |
 | `Toggle(parent, { get, set })` | |
 | `Slider(parent, { min, max, step, width, get, set })` | |
 | `Segment(parent, { options = { { value, label } }, width, get, set })` | |
@@ -125,7 +125,7 @@ Create it out of combat: in combat `SecureButton` returns nil and `"combat"`.
 | `Paint(object, method, color, alpha)`, `Color(name)` | |
 
 Colors by name follow the player's theme: `bg surface raised line text sub faint accent white black danger good warn`. `{ r, g, b, a }` works too but doesn't change.
-Glyphs: `back chevron close check plus gear camera bell moon sun flip timer palette image sound trash info grid lock signal battery phone share list`.
+Glyphs: `back chevron close check plus gear camera bell moon sun flip timer palette image sound trash info grid lock signal battery phone share circle coin bag shield star list`.
 
 ## When your app breaks
 

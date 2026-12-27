@@ -4,7 +4,7 @@ local ADDON, P = ...
 
 WoWMobile = { API_VERSION = 1, UI = {} }
 P.API, P.UI = WoWMobile, WoWMobile.UI
-P.VERSION = "3.0.0-alpha4"
+P.VERSION = "3.0.0-alpha5"
 P.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 
 ---------------------------------------------------------------------------
@@ -124,7 +124,7 @@ function P.Lerp(a, b, t) return a + (b - a) * t end
 -- Saved data
 ---------------------------------------------------------------------------
 local DEFAULTS = {
-	theme = "dark", accent = "violet", wallpaper = "dusk", size = 1, reduceMotion = false,
+	theme = "dark", accent = "violet", wallpaper = "dusk", model = "halo", finish = "graphite", widgets = true, size = 1, reduceMotion = false,
 	lock = true, sound = true, dnd = false, banners = true, awayBanners = true, combatHide = false, clock24 = false,
 	minimap = true, minimapAngle = 215, welcomed = false, logins = 0,
 }

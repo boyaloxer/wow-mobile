@@ -188,6 +188,9 @@ function GetNetStats() return 0, 0, 42, 58 end
 function GetInventoryItemDurability(s) if s == 5 then return 74, 100 end end
 function GetCursorPosition() return SIM.cursor[1], SIM.cursor[2] end
 function PlaySound() SIM.sounds = SIM.sounds + 1 end
+function GetMoney() return 12847362 end function UnitLevel() return 42 end function UnitXP() return 31000 end function UnitXPMax() return 50000 end function GetXPExhaustion() return 21000 end function GetMaxPlayerLevel() return 60 end
+C_Container = { GetContainerNumFreeSlots = function(b) return ({ [0] = 3, 6, 2, 8, 4 })[b], 0 end, GetContainerNumSlots = function() return 16 end }
+function UnitClass() return "Mage", "MAGE" end RAID_CLASS_COLORS = { MAGE = { r = .25, g = .78, b = .92 } }
 function IsInGroup() return SIM.group end function IsInRaid() return false end
 function debugstack() return "" end
 function Screenshot() SIM.shots = (SIM.shots or 0) + 1 SIM.shot = SIM.draws() SIM.shotUI, SIM.shotPlates, SIM.shotNames, SIM.shotBar = UIParent:IsVisible(), SIM.plates, SIM.vars.UnitNameNPC, P.Camera.bar:IsVisible() SIM.fire("SCREENSHOT_SUCCEEDED") end

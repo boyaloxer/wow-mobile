@@ -2,8 +2,9 @@
 local _, P = ...
 local Phone = P.Phone
 local ph = Phone.parts
-local COLS, ROWS, CELL_W, CELL_H, ICON, SIDE, TOP = 4, 5, 82, 88, 58, 16, 178
-local PER = COLS * ROWS
+local COLS, CELL_W, CELL_H, ICON, SIDE = 4, 82, 90, 58, 16
+-- where the apps start and how many rows fit, with and without the widgets above them
+local function room() if P.db.widgets then return 274, 4 end return 132, 5 end
 
 ---------------------------------------------------------------------------
 -- The home screen
@@ -58,13 +59,17 @@ local function fill()
 		b:Show()
 		return b
 	end
+	local TOP, ROWS = room()
+	local PER = COLS * ROWS
+	h.widgets:SetShown(P.db.widgets)
+	h.empty:SetPoint("TOP", h, "TOP", 0, -TOP - 20)
 	for i, app in ipairs(grid) do
 		local k = (i - 1) % PER
 		local x = math.floor((i - 1) / PER) * P.W + SIDE + (k % COLS) * CELL_W + (CELL_W - ICON) / 2
 		put(app, h.grid, x, TOP + math.floor(k / COLS) * CELL_H)
 	end
-	local gap = (328 - #dock * ICON) / (#dock + 1)
-	for i, app in ipairs(dock) do put(app, h.dock, gap * i + ICON * (i - 1), 13).label:Hide() end
+	h.dock:SetWidth(#dock * (ICON + 20) + 20) -- as wide as what is in it
+	for i, app in ipairs(dock) do put(app, h.dock, 20 + (ICON + 20) * (i - 1), 13).label:Hide() end
 	h.empty:SetShown(#grid == 0)
 	pages = math.max(1, math.ceil(#grid / PER))
 	for i = 1, math.max(pages, #h.dots) do
@@ -91,29 +96,70 @@ function P.BuildHome()
 	ph.homeScreen, h.dots = h, {}
 	h:EnableMouseWheel(true)
 	h:SetScript("OnMouseWheel", function(_, d) toPage(page - d) end)
-	h.time = P.Text(h, "", { size = 46, weight = "medium", color = "white" })
-	h.time:SetPoint("TOPLEFT", h, "TOPLEFT", 26, -66)
-	h.day = P.Text(h, "", { size = 15, weight = "medium", color = "white", alpha = .92 })
-	h.day:SetPoint("TOPLEFT", h, "TOPLEFT", 28, -122)
-	h.zone = P.Text(h, "", { size = 13, color = "white", alpha = .72, width = 300 })
-	h.zone:SetPoint("TOPLEFT", h, "TOPLEFT", 28, -144)
-	for _, t in ipairs({ h.time, h.day, h.zone }) do t:SetShadowOffset(0, -1) t:SetShadowColor(0, 0, 0, .35) end
+	h.day = P.Text(h, "", { size = 23, weight = "bold", color = "white" })
+	h.day:SetPoint("TOPLEFT", h, "TOPLEFT", 20, -60)
+	h.zone = P.Text(h, "", { size = 14, color = "white", alpha = .8, width = 320 })
+	h.zone:SetPoint("TOPLEFT", h, "TOPLEFT", 20, -91)
+	for _, t in ipairs({ h.day, h.zone }) do t:SetShadowOffset(0, -1) t:SetShadowColor(0, 0, 0, .35) end
+	h.widgets = CreateFrame("Frame", nil, h)
+	h.widgets:SetSize(328, 134)
+	h.widgets:SetPoint("TOPLEFT", h, "TOPLEFT", 16, -122)
+	h.cards = {}
+	for i, w in ipairs({ { "money", "coin", { 1, .8, .32 } }, { "bags", "bag", { .72, .8, 1 } }, { "gear", "shield", { .5, .9, .7 } }, { "level", "star", { .8, .68, 1 } } }) do
+		local c = CreateFrame("Frame", nil, h.widgets)
+		c:SetSize(159, 62)
+		c:SetPoint("TOPLEFT", h.widgets, "TOPLEFT", (i - 1) % 2 * 169, -math.floor((i - 1) / 2) * 72)
+		P.Round(c, 18, { .05, .05, .09 }, .42)
+		P.Glyph(c, w[2], 22, w[3]):SetPoint("LEFT", c, "LEFT", 13, 0)
+		c.value = P.Text(c, "", { size = 16, weight = "bold", color = "white", width = 106 })
+		c.value:SetPoint("LEFT", c, "LEFT", 45, 9)
+		c.label = P.Text(c, "", { size = 11, color = "white", alpha = .75, width = 108 })
+		c.label:SetPoint("LEFT", c, "LEFT", 45, -11)
+		h.cards[w[1]] = c
+	end
 	h.grid = CreateFrame("Frame", nil, h)
 	h.grid:SetSize(P.W, P.H)
 	h.grid:SetPoint("TOPLEFT")
 	h.empty = P.Text(h, "Apps you install as addons show up here.", { size = 13, color = "white", alpha = .7, justify = "CENTER", width = 260, lines = 2 })
-	h.empty:SetPoint("TOP", h, "TOP", 0, -TOP - 20)
 	h.dock = CreateFrame("Frame", nil, h)
 	h.dock:SetSize(328, 84)
 	h.dock:SetPoint("BOTTOM", h, "BOTTOM", 0, 30)
 	P.Round(h.dock, 30, "white", .16)
 	fill()
 end
+local function commas(n)
+	local s = tostring(math.floor(n))
+	while true do
+		local t, more = s:gsub("^(%d+)(%d%d%d)", "%1,%2")
+		s = t
+		if more == 0 then return s end
+	end
+end
+local function read(f, ...)
+	if type(f) ~= "function" then return nil end
+	local ok, v = pcall(f, ...)
+	return ok and tonumber(P.Readable(v)) or nil
+end
+local function fillWidgets(cards)
+	local function set(id, value, label) cards[id].value:SetText(value) cards[id].label:SetText(label) end
+	local copper = read(GetMoney) or 0
+	local gold = math.floor(copper / 10000)
+	if gold > 0 then set("money", commas(gold) .. "g", ("%ds %dc"):format(copper / 100 % 100, copper % 100))
+	else set("money", ("%ds %dc"):format(copper / 100, copper % 100), "Money") end
+	local C, free, all = rawget(_G, "C_Container") or _G, 0, 0
+	for bag = 0, 4 do free, all = free + (read(C.GetContainerNumFreeSlots, bag) or 0), all + (read(C.GetContainerNumSlots, bag) or 0) end
+	set("bags", free .. " free", "of " .. all .. " bag slots")
+	set("gear", ("%d%%"):format((ph.wear or 1) * 100), "Gear durability")
+	local level, xp, need = read(UnitLevel, "player") or 1, read(UnitXP, "player") or 0, read(UnitXPMax, "player") or 0
+	local rested = read(rawget(_G, "GetXPExhaustion")) or 0
+	if need <= 0 or level >= (read(rawget(_G, "GetMaxPlayerLevel")) or 999) then set("level", "Level " .. level, "Top level")
+	else set("level", "Level " .. level, ("%d%%"):format(xp / need * 100) .. (rested > 0 and (", rested %d%%"):format(rested / need * 100) or " to next")) end
+end
 local function words()
 	local h, l = ph.homeScreen, ph.lock
 	local zone, sub = P.Readable(GetZoneText()) or "", P.Readable(GetSubZoneText()) or ""
 	local day = date("%A, %B %d"):gsub(" 0", " ")
-	h.time:SetText(P.Clock())
+	if P.db.widgets then fillWidgets(h.cards) end
 	h.day:SetText(day)
 	h.zone:SetText(sub ~= "" and sub ~= zone and (sub .. ", " .. zone) or zone)
 	l.time:SetText(P.Clock())
@@ -121,6 +167,7 @@ local function words()
 end
 P.Watch("TICK", words)
 P.Watch("APPS", fill)
+P.Watch("SETTING", function(k) if k == "widgets" and ph.homeScreen then fill() words() end end)
 P.Watch("BADGE", function(app) if icons[app] then icons[app]:Badge() end end)
 
 ---------------------------------------------------------------------------
@@ -133,6 +180,7 @@ function P.BuildLock()
 	l:RegisterForDrag("LeftButton")
 	l.wall = P.Tex(l, "wall\\" .. P.db.wallpaper, "BACKGROUND", -5)
 	l.wall:SetAllPoints(l)
+	P.WallMask(l, l.wall)
 	l.glyph = P.Glyph(l, "lock", 18, "white", "OVERLAY", .85)
 	l.glyph:SetPoint("TOP", l, "TOP", 0, -64)
 	l.day = P.Text(l, "", { size = 16, weight = "medium", color = "white", justify = "CENTER" })
@@ -184,7 +232,7 @@ function P.BuildRecent()
 	local r = Phone.Layer("recent")
 	ph.recent, r.cards = r, {}
 	r:EnableMouse(true)
-	P.Round(r, 40, { .04, .04, .06, .97 })
+	P.Glass(r, { .045, .045, .065 })
 	local title = P.Text(r, "Recent apps", { size = 24, weight = "bold", color = "white" })
 	title:SetPoint("TOPLEFT", r, "TOPLEFT", 22, -58)
 	r.none = P.Text(r, "Nothing is open.", { size = 14, color = "white", alpha = .6 })

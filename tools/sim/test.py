@@ -2,11 +2,13 @@
 import sys
 from sim import Sim, disk
 OUT = sys.argv[1] if len(sys.argv) > 1 else None; done = 0
+CUT = set()
 def shot(s, n, **k):
+    for w in s.lua.eval("(function() local o={} for _,f in ipairs(SIM.all) do if f:IsVisible() then for _,r in ipairs(f.regions) do if r.kind=='FontString' and r.shown then r.cut=nil r:Lines() if r.cut then o[#o+1]=r.text end end end end end return o end)()").values(): CUT.add((n, w))
     if OUT: s.shot(n, OUT, **k)
 def scene():
     import numpy as np; from PIL import Image
-    a = Image.open(disk("AddOns/WoWMobile/Media/cam/sample")).convert("RGB").resize((2047, 2047), Image.BICUBIC); return a.crop((0, 700, 2047, 1852)).convert("RGBA")
+    a = Image.open(disk("AddOns/WoWMobile/Media/cam/f_none")).convert("RGB").crop((6, 6, 122, 122)).resize((2047, 2047), Image.BICUBIC); return a.crop((0, 700, 2047, 1852)).convert("RGBA")
 def check(s, what, code=None, clean=True):
     global done
     if code is not None: assert s.lua.eval(code), f"FAILED: {what}   ({code})\n" + "\n".join(s.errors())
@@ -36,7 +38,12 @@ s.do("SIM.press('Meet at the docks') SIM.go(1)"); check(s, "a notification opens
 s.do("SIM.click(P.Phone.parts.home,'RightButton') SIM.go(.5)"); check(s, "recent apps", "P.RecentShown()"); shot(s, "12-recent")
 s.do("SIM.click(P.Phone.parts.home) SIM.go(.3) P.Phone.OpenApp('settings') SIM.go(1)"); check(s, "Settings opens"); shot(s, "13-settings")
 s.do("SIM.press('Look') SIM.go(.6)"); shot(s, "14-look"); s.do("P.Set('theme','light') P.Set('accent','blue') SIM.go(.4)"); check(s, "themes change live"); shot(s, "15-look-light")
-s.do("P.apps.settings:Open('notify') SIM.go(.5)"); check(s, "notification settings"); shot(s, "16-notify"); s.do("P.apps.settings:Open('apps') SIM.go(.5)"); shot(s, "17-apps"); s.do("SIM.press('Errands') SIM.go(.6)"); check(s, "an app's page", "P.apps.settings:CurrentScreen()=='app'"); shot(s, "18-app")
+s.do("P.Set('theme','dark') P.Set('accent','violet') P.apps.settings:Back() SIM.go(.5) SIM.press('Phone model') SIM.go(.6)"); check(s, "phone models", "P.apps.settings:CurrentScreen()=='model'"); shot(s, "30-model")
+for m, f in (("slate", "silver"), ("classic", "gold"), ("tank", "class"), ("clear", "grape"), ("halo", "blue")):
+    s.do(f"P.Set('model','{m}') P.Set('finish','{f}') SIM.go(.6)"); check(s, f"{m}: only its own front shows, and it stays on the screen", f"P.Phone.parts.fronts.{m}[1][1]:IsShown() and P.Phone.parts.shell:GetTop()*P.Phone.parts.shell:GetEffectiveScale()<=768.1 and P.Phone.parts.shell:GetBottom()>=-.1 and P.Phone.parts.home:IsShown()=={'false' if m == 'classic' else 'true'}"); shot(s, "31-"+m)
+    s.do("P.Phone.GoHome() SIM.go(.5) P.live=nil P.Phone.PaintPill() SIM.go(.6)"); shot(s, "32-"+m); s.do("P.Phone.OpenApp('settings') SIM.go(.8) P.apps.settings:Open('model') SIM.go(.5)")
+s.do("P.Set('model','clear') P.Set('finish','blue') SIM.go(.2)"); shot(s, "33-clear-blue"); s.do("P.Set('finish','silver') SIM.go(.2)"); shot(s, "34-clear-silver"); check(s, "Clear's works show", "P.Phone.parts.inside:IsVisible()"); s.do("P.Set('model','slate') SIM.go(.1)"); check(s, "and only with Clear", "not P.Phone.parts.inside:IsShown()")
+s.do("P.Set('model','classic') SIM.go(.1) SIM.click(P.Phone.parts.button) SIM.go(.5)"); check(s, "the Classic's button goes home", "P.Phone.current==nil"); s.do("P.Set('model','halo') P.Set('finish','graphite') P.Set('widgets',false) SIM.go(.2)"); check(s, "widgets can be off", "not P.Phone.parts.homeScreen.widgets:IsShown()"); s.do("P.Set('widgets',true) P.Set('theme','light') P.Set('accent','blue') P.Phone.OpenApp('settings') SIM.go(1) P.apps.settings:Open('notify') SIM.go(.5)"); check(s, "notification settings"); shot(s, "16-notify"); s.do("P.apps.settings:Open('apps') SIM.go(.5)"); shot(s, "17-apps"); s.do("SIM.press('Errands') SIM.go(.6)"); check(s, "an app's page", "P.apps.settings:CurrentScreen()=='app'"); shot(s, "18-app")
 s.do("SIM.click(P.apps.settings.screens.app.body.on.toggle) SIM.go(.5)"); check(s, "switching an app off stops it", "not P.apps.errands.booted and P.live==nil and P.apps.errands.badge==0")
 s.do("local n=#P.notes SIM.fire('CHAT_MSG_ADDON','WMOBILE1','errands\\tshare\\tx','PARTY','Thrall') assert(#P.notes==n) SIM.click(P.apps.settings.screens.app.body.on.toggle) SIM.go(.5)"); check(s, "and on again, with its data", "P.apps.errands.booted and P.apps.errands.badge==3")
 s.do("P.apps.errands:Open('main') SIM.go(1)"); shot(s, "19-errands-light"); s.do("P.apps.errands:Open('main') SIM.go(1)"); shot(s, "19-errands-light"); s.do("P.Set('theme','dark') P.Set('accent','violet') P.Phone.GoHome() SIM.go(.5)")
@@ -44,7 +51,7 @@ s.do("for b in pairs({[P.apps.camera]=1}) do P.Phone.OpenApp('camera') end SIM.g
 SCENE = scene()
 def cshot(n, **k): shot(s, n, crop=False, back=SCENE, k=1.5, **k)
 cshot("20-camera")
-s.do("SIM.click(P.Camera.bar.thumbs.ember) SIM.go(.2)"); check(s, "a filter colors the world at once", "P.apps.camera.db.filter=='ember' and P.Camera.look.mul.color[3]==.7"); cshot("20b-ember")
+s.do("SIM.click(P.Camera.bar.thumbs.ember) SIM.go(.2)"); check(s, "a filter colors the world at once", "P.apps.camera.db.filter=='ember' and math.abs(P.Camera.look.mul.color[3]-.46)<.001"); cshot("20b-ember")
 s.do("SIM.press('Effects') SIM.go(.4) SIM.press('Cinema bars') SIM.go(.2)"); check(s, "effects go on top", "P.Camera.look.top:IsShown()"); cshot("20c-effects")
 s.do("SIM.captured=0 SIM.click(P.Camera.bar.shutter) SIM.go(.2)"); check(s, "the picture holds no interface, no bar, no names, and no message comes up", "SIM.shots==1 and not SIM.shotUI and not SIM.shotPlates and SIM.shotNames=='0' and not SIM.shotBar and SIM.captured==0")
 check(s, "only the look is in it", "(function() for _,d in ipairs(SIM.shot) do if d.key[1]~=1 then return false end end return #SIM.shot>3 end)()"); cshot("20d-picture", draws=s.lua.eval("SIM.shot"))
@@ -90,4 +97,4 @@ s = Sim(saved="WoWMobileDB={phone={welcomed=true,logins=9}}"); s.do("SIM.go(8)")
 import os
 from sim import disk
 for f in s.lua.eval("SIM.files").keys(): assert os.path.exists(disk(f)), "missing file " + f
-check(s, "every picture and font exists"); print(done, "checks passed")
+check(s, "every picture and font exists"); assert not CUT or not OUT, f"words cut off: {CUT}"; print(done, "checks passed")

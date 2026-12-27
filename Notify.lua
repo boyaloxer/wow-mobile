@@ -28,6 +28,11 @@ local function noteCard(parent, dark)
 		self.title:SetText(n.title)
 		self.text:SetText(n.text)
 		self.at:SetText(ago(n.at))
+		-- one line of text: both sit in the middle
+		local down = self.text:GetStringHeight() < 24 and 4 or 0
+		self.title:SetPoint("TOPLEFT", self, "TOPLEFT", 64, -11 - down)
+		self.text:SetPoint("TOPLEFT", self, "TOPLEFT", 64, -30 - down)
+		self.at:SetPoint("TOPRIGHT", self, "TOPRIGHT", -14, -13 - down)
 	end
 	return P.Press(c, function(self) P.OpenNote(self.note) end)
 end
@@ -131,7 +136,7 @@ function P.BuildCenter()
 	local c = Phone.Layer("center")
 	ph.center, c.cards = c, {}
 	c:EnableMouse(true)
-	P.Round(c, 40, { .05, .05, .08, .97 })
+	P.Glass(c, { .05, .05, .08 })
 	local tiles = {
 		{ "moon", "Quiet", function() return P.db.dnd end, function() P.Set("dnd", not P.db.dnd) end },
 		{ "sound", "Sound", function() return P.db.sound end, function() P.Set("sound", not P.db.sound) end },

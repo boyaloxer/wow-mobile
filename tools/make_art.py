@@ -38,21 +38,115 @@ def shapes():
     im = toim(s); a = im.getchannel("A").filter(ImageFilter.GaussianBlur(14)); w = Image.new("RGBA", im.size, (255, 255, 255, 0)); w.putalpha(a); save(w, "shadow")
     ramp = np.zeros((128, 8, 4), np.uint8); ramp[..., :3] = 255; ramp[..., 3] = np.linspace(0, 255, 128)[:, None] ; save(Image.fromarray(ramp, "RGBA"), "fade")
 
-# --- the handset: a nine-slice, 64 px corners drawn from 160/512 of the picture ----------------
-def handset():
-    s, c = surf(512, 512); k = 2.5; R = 56*k
-    def ring(inset, col):
-        i = inset*k; rr(c, i, i, 512-2*i, 512-2*i, R-i); c.set_source(col) if hasattr(col, "add_color_stop_rgba") else c.set_source_rgb(*hexc(col)); c.fill()
-    ring(0.4, lin(0, 0, 0, 512, [(0, "#54575f"), (.5, "#30323a"), (1, "#1c1d22")]))
-    ring(1.2, lin(0, 0, 0, 512, [(0, "#e9ebf0"), (.3, "#a5a9b4"), (.7, "#7d818d"), (1, "#5a5d68")]))
-    ring(2.2, lin(0, 0, 0, 512, [(0, "#a9adb8"), (.45, "#7a7e8a"), (1, "#4b4e58")]))
-    ring(3.6, lin(0, 0, 0, 512, [(0, "#6b6f7a"), (1, "#33353d")]))
-    ring(4.3, "#050507"); ring(5.2, "#0c0d11"); ring(6.2, "#020203")
-    i = 12*k; c.set_operator(cairo.OPERATOR_CLEAR); rr(c, i, i, 512-2*i, 512-2*i, R-i); c.fill()
-    c.set_operator(cairo.OPERATOR_OVER); rr(c, i-.8, i-.8, 512-2*i+1.6, 512-2*i+1.6, R-i); c.set_line_width(1.2); c.set_source_rgba(1, 1, 1, .07); c.stroke()
-    save(toim(s), "handset")
-    s, c = surf(16, 64); rr(c, 0, 0, 16, 64, 5)
-    c.set_source(lin(0, 0, 16, 0, [(0, "#3a3c44"), (.35, "#b4b8c3"), (.7, "#7f838f"), (1, "#4a4d57")])); c.fill(); save(toim(s), "sidekey")
+# --- the handsets. Each is two pictures for a nine-slice: the metal (gray, tinted by the finish) and the glass front ---------
+# R: outer corner, m: how thick the metal is, inset: left, top, right, bottom from the edge to the screen, r: the screen's corner
+MODELS = {"halo": dict(R=56, m=4.3, inset=(12, 12, 12, 12), r=44), "slate": dict(R=34, m=3.0, inset=(10, 10, 10, 10), r=24),
+          "classic": dict(R=52, m=5.0, inset=(14, 70, 14, 88), r=2.5), "tank": dict(R=44, m=15, inset=(25, 25, 25, 25), r=15),
+          "clear": dict(R=46, m=4, inset=(20, 58, 20, 62), r=9)}
+def shell(c, w, h, M):
+    """Clear's plastic: what is behind it shows through, its rim and the edge round the screen catch the light"""
+    R = M["R"]; l, t, rt, b = M["inset"]
+    def box(i): rr(c, i, i, w-2*i, h-2*i, max(1, R-i))
+    c.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+    def body(src, i=.6, o=4): box(i); c.new_sub_path(); rr(c, l-o, t-o, w-l-rt+2*o, h-t-b+2*o, M["r"]+o); c.set_source(src); c.fill()
+    body(lin(0, 0, 0, h, [(0, "#ffffff", .42), (.12, "#e4e4ea", .3), (.85, "#c9c9d2", .32), (1, "#8d8d98", .5)]))
+    for i, wd, a0, a1 in ((.9, 1.0, .95, .35), (2.6, 2.2, .5, .18), (6.2, .8, .4, .12)):
+        box(i); c.set_line_width(wd); c.set_source(lin(0, 0, 0, h, [(0, "#ffffff", a0), (.5, "#ffffff", (a0+a1)/2.6), (1, "#ffffff", a1)])); c.stroke()
+    box(.3); c.set_line_width(.7); c.set_source_rgba(.1, .1, .14, .75); c.stroke()
+    c.set_fill_rule(cairo.FILL_RULE_WINDING)
+def inside(c, w, h, M):
+    """Clear's works, seen through the shell"""
+    R = M["R"]; l, t, rt, b = M["inset"]; r = np.random.RandomState(11)
+    rr(c, 1, 1, w-2, h-2, R-1); c.clip(); c.set_source_rgba(.05, .055, .08, .62); c.paint()
+    def part(x, y, pw, ph, col, rad=1.2, edge="#000000"): rr(c, x, y, pw, ph, rad); c.set_source_rgb(*hexc(col)); c.fill_preserve(); c.set_line_width(.6); c.set_source_rgba(*hexc(edge), .6); c.stroke()
+    def traces(x0, y0, x1, y1, n):
+        c.set_line_width(.75); c.set_line_cap(1); c.set_line_join(1)
+        for i in range(n):
+            y = y0+(y1-y0)*(i+.5)/n; x = x0+r.rand()*18; e = x1-r.rand()*18; k = (r.randint(3)-1)*(y1-y0)/n*.9; mid = x+(e-x)*(.25+r.rand()*.5)
+            c.move_to(x, y); c.line_to(mid, y); c.line_to(mid+abs(k), y+k); c.line_to(e, y+k); c.set_source_rgba(*hexc("#d8b25a"), .8); c.stroke()
+            for px, py in ((x, y), (e, y+k)): c.arc(px, py, 1.15, 0, 7); c.set_source_rgb(*hexc("#ecd08a")); c.fill()
+    def chip(x, y, pw, ph, pins=6):
+        for i in range(pins):
+            px = x+pw*(i+.5)/pins; c.rectangle(px-.8, y-2, 1.6, ph+4); c.set_source_rgb(*hexc("#c9ccd4")); c.fill()
+        part(x, y, pw, ph, "#17181d"); c.arc(x+3, y+3, .9, 0, 7); c.set_source_rgba(1, 1, 1, .45); c.fill()
+        c.rectangle(x+pw*.3, y+ph*.5-.5, pw*.45, 1); c.set_source_rgba(1, 1, 1, .28); c.fill()
+    def screw(x, y):
+        c.arc(x, y, 5, 0, 7); c.set_source_rgb(*hexc("#2a2b30")); c.fill(); c.arc(x, y, 4, 0, 7); c.set_source(lin(0, y-4, 0, y+4, [(0, "#f4f5f8"), (1, "#7b7e87")])); c.fill()
+        c.set_line_width(1.2); c.set_source_rgb(*hexc("#33353b")); c.move_to(x-2.4, y); c.line_to(x+2.4, y); c.move_to(x, y-2.4); c.line_to(x, y+2.4); c.stroke()
+    def parts(x, y, n, dx):
+        for i in range(n): part(x+i*dx, y, 3.6, 6, ("#c8925a", "#3a3c44", "#d9d4c4")[i % 3], .6)
+    # top board: earpiece, camera, chips
+    part(26, 9, w-52, t-15, "#125a48", 5); traces(34, 13, w-34, t-9, 6)
+    chip(66, 19, 44, 17, 8); chip(w-128, 17, 30, 22, 5); parts(118, 40, 5, 6); parts(w-92, 41, 4, 6)
+    part(w/2-34, 15, 68, 16, "#8f939d", 8)
+    for i in range(9): c.arc(w/2-26+i*6.5, 23, 1.7, 0, 7); c.set_source_rgb(*hexc("#22242a")); c.fill()
+    c.arc(w/2+60, 24, 9.5, 0, 7); c.set_source_rgb(*hexc("#babdc6")); c.fill(); c.arc(w/2+60, 24, 7.6, 0, 7); c.set_source_rgb(*hexc("#08090d")); c.fill(); c.arc(w/2+60, 24, 4.4, 0, 7); c.set_source_rgb(*hexc("#20305e")); c.fill(); c.arc(w/2+58, 22, 1.4, 0, 7); c.set_source_rgba(1, 1, 1, .8); c.fill()
+    # bottom board: speaker, battery, connector
+    y = h-b
+    part(26, y+7, w-52, b-16, "#125a48", 5); traces(34, y+10, w-34, h-13, 6)
+    part(70, y+12, 116, 33, "#d5d8df", 4); part(70, y+12, 9, 33, "#e0b03c", 2); part(84, y+17, 60, 11, "#2f6fd6", 2)
+    c.set_line_width(1.5); c.set_line_cap(1); c.set_source_rgba(.2, .22, .28, .75)
+    for i, ln in enumerate((78, 56)): c.move_to(86, y+34+i*5); c.line_to(86+ln, y+34+i*5); c.stroke()
+    c.arc(w-106, y+29, 21, 0, 7); c.set_source_rgb(*hexc("#9da1ab")); c.fill(); c.arc(w-106, y+29, 18, 0, 7); c.set_source(lin(0, y+11, 0, y+47, [(0, "#1a1b20"), (1, "#3b3d45")])); c.fill(); c.arc(w-106, y+29, 7, 0, 7); c.set_source_rgb(*hexc("#54575f")); c.fill()
+    c.set_line_width(.7); c.set_source_rgba(1, 1, 1, .16); [(c.arc(w-106, y+29, q, 0, 2*math.pi), c.stroke()) for q in (10.5, 14)]
+    chip(200, y+15, 32, 18, 6); parts(200, y+40, 6, 6); part(w/2-15, h-13, 30, 7, "#c3c6ce", 2)
+    c.set_line_width(1.8); c.set_source_rgb(*hexc("#d8433c")); c.move_to(186, y+20); c.curve_to(194, y+8, 214, y+8, 232, y+9); c.curve_to(250, y+8, w-140, y+6, w-124, y+18); c.stroke()
+    # sides: ribbon cables
+    for x, col in ((8, "#5a4128"), (w-14, "#5a4128")):
+        c.rectangle(x, t-10, 6, h-t-b+20); c.set_source_rgb(*hexc(col)); c.fill(); c.set_line_width(.6); c.set_source_rgba(1, .85, .55, .38)
+        for i in range(3): c.move_to(x+1.2+i*1.8, t-10); c.line_to(x+1.2+i*1.8, h-b+10); c.stroke()
+    for x, q in ((31, 21), (w-31, 21), (31, h-21), (w-31, h-21)): screw(x+8 if x < 99 else x-8, q+4 if q < 99 else q-6)
+def metal(c, w, h, M, name):
+    R, m = M["R"], M["m"]
+    if name == "clear": return shell(c, w, h, M)
+    def ring(i, stops, a=1): rr(c, i, i, w-2*i, h-2*i, max(1, R-i)); c.set_source(lin(0, 0, 0, h, stops)); c.fill()
+    if name == "tank":
+        ring(.4, [(0, "#77797d"), (1, "#2c2d30")]); ring(1.6, [(0, "#d9dbdf"), (.4, "#a9abb0"), (1, "#77797e")]); ring(4.5, [(0, "#a4a6ab"), (1, "#5d5f64")]); ring(6, [(0, "#8b8d92"), (.5, "#7a7c81"), (1, "#54565b")])
+        for x in (19, w-19):
+            for y in (19, h-19):
+                c.arc(x, y, 4.6, 0, 7); c.set_source_rgb(*hexc("#3c3d41")); c.fill(); c.arc(x, y, 3.7, 0, 7); c.set_source(lin(0, y-4, 0, y+4, [(0, "#f2f3f5"), (1, "#85878c")])); c.fill()
+                c.move_to(x-2.1, y-2.1); c.line_to(x+2.1, y+2.1); c.set_line_width(1.1); c.set_source_rgb(*hexc("#3c3d41")); c.stroke()
+    else:
+        ring(.4, [(0, "#6b6d73"), (.5, "#44464b"), (1, "#26272a")]); ring(1.2, [(0, "#ffffff"), (.3, "#c4c6cb"), (.7, "#96989d"), (1, "#6e7075")])
+        ring(2.2, [(0, "#c2c4c9"), (.45, "#92949a"), (1, "#5c5e63")])
+        if m > 3.4: ring(3.6, [(0, "#808287"), (1, "#3f4044")])
+    c.set_operator(cairo.OPERATOR_CLEAR); rr(c, m, m, w-2*m, h-2*m, max(1, R-m)); c.fill(); c.set_operator(cairo.OPERATOR_OVER)
+def glass(c, w, h, M, name):
+    R, m, r = M["R"], M["m"], M["r"]; l, t, rt, b = M["inset"]
+    if name == "clear": # only the lip round the screen
+        rr(c, l-4, t-4, w-l-rt+8, h-t-b+8, r+4); c.set_source_rgb(*hexc("#08080b")); c.fill()
+        c.set_operator(cairo.OPERATOR_CLEAR); rr(c, l, t, w-l-rt, h-t-b, r); c.fill(); c.set_operator(cairo.OPERATOR_OVER); return
+    def ring(i, col): rr(c, i, i, w-2*i, h-2*i, max(1, R-i)); c.set_source_rgb(*hexc(col)); c.fill()
+    ring(m-.3, "#050507"); ring(m+.7, "#101116" if name != "classic" else "#17181c"); ring(m+1.7, "#030304" if name != "classic" else "#0d0e11")
+    c.set_operator(cairo.OPERATOR_CLEAR); rr(c, l, t, w-l-rt, h-t-b, r); c.fill(); c.set_operator(cairo.OPERATOR_OVER)
+    rr(c, l-.3, t-.3, w-l-rt+.6, h-t-b+.6, r); c.set_line_width(.5); c.set_source_rgba(1, 1, 1, .07); c.stroke()
+def homebutton(c, x, y, s):
+    c.arc(x, y, s, 0, 7); c.set_source(lin(0, y-s, 0, y+s, [(0, "#4a4c52"), (.5, "#1c1d21"), (1, "#5c5e65")])); c.fill(); c.arc(x, y, s-1.6, 0, 7); c.set_source(lin(0, y-s, 0, y+s, [(0, "#08090b"), (1, "#1b1c20")])); c.fill()
+    c.move_to(x-s*.3, y); c.line_to(x+s*.3, y); c.set_line_cap(1); c.set_line_width(s*.09); c.set_source_rgba(1, 1, 1, .55); c.stroke()
+def handsets():
+    for n, M in MODELS.items():
+        for part, f in (("metal", metal), ("glass", glass)):
+            s, c = surf(512, 512); c.scale(2.5, 2.5); f(c, 204.8, 204.8, M, n); save(toim(s), f"model/{n}_{part}")
+        # a small picture of the whole phone for Settings
+        l, t, rt, b = M["inset"]; w, h = 360+l+rt, 760+t+b; k = 250/930; s, c = surf(128, 256); c.translate(64-w*k/2, 128-h*k/2); c.scale(k, k)
+        c.save(); rr(c, l, t, 360, 760, M["r"]); c.clip(); c.set_source(lin(0, t, 0, t+760, [(0, "#2c2560"), (.55, "#a4587c"), (1, "#3a2450")])); c.paint(); c.restore()
+        if n == "clear":
+            c.push_group(); inside(c, w, h, M); c.set_operator(cairo.OPERATOR_CLEAR); rr(c, l, t, 360, 760, M["r"]); c.fill(); c.set_operator(cairo.OPERATOR_OVER); c.pop_group_to_source(); c.paint()
+        c.push_group(); glass(c, w, h, M, n); c.pop_group_to_source(); c.paint(); c.push_group(); metal(c, w, h, dict(M, m=M["m"]+(3 if n != "tank" else 0)), n); c.pop_group_to_source(); c.paint(); c.set_source_rgb(0, 0, 0)
+        if n == "halo": rr(c, w/2-46, t+12, 92, 26, 13); c.fill()
+        if n == "slate": c.arc(w/2, t+25, 11, 0, 7); c.fill()
+        if n == "classic": homebutton(c, w/2, h-44, 29); rr(c, w/2-32, 33, 64, 7, 3.5); c.set_source_rgb(.25, .26, .29); c.fill()
+        save(toim(s), f"model/{n}_small")
+    # Clear's works in four strips round the screen, so they are sharp and never stretched
+    M = MODELS["clear"]; l, t, rt, b = M["inset"]; w, h = 360+l+rt, 760+t+b
+    for n, tw, th, x, y, sw, sh in (("top", 1024, 256, 0, 0, w, t), ("bottom", 1024, 256, 0, h-b, w, b), ("left", 64, 256, 0, t, l, 760), ("right", 64, 256, w-rt, t, rt, 760)):
+        s, c = surf(tw, th); c.scale(tw/sw, th/sh); c.translate(-x, -y); inside(c, w, h, M); save(toim(s), "model/clear_"+n)
+    s, c = surf(128, 128); homebutton(c, 64, 64, 62); save(toim(s), "model/homebutton")
+    s, c = surf(16, 64); rr(c, 0, 0, 16, 64, 5); c.set_source(lin(0, 0, 16, 0, [(0, "#55575c"), (.35, "#e2e4e8"), (.7, "#a2a4a9"), (1, "#66686d")])); c.fill(); save(toim(s), "sidekey")
+    s, c = surf(W, H); c.scale(W/360, H/760); rr(c, 0, 0, 360, 760, 45); c.set_source_rgb(1, 1, 1); c.fill(); save(toim(s), "model/halo_mask")
+    # the button at the minimap: round, with a metal rim like the game's own
+    s, c = surf(64, 64); c.arc(32, 32, 31, 0, 7); c.set_source(lin(0, 0, 0, 64, [(0, "#e6e8ec"), (.5, "#8b8e97"), (1, "#4c4e56")])); c.fill(); c.arc(32, 32, 27.5, 0, 7); c.set_source_rgb(*hexc("#15161b")); c.fill()
+    c.arc(32, 32, 26, 0, 7); c.set_source(lin(0, 6, 0, 58, [(0, "#8576ff"), (1, "#4a37c9")])); c.fill(); rr(c, 23, 15, 18, 34, 4.5); c.set_line_width(3.6); c.set_source_rgb(1, 1, 1); c.stroke(); c.move_to(29.5, 43); c.line_to(34.5, 43); c.set_line_width(2.6); c.set_line_cap(1); c.stroke(); save(toim(s), "minimap")
 
 # --- wallpapers: 360x760 baked with the screen's round corners --------------------------------
 W, H = 512, 1024
@@ -81,10 +175,9 @@ def stars(img, n, seed, ymax):
         img[y, x] = np.minimum(1, img[y, x]+b); img[y, x+1] = np.minimum(1, img[y, x+1]+b*.35); img[y+1, x] = np.minimum(1, img[y+1, x]+b*.35)
     return img
 def wallpapers():
-    s, c = surf(W, H); c.scale(W/360, H/760); rr(c, 0, 0, 360, 760, 45); c.set_source_rgb(1, 1, 1); c.fill(); mask = toim(s).getchannel("A")
     r = np.random.RandomState(1)
     def out(img, name):
-        img = np.clip(img*255 + r.rand(H, W, 1)*1.6-.8, 0, 255).astype(np.uint8); im = Image.fromarray(img, "RGB").convert("RGBA"); im.putalpha(mask); save(im, "wall/"+name)
+        img = np.clip(img*255 + r.rand(H, W, 1)*1.6-.8, 0, 255).astype(np.uint8); save(Image.fromarray(img, "RGB").convert("RGBA"), "wall/"+name)
     d = grad([(0, "#141432"), (.3, "#3b2a63"), (.5, "#8a4a78"), (.62, "#e08a70"), (.7, "#f2b483"), (1, "#f2b483")])
     d = stars(d, 170, 3, .32); d = glow(d, .66, .585, .5, "#ffd9a0", .55); d = glow(d, .66, .585, .1, "#fff3d8", .95)
     out(ridges(d, [(4, .64, .035, "#a4617f", "#7c4a78"), (9, .71, .045, "#6c3f70", "#4c2f63"), (12, .80, .05, "#3e2857", "#241a40"), (21, .90, .04, "#1d1535", "#0e0b1f")]), "dusk")
@@ -113,7 +206,12 @@ def camera_layers():
     n = 128; q = np.linspace(0, 1, n); sky = np.stack([np.interp(q, [0, .6], [hexc("#4a8fd0")[i], hexc("#cfe6ee")[i]]) for i in range(3)], 1)[:, None].repeat(n, 1)
     for f, amp, b, c0, c1 in [(1.1, .10, .50, "#7f97a8", "#93a9b2"), (1.6, .06, .66, "#5d8a4e", "#3f6b3a"), (.9, .05, .82, "#c49a5c", "#8a6236")]:
         e = b+amp*np.sin(q*2*np.pi*f+f*3); m = np.clip((q[:, None]-e[None])*n, 0, 1)[..., None]; k = np.clip((q[:, None]-e[None])*3, 0, 1)[..., None]; sky = sky*(1-m)+m*(np.array(hexc(c0))*(1-k)+np.array(hexc(c1))*k)
-    save(Image.fromarray((sky*255).astype(np.uint8), "RGB").convert("RGBA"), "cam/sample")
+    # one for each filter in Camera.lua, worked out as the game will draw it
+    import re
+    m128, c = surf(128, 128); squircle(c, 1, 1, 126); c.set_source_rgb(1, 1, 1); c.fill(); mask = toim(m128).getchannel("A"); vig = v[2::4, 2::4, 3:4]/255
+    for fid, mu, ad, rest in re.findall(r'id = "(\w+)".*?m = \{([^}]*)\}, a = \{([^}]*)\}(.*)', open(os.path.join(ROOT, "Apps", "Camera.lua")).read()):
+        g = re.search(r"vignette = ([\d.]+)", rest); im = np.clip(sky*np.array([float(x) for x in mu.split(",")])+np.array([float(x) for x in ad.split(",")]), 0, 1)*(1-vig*(float(g[1]) if g else 0)*.8)
+        im = Image.fromarray((im*255).astype(np.uint8), "RGB").convert("RGBA"); im.putalpha(mask); save(im, "cam/f_"+fid)
 
 # --- glyphs: 24-unit line icons, 64 px cells in one 512 sheet ----------------------------------
 def glyphs():
@@ -158,7 +256,7 @@ def glyphs():
     G = [("back", st(lambda c: line(c, (15, 4.5), (7.5, 12), (15, 19.5)))), ("chevron", st(lambda c: line(c, (9, 5), (16, 12), (9, 19)))), ("close", st(lambda c: (line(c, (6, 6), (18, 18)), line(c, (18, 6), (6, 18))))),
          ("check", st(lambda c: line(c, (5, 12.6), (10, 17.6), (19, 7)))), ("plus", st(lambda c: (line(c, (12, 5), (12, 19)), line(c, (5, 12), (19, 12))))), ("gear", gear), ("camera", camera), ("bell", bell),
          ("moon", moon), ("sun", sun), ("flip", flip), ("timer", timer), ("palette", palette), ("image", image), ("sound", sound), ("trash", trash),
-         ("info", info), ("grid", grid), ("lock", lock), ("signal", signal), ("battery", battery), ("phone", phone), ("share", share), ("list", st(lambda c: [line(c, (9, y), (20, y)) or line(c, (4, y), (4.4, y)) for y in (6, 12, 18)]))]
+         ("info", info), ("grid", grid), ("lock", lock), ("signal", signal), ("battery", battery), ("phone", phone), ("share", share), ("circle", st(lambda c: c.arc(12, 12, 9.2, 0, 7))), ("coin", lambda c: (c.arc(12, 12, 9, 0, 7), c.stroke(), c.arc(12, 12, 4.6, 0, 7), c.fill())), ("bag", lambda c: (rr(c, 4, 8.5, 16, 12, 3.4), c.fill(), c.arc(12, 8.5, 4, P, 0), c.stroke())), ("shield", lambda c: (c.move_to(12, 2.6), c.line_to(20, 5.6), c.curve_to(20.4, 13, 17.6, 18.4, 12, 21.4), c.curve_to(6.4, 18.4, 3.6, 13, 4, 5.6), c.close_path(), c.fill())), ("star", lambda c: ([(c.line_to if i else c.move_to)(12+(9.6 if i % 2 == 0 else 4.2)*math.sin(i*P/5), 12.6-(9.6 if i % 2 == 0 else 4.2)*math.cos(i*P/5)) for i in range(10)], c.close_path(), c.fill())), ("list", st(lambda c: [line(c, (9, y), (20, y)) or line(c, (4, y), (4.4, y)) for y in (6, 12, 18)]))]
     s, c = surf(512, 512)
     for i, (n, f) in enumerate(G):
         c.save(); c.translate(i % 8*64+4, i//8*64+4); c.scale(56/24, 56/24); c.rectangle(-1, -1, 26, 26); c.clip(); c.push_group()
@@ -171,7 +269,7 @@ def icon(name, top, bot, draw, root=OUT):
     squircle(c, 2, 2, 124); c.set_source(lin(0, 0, 0, 128, [(0, "#ffffff", .38), (.35, "#ffffff", .04), (1, "#000000", .12)])); c.set_line_width(2); c.stroke(); save(toim(s), name, root)
 
 if __name__ == "__main__":
-    shapes(); handset(); wallpapers(); camera_layers(); g, names = glyphs()
+    shapes(); handsets(); wallpapers(); camera_layers(); g, names = glyphs()
     def big(n, k=3.2):
         def d(c): c.translate(64-12*k, 64-12*k); c.scale(k, k); c.set_line_width(2.1); c.set_line_cap(1); c.set_line_join(1); g[n](c)
         return d

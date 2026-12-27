@@ -38,7 +38,7 @@ end)
 ---------------------------------------------------------------------------
 P.GLYPHS = {}
 for i, n in ipairs({ "back", "chevron", "close", "check", "plus", "gear", "camera", "bell", "moon", "sun", "flip", "timer", "palette", "image",
-	"sound", "trash", "info", "grid", "lock", "signal", "battery", "phone", "share", "list" }) do
+	"sound", "trash", "info", "grid", "lock", "signal", "battery", "phone", "share", "circle", "coin", "bag", "shield", "star", "list" }) do
 	local x, y = (i - 1) % 8 / 8, math.floor((i - 1) / 8) / 8
 	P.GLYPHS[n] = { x, x + 1 / 8, y, y + 1 / 8 }
 end
@@ -102,7 +102,10 @@ function Panel:SetRadius(px)
 end
 function Panel:Each(method, ...) for _, cell in ipairs(self) do cell[method](cell, ...) end end
 function Panel:SetAlpha(a) self:Each("SetAlpha", a) end
-function Panel:SetShown(on) self:Each("SetShown", on) end
+function Panel:SetShown(on)
+	self:Each("SetShown", on)
+	if self.hollow then self.middle:Hide() end
+end
 function Panel:SetColor(colour, alpha) for _, cell in ipairs(self) do P.Paint(cell, "SetVertexColor", colour, alpha) end end
 
 function P.Nine(host, file, cut, px, depth, order, out, anchor)
@@ -118,6 +121,19 @@ function P.Nine(host, file, cut, px, depth, order, out, anchor)
 	panel:SetRadius(px)
 	return panel
 end
+-- Backgrounds that fill the whole glass: their corners follow the phone model's
+local glasses, corner = {}, 40
+function P.Glass(host, colour, alpha)
+	local g = P.Nine(host, "round", .375, corner, "BACKGROUND")
+	g:SetColor(colour, alpha)
+	glasses[#glasses + 1] = g
+	return g
+end
+function P.SetCorner(px)
+	corner = px
+	for _, g in ipairs(glasses) do g:SetRadius(px) end
+end
+function P.Corner() return corner end
 -- A rounded box. radius must be at most half the shorter side.
 function P.Round(frame, radius, colour, alpha, layer, sub, anchor, out)
 	local s = P.Nine(frame, "round", .375, radius, layer, sub, out, anchor)
@@ -126,6 +142,7 @@ function P.Round(frame, radius, colour, alpha, layer, sub, anchor, out)
 end
 function P.Outline(frame, radius, colour, alpha, layer, sub)
 	local s = P.Nine(frame, "round_line", .375, radius, layer or "BORDER", sub)
+	s.hollow = true
 	s.middle:Hide()
 	s:SetColor(colour, alpha)
 	return s
@@ -143,6 +160,7 @@ local FONT = { regular = P.MEDIA .. "fonts\\Inter-Regular.ttf", medium = P.MEDIA
 local LATIN = { enUS = true, enGB = true, deDE = true, frFR = true, esES = true, esMX = true, ptBR = true, itIT = true, ruRU = true }
 
 function P.SetFont(fs, size, weight)
+	if size <= 13 then size = size + 1 end -- the phone is drawn smaller than the game's own windows: small print needs the help
 	local ok
 	if LATIN[GetLocale()] then ok = fs:SetFont(FONT[weight or "regular"], size, "") end -- Inter has no Chinese or Korean letters
 	if ok == false or not fs:GetFont() then fs:SetFont(rawget(_G, "STANDARD_TEXT_FONT") or "Fonts\\FRIZQT__.TTF", size, "") end

@@ -16,16 +16,16 @@ P.Camera = cam
 -- m: multiply, a: add (red, green, blue). vignette, light, grain: what the look brings along
 local FILTERS = {
 	{ id = "none", name = "Original", m = { 1, 1, 1 }, a = { 0, 0, 0 } },
-	{ id = "golden", name = "Golden", m = { 1, .89, .66 }, a = { .07, .035, 0 }, vignette = .35, light = .35 },
-	{ id = "ember", name = "Ember", m = { 1, .84, .7 }, a = { 0, .045, .085 }, vignette = .3 },
-	{ id = "frost", name = "Frost", m = { .8, .92, 1 }, a = { .03, .055, .1 }, vignette = .2 },
-	{ id = "faded", name = "Faded", m = { .82, .8, .78 }, a = { .115, .1, .11 }, grain = .25 },
+	{ id = "golden", name = "Golden", m = { 1, .85, .56 }, a = { .13, .07, 0 }, vignette = .25, light = .4 },
+	{ id = "ember", name = "Ember", m = { 1, .68, .46 }, a = { .055, .015, .05 }, vignette = .45 },
+	{ id = "frost", name = "Frost", m = { .72, .9, 1 }, a = { .04, .075, .13 }, vignette = .2 },
+	{ id = "faded", name = "Faded", m = { .74, .74, .76 }, a = { .17, .16, .17 }, grain = .25 },
 	{ id = "rose", name = "Rose", m = { 1, .82, .88 }, a = { .08, .02, .055 }, light = .2 },
 	{ id = "fel", name = "Fel", m = { .76, 1, .66 }, a = { .01, .055, 0 }, vignette = .5 },
 	{ id = "twilight", name = "Twilight", m = { .82, .7, 1 }, a = { .05, .005, .1 }, vignette = .4 },
-	{ id = "night", name = "Moonlit", m = { .42, .52, .8 }, a = { .005, .012, .05 }, vignette = .6 },
+	{ id = "night", name = "Moonlit", m = { .36, .48, .8 }, a = { .005, .015, .055 }, vignette = .6 },
 	{ id = "drama", name = "Dramatic", m = { .74, .72, .72 }, a = { 0, 0, 0 }, vignette = 1 },
-	{ id = "tale", name = "Old Tale", m = { .98, .87, .66 }, a = { .06, .045, .015 }, vignette = .55, grain = .5 },
+	{ id = "tale", name = "Old Tale", m = { .74, .64, .48 }, a = { .21, .165, .095 }, vignette = .5, grain = .5 },
 }
 local EFFECTS = { { "vignette", "Vignette" }, { "light", "Light leak" }, { "grain", "Film grain" }, { "bars", "Cinema bars" }, { "border", "Border" } }
 local NAMES = { "UnitNameOwn", "UnitNameNPC", "UnitNameFriendlyPlayerName", "UnitNameFriendlyPetName", "UnitNameFriendlyGuardianName", "UnitNameFriendlyTotemName",
@@ -174,21 +174,12 @@ local function buildBar()
 		local t = CreateFrame("Button", nil, b.filters)
 		t:SetSize(THUMB, THUMB)
 		t:SetPoint("BOTTOMLEFT", mid, "BOTTOMLEFT", (i - 1) * STEP + (STEP - THUMB) / 2, 148)
-		t.ring = P.Fill(t, "accent", nil, "BACKGROUND")
-		t.ring:SetPoint("TOPLEFT", t, "TOPLEFT", -3, 3)
-		t.ring:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT", 3, -3)
-		local function lay(file, sub, blend)
-			local x = t:CreateTexture(nil, "ARTWORK", nil, sub)
-			x:SetTexture(file)
-			x:SetBlendMode(blend)
-			x:SetAllPoints(t)
-			return x
-		end
-		lay(P.MEDIA .. "cam\\sample", 0, "BLEND")
-		local mr, mg, mb, ar, ag, ab = mix(f, 1)
-		lay("Interface\\Buttons\\WHITE8X8", 1, "MOD"):SetVertexColor(mr, mg, mb, 1)
-		lay("Interface\\Buttons\\WHITE8X8", 2, "ADD"):SetVertexColor(ar, ag, ab, 1)
-		lay(P.MEDIA .. "cam\\vignette", 3, "BLEND"):SetAlpha((f.vignette or 0) * .8)
+		t.ring = P.Tex(t, "squircle", "BACKGROUND")
+		P.Paint(t.ring, "SetVertexColor", "accent")
+		t.ring:SetPoint("TOPLEFT", t, "TOPLEFT", -4, 4)
+		t.ring:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT", 4, -4)
+		local pic = P.Tex(t, "cam\\f_" .. f.id) -- drawn by tools/make_art.py from the numbers above
+		pic:SetAllPoints(t)
 		t.label = P.Text(t, f.name, { size = 11, weight = "medium", color = "white", justify = "CENTER" })
 		t.label:SetPoint("TOP", t, "BOTTOM", 0, -6)
 		P.Press(t, function() app.db.filter = f.id cam.Paint() end)

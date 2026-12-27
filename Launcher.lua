@@ -35,10 +35,12 @@ local function place()
 end
 local function build()
 	if b or not Minimap then return end
-	b = P.AppIcon(Minimap, 30, "Button", "WoWMobileMinimapButton") -- addons that gather minimap buttons go by the name
+	b = CreateFrame("Button", "WoWMobileMinimapButton", Minimap) -- addons that gather minimap buttons go by the name
 	b:SetFrameStrata("MEDIUM")
 	b:SetFrameLevel(Minimap:GetFrameLevel() + 8)
-	b:SetApp({ icon = P.MEDIA .. "icon" })
+	b:SetSize(32, 32)
+	b.icon = P.Tex(b, "minimap")
+	b.icon:SetAllPoints(b)
 	b.dot = P.Circle(b, 10, "danger", "OVERLAY")
 	b.dot:SetPoint("CENTER", b, "TOPRIGHT", -3, -3)
 	b.dot:Hide()

@@ -54,6 +54,7 @@ function UI.IconButton(parent, o)
 	if o.background then b.bg = P.Circle(b, s, o.background, "BACKGROUND", 0, o.backgroundAlpha) b.bg:SetPoint("CENTER") end
 	b.glyph = P.Glyph(b, o.glyph, o.glyphSize or s * .55, o.color or "text")
 	b.glyph:SetPoint("CENTER", b, "CENTER", 0, 0)
+	function b:SetGlyph(name) P.SetGlyph(self.glyph, name) end
 	return press(b, o.onClick)
 end
 
