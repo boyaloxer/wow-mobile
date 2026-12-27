@@ -95,7 +95,7 @@ end
 -- Settings of the picture, and looks the player keeps
 ---------------------------------------------------------------------------
 local function copy(t) local o = {} for k, v in pairs(t) do o[k] = type(v) == "table" and copy(v) or v end return o end
-local FRESH = { filter = "none", strength = 1, scene = "auto", air = "none", airAmount = .5, light = {}, lightX = .8, lightY = .84, frame = "none", caption = true, fx = {}, Brightness = .5, Contrast = .5 }
+local FRESH = { filter = "none", strength = 1, scene = "auto", light = {}, lightX = .8, lightY = .84, frame = "none", caption = true, fx = {}, Brightness = .5, Contrast = .5 }
 local function settings(db)
 	if type(db.set) ~= "table" then
 		db.set = copy(FRESH)
@@ -105,6 +105,9 @@ local function settings(db)
 	for k, v in pairs(FRESH) do if type(db.set[k]) ~= type(v) then db.set[k] = type(v) == "table" and {} or v end end
 	db.filter, db.strength, db.effects = nil, nil, nil -- (before alpha7)
 	if type(db.looks) ~= "table" then db.looks = {} end
+	-- weather is gone (alpha9): what was kept with it stays, without it
+	db.set.air, db.set.airAmount = nil, nil
+	for _, l in ipairs(db.looks) do l.air, l.airAmount = nil, nil end
 	cam.set = db.set
 end
 local function change() app.db.kept = nil cam.Paint() end -- it is no longer the kept look it came from
@@ -136,7 +139,6 @@ local function pick(list) return list[math.random(#list)] end
 local function shuffle()
 	local s = cam.set
 	s.filter, s.strength = cam.FILTERS[math.random(2, #cam.FILTERS)].id, .7 + math.random() * .3
-	s.air, s.airAmount = math.random() < .5 and pick(cam.AIR).id or "none", .3 + math.random() * .5
 	s.light = {}
 	if math.random() < .5 then s.light[pick(cam.LIGHT).id] = .4 + math.random() * .4 end
 	s.lightX, s.lightY = .12 + math.random() * .76, .62 + math.random() * .3
@@ -148,7 +150,7 @@ end
 -- The bar at the bottom
 ---------------------------------------------------------------------------
 local THUMB, STEP = 58, 66
-local TABS = { { "filters", "Filters" }, { "air", "Weather" }, { "light", "Light" }, { "frames", "Frames" }, { "adjust", "Adjust" }, { "pose", "Pose" } }
+local TABS = { { "filters", "Filters" }, { "light", "Light" }, { "frames", "Frames" }, { "adjust", "Adjust" }, { "pose", "Pose" } }
 
 local function buildBar()
 	local b = CreateFrame("Frame", nil, nil)
@@ -221,9 +223,6 @@ local function buildBar()
 		b.looks[i] = t
 	end
 
-	local none = { { id = "none", name = "None" } }
-	for _, a in ipairs(cam.AIR) do none[#none + 1] = a end
-	chipRow("air", none, 92, function(id) cam.set.air = id change() end)
 	chipRow("light", cam.LIGHT, 118, function(id)
 		local l = cam.set.light
 		-- on and chosen; chosen already: off
@@ -285,13 +284,13 @@ local function buildBar()
 	b.keep = round("star", -146, "Keep this look, or remove a kept one.", keepLook)
 	b.timer = chip(b, "", 96, function() app.db.timer = ({ [0] = 3, [3] = 10, [10] = 0 })[app.db.timer] or 0 cam.Paint() end)
 	b.timer:SetPoint("BOTTOM", b, "BOTTOM", 114, 45)
-	-- one slider for what is chosen on the page that is up: the filter, the weather, a light
+	-- one slider for what is chosen on the page that is up: the filter, or a light
 	b.amount = UI.Slider(b, { min = 0, max = 1, step = .05, width = 150, get = function()
-		if cam.tab == "air" then return cam.set.airAmount elseif cam.tab == "light" then return cam.set.light[cam.lightPick] or 0 end
+		if cam.tab == "light" then return cam.set.light[cam.lightPick] or 0 end
 		return cam.set.strength
 	end, set = function(v)
 		app.db.kept = nil
-		if cam.tab == "air" then cam.set.airAmount = v elseif cam.tab == "light" then cam.set.light[cam.lightPick] = v else cam.set.strength = v end
+		if cam.tab == "light" then cam.set.light[cam.lightPick] = v else cam.set.strength = v end
 		cam.PaintLook()
 	end })
 	b.amount:SetPoint("BOTTOM", b, "BOTTOM", 262, 43)
@@ -369,7 +368,6 @@ function cam.Paint()
 	end
 	-- the filters stay in the middle whatever number of looks follows them
 	b.pages.filters:SetWidth((#cam.FILTERS + #db.looks) * STEP)
-	for id, c in pairs(b.chips.air) do c.on:SetShown(s.air == id) end
 	for id, c in pairs(b.chips.light) do c.on:SetShown(s.light[id] ~= nil) c.on:SetAlpha(cam.lightPick == id and 1 or .55) end
 	for id, c in pairs(b.chips.frames) do c.on:SetShown(s.frame == id) end
 	b.caption.on:SetShown(s.caption)
@@ -383,7 +381,6 @@ function cam.Paint()
 	P.Paint(b.keep.glyph, "SetVertexColor", db.kept and "warn" or "white")
 	local name
 	if cam.tab == "filters" then name = s.filter ~= "none" and "Filter strength"
-	elseif cam.tab == "air" then name = s.air ~= "none" and "How much"
 	elseif cam.tab == "light" then
 		for _, l in ipairs(cam.LIGHT) do if l.id == cam.lightPick and s.light[l.id] then name = l.name .. " strength" end end
 	end

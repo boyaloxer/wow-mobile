@@ -207,51 +207,6 @@ def camera_layers():
         c0, wd, am = r.rand()*2*np.pi-np.pi, .02+r.rand()**2*.13, .3+.7*r.rand(); q = np.abs((ang-c0+np.pi)%(2*np.pi)-np.pi); beams = 1-(1-beams)*(1-am*np.exp(-(q/wd)**2))
     save(rgba(beams*np.clip(1-d, 0, 1)**1.5*sm(d*9)*.8), "cam/rays")
     save(rgba((sm((.96-d)*5.5)*(.36+.5*sm((d-.45)*2.2)))), "cam/ghost")
-    # weather. Everything keeps inside a circle, so it can be turned.
-    y, x = np.mgrid[0:64, 0:64]/63.0*2-1; e = np.hypot(x, y)
-    save(rgba(sm((.95-e)*1.5)**1.3), "cam/soft"); save(rgba(np.clip(.5*np.exp(-(e*2.2)**2)+.75*np.exp(-(e*7)**2), 0, 1)*sm((1-e)*5)), "cam/glow2")
-    y, x = np.mgrid[0:128, 0:128]/127.0*2-1; e = np.hypot(x, y); save(rgba(sm((.97-e)*1.35)*.8), "cam/bokeh")
-    save(rgba((np.exp(-(x*3.4)**2)*np.where(y < 0, sm((1+y)*1.05), sm((1-y)*3.2)))[::2, ::2]), "cam/streak") # thin above, full below
-    save(rgba((np.exp(-(x*3.2)**2-(y*1.35)**2)*.9+np.exp(-(x*7)**2-(y*3)**2)*.6)[::2, ::2].clip(0, 1)*sm((1-e)*4)[::2, ::2]), "cam/spark")
-    save(rgba((np.exp(-((e-.74)/.12)**2)+np.exp(-((e-.34)/.12)**2)*.4)), "cam/ring")
-    # snow: loose clumps with a soft edge, and a star now and then
-    for k in range(1, 4):
-        f = np.zeros((128, 128))
-        if k < 3:
-            for _ in range(15 if k == 1 else 10): a, q, z = r.rand()*6.28, r.rand()**.7*.5, .13+r.rand()*.17; f = 1-(1-f)*(1-sm((z-np.hypot(x-q*np.cos(a), y-q*np.sin(a)))/z*1.5)*(.55+.4*r.rand()))
-        else:
-            for i in range(6):
-                a = i*np.pi/3; u, v = x*np.cos(a)+y*np.sin(a), -x*np.sin(a)+y*np.cos(a); f = np.maximum(f, sm((.052-np.abs(v))*32)*(u > 0)*(u < .84))
-                for q, ln in ((.36, .24), (.58, .19)):
-                    for sg in (1, -1): b = sg*np.pi/3; uu, vv = (u-q)*np.cos(b)+v*np.sin(b), -(u-q)*np.sin(b)+v*np.cos(b); f = np.maximum(f, sm((.042-np.abs(vv))*32)*(uu > 0)*(uu < ln))
-        save(rgba(np.asarray(Image.fromarray((f*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.5 if k < 3 else 1.0))).astype(float)/255), f"cam/snow{k}")
-    # petals and leaves, gray-white: the game tints them
-    def shaped(name, path, veins, lo=.7, blur=.7):
-        s, c = surf(128, 128); c.translate(64, 64); c.scale(2, 2); path(c); g = cairo.LinearGradient(-14, -26, 12, 26); g.add_color_stop_rgb(0, 1, 1, 1); g.add_color_stop_rgb(1, lo, lo, lo); c.set_source(g); c.fill_preserve(); c.clip()
-        g = cairo.LinearGradient(-22, 0, 22, 0); g.add_color_stop_rgba(0, 0, 0, 0, .0); g.add_color_stop_rgba(.5, 0, 0, 0, .14); g.add_color_stop_rgba(.52, 1, 1, 1, .16); g.add_color_stop_rgba(1, 1, 1, 1, 0); c.set_source(g); c.paint()
-        c.set_line_cap(1); veins(c); save(toim(s).filter(ImageFilter.GaussianBlur(blur)), "cam/"+name)
-    def p1(c): c.move_to(0, 26); c.curve_to(-19, 14, -21, -12, -7, -25); c.curve_to(-3, -26, -2, -21, 0, -19); c.curve_to(2, -21, 3, -26, 7, -25); c.curve_to(21, -12, 19, 14, 0, 26)
-    def p2(c): c.move_to(-3, 26); c.curve_to(-20, 8, -14, -20, 4, -26); c.curve_to(18, -18, 17, 10, -3, 26)
-    def p3(c): c.move_to(-4, 25); c.curve_to(-12, 6, -13, -16, 0, -26); c.curve_to(6, -14, 13, 4, 6, 18); c.curve_to(4, 23, 0, 26, -4, 25)
-    def pv(c):
-        c.set_source_rgba(.62, .3, .42, .22); c.set_line_width(.7)
-        for q in (-8, -4, 0, 4, 8): c.move_to(0, 24); c.curve_to(q*.5, 8, q, -4, q*1.1, -16); c.stroke()
-    for n, f in (("petal1", p1), ("petal2", p2), ("petal3", p3)): shaped(n, f, pv, .8)
-    def l1(c): c.move_to(0, -28); c.curve_to(17, -16, 18, 8, 0, 21); c.curve_to(-18, 8, -17, -16, 0, -28)
-    def l2(c): # five points
-        P5 = [(0, -28), (5, -14), (15, -19), (13, -8), (25, -5), (16, 3), (19, 13), (7, 11), (0, 18)]; pts = P5+[(-a, b) for a, b in P5[-2:0:-1]]; c.move_to(*pts[0])
-        for a in range(len(pts)): p, q = pts[a], pts[(a+1) % len(pts)]; c.curve_to(p[0]*.93+q[0]*.0, p[1]*.86+q[1]*.1, q[0]*.9, q[1]*.92, *q)
-        c.close_path()
-    def l3(c): c.move_to(3, -28); c.curve_to(12, -10, 11, 10, -2, 23); c.curve_to(-11, 8, -9, -14, 3, -28)
-    def lv(c):
-        c.set_source_rgba(.25, .1, .02, .42); c.set_line_width(1.1); c.move_to(0, -23); c.line_to(0, 24); c.stroke(); c.set_line_width(.65)
-        for q in (-13, -4, 5): c.move_to(0, q+7); c.line_to(12, q-3); c.move_to(0, q+7); c.line_to(-12, q-3); c.stroke()
-    for n, f in (("leaf1", l1), ("leaf2", l2), ("leaf3", l3)): shaped(n, f, lv, .62)
-    shaped("blurleaf", l1, lambda c: None, .8, 9)
-    # fog: noise that meets itself left and right
-    fy, fx = np.meshgrid(np.fft.fftfreq(512)*512/1.0, np.fft.fftfreq(512)*512, indexing="ij"); q = np.hypot(fx, fy*.55); q[0, 0] = 1
-    fog = np.real(np.fft.ifft2(np.fft.fft2(r.normal(size=(512, 512)))*np.where(q > 60, 0, q**-1.75)))[:256]; yy = np.mgrid[0:256, 0:512][0]
-    fog = (fog-fog.min())/np.ptp(fog); q = yy/255; save(rgba(sm((fog-.3)*2.1)*sm(q*2.2)*sm((1-q)*2.2)*.95, (226, 232, 240)), "cam/fog") # fades out above and below
     # frames: one hole of a film strip, repeated; and the poster
     s, c = surf(64, 64); c.set_source_rgb(.035, .034, .04); c.paint(); c.set_operator(cairo.OPERATOR_CLEAR); rr(c, 17, 14, 30, 36, 6); c.fill(); c.set_operator(cairo.OPERATOR_OVER); rr(c, 17, 14, 30, 36, 6); c.set_source_rgba(.95, .93, .88, .93); c.fill(); save(toim(s), "cam/film")
     n = np.zeros((512, 1024)); 
