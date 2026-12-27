@@ -1,0 +1,164 @@
+-- Theme: colours, type and the drawing pieces. Anything painted with a named colour follows theme changes by itself.
+local _, P = ...
+
+P.THEMES = {
+	dark = { bg = { .043, .047, .063 }, surface = { .098, .106, .133 }, raised = { .157, .169, .208 }, line = { 1, 1, 1, .08 },
+		text = { .955, .96, .975 }, sub = { .62, .645, .7 }, faint = { .42, .445, .5 } },
+	light = { bg = { .945, .949, .965 }, surface = { 1, 1, 1 }, raised = { .89, .9, .927 }, line = { 0, 0, 0, .08 },
+		text = { .078, .086, .106 }, sub = { .37, .4, .46 }, faint = { .6, .62, .67 } },
+}
+P.ACCENTS = { violet = { .487, .425, 1 }, blue = { .2, .5, 1 }, teal = { .08, .66, .6 }, coral = { .96, .38, .31 }, gold = { .8, .55, .09 } }
+P.ACCENT_ORDER = { "violet", "blue", "teal", "coral", "gold" }
+P.WALLPAPERS = { "dusk", "aurora", "tide", "graphite" }
+local FIXED = { white = { 1, 1, 1 }, black = { 0, 0, 0 }, danger = { .97, .33, .31 }, good = { .16, .74, .46 }, warn = { .96, .68, .2 }, glass = { .06, .06, .09, .55 } }
+
+-- P.Rgba("text", alpha) or P.Rgba({ r, g, b, a }, alpha) -> r, g, b, a
+function P.Rgba(c, alpha)
+	if type(c) ~= "table" then
+		local db = P.db or P.ACCOUNT_KEYS
+		if c == "accent" then c = P.ACCENTS[db.accent] or P.ACCENTS.violet
+		else c = FIXED[c] or (P.THEMES[db.theme] or P.THEMES.dark)[c] or FIXED.white end
+	end
+	return c[1], c[2], c[3], alpha or c[4] or 1
+end
+
+local painted = setmetatable({}, { __mode = "k" })
+function P.Paint(obj, method, colour, alpha)
+	painted[obj] = { method, colour, alpha }
+	obj[method](obj, P.Rgba(colour, alpha))
+end
+P.Watch("SETTING", function(key)
+	if key ~= "theme" and key ~= "accent" then return end
+	for obj, p in pairs(painted) do obj[p[1]](obj, P.Rgba(p[2], p[3])) end
+	P.Emit("THEME")
+end)
+
+---------------------------------------------------------------------------
+-- Pictures
+---------------------------------------------------------------------------
+P.GLYPHS = {}
+for i, n in ipairs({ "back", "chevron", "close", "check", "plus", "gear", "camera", "bell", "moon", "sun", "flip", "timer", "palette", "image",
+	"sound", "trash", "info", "grid", "lock", "signal", "battery", "phone", "share", "list" }) do
+	local x, y = (i - 1) % 8 / 8, math.floor((i - 1) / 8) / 8
+	P.GLYPHS[n] = { x, x + 1 / 8, y, y + 1 / 8 }
+end
+
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local function picture(host, path, depth, order)
+	local pic = host:CreateTexture(nil, depth, nil, order or 0)
+	pic:SetTexture(path)
+	return pic
+end
+function P.Tex(host, file, depth, order) return picture(host, P.MEDIA .. file, depth or "ARTWORK", order) end
+function P.Fill(host, colour, alpha, depth, order)
+	local pic = picture(host, WHITE, depth or "BACKGROUND", order)
+	P.Paint(pic, "SetVertexColor", colour, alpha)
+	return pic
+end
+function P.SetGlyph(t, name)
+	local g = P.GLYPHS[name] or P.GLYPHS.grid
+	t:SetTexCoord(g[1], g[2], g[3], g[4])
+end
+function P.Glyph(parent, name, size, colour, layer, alpha)
+	local t = P.Tex(parent, "glyphs", layer or "OVERLAY")
+	t:SetSize(size, size)
+	P.SetGlyph(t, name)
+	P.Paint(t, "SetVertexColor", colour or "text", alpha)
+	return t
+end
+function P.Circle(parent, size, colour, layer, sub, alpha)
+	local t = P.Tex(parent, "circle", layer or "ARTWORK", sub)
+	t:SetSize(size, size)
+	P.Paint(t, "SetVertexColor", colour or "white", alpha)
+	return t
+end
+
+-- Panels: a box with corners that keep their size. The picture is cut in a 3 by 3 grid; the outer cells are px wide on screen and
+-- the ones between stretch. Every cell hangs on the anchor by itself, so a panel can be laid out again at any time (SetRadius).
+-- cut: the outer cells' share of the picture. out: how far the panel reaches past its anchor.
+local Panel = {}
+Panel.__index = Panel
+
+-- where a grid line is: which edge of the anchor it is measured from (0 or 1), and how far in from there
+local function gridLine(i, px, out)
+	if i == 0 then return 0, -out end
+	if i == 1 then return 0, px - out end
+	if i == 2 then return 1, px - out end
+	return 1, -out
+end
+local CORNER = { [0] = { [0] = "TOPLEFT", "BOTTOMLEFT" }, { [0] = "TOPRIGHT", "BOTTOMRIGHT" } } -- [across][down]
+
+local function pin(cell, own, anchor, column, row, px, out)
+	local across, x = gridLine(column, px, out)
+	local down, y = gridLine(row, px, out)
+	cell:SetPoint(own, anchor, CORNER[across][down], across == 0 and x or -x, down == 0 and -y or y)
+end
+function Panel:SetRadius(px)
+	for n, cell in ipairs(self) do
+		local column, row = (n - 1) % 3, math.floor((n - 1) / 3)
+		pin(cell, "TOPLEFT", self.anchor, column, row, px, self.out)
+		pin(cell, "BOTTOMRIGHT", self.anchor, column + 1, row + 1, px, self.out)
+	end
+end
+function Panel:Each(method, ...) for _, cell in ipairs(self) do cell[method](cell, ...) end end
+function Panel:SetAlpha(a) self:Each("SetAlpha", a) end
+function Panel:SetShown(on) self:Each("SetShown", on) end
+function Panel:SetColor(colour, alpha) for _, cell in ipairs(self) do P.Paint(cell, "SetVertexColor", colour, alpha) end end
+
+function P.Nine(host, file, cut, px, depth, order, out, anchor)
+	local panel = setmetatable({ anchor = anchor or host, out = out or 0 }, Panel)
+	local cuts = { 0, cut, 1 - cut, 1 }
+	for n = 1, 9 do
+		local column, row = (n - 1) % 3 + 1, math.floor((n - 1) / 3) + 1
+		local cell = P.Tex(host, file, depth or "BACKGROUND", order)
+		cell:SetTexCoord(cuts[column], cuts[column + 1], cuts[row], cuts[row + 1])
+		panel[n] = cell
+	end
+	panel.middle = panel[5]
+	panel:SetRadius(px)
+	return panel
+end
+-- A rounded box. radius must be at most half the shorter side.
+function P.Round(frame, radius, colour, alpha, layer, sub, anchor, out)
+	local s = P.Nine(frame, "round", .375, radius, layer, sub, out, anchor)
+	s:SetColor(colour, alpha)
+	return s
+end
+function P.Outline(frame, radius, colour, alpha, layer, sub)
+	local s = P.Nine(frame, "round_line", .375, radius, layer or "BORDER", sub)
+	s.middle:Hide()
+	s:SetColor(colour, alpha)
+	return s
+end
+function P.Shadow(frame, spread, alpha, anchor)
+	local s = P.Nine(frame, "shadow", .45, spread * 2, "BACKGROUND", -8, spread, anchor)
+	s:SetColor("black", alpha)
+	return s
+end
+
+---------------------------------------------------------------------------
+-- Words
+---------------------------------------------------------------------------
+local FONT = { regular = P.MEDIA .. "fonts\\Inter-Regular.ttf", medium = P.MEDIA .. "fonts\\Inter-Medium.ttf", bold = P.MEDIA .. "fonts\\Inter-Bold.ttf" }
+local LATIN = { enUS = true, enGB = true, deDE = true, frFR = true, esES = true, esMX = true, ptBR = true, itIT = true, ruRU = true }
+
+function P.SetFont(fs, size, weight)
+	local ok
+	if LATIN[GetLocale()] then ok = fs:SetFont(FONT[weight or "regular"], size, "") end -- Inter has no Chinese or Korean letters
+	if ok == false or not fs:GetFont() then fs:SetFont(rawget(_G, "STANDARD_TEXT_FONT") or "Fonts\\FRIZQT__.TTF", size, "") end
+	fs:SetSpacing(math.floor(size * .22))
+end
+-- opts: size, weight, color, alpha, justify, width, lines (more than one line wraps)
+function P.Text(parent, text, opts)
+	opts = opts or {}
+	local fs = parent:CreateFontString(nil, "OVERLAY")
+	P.SetFont(fs, opts.size or 14, opts.weight)
+	P.Paint(fs, "SetTextColor", opts.color or "text", opts.alpha)
+	fs:SetJustifyH(opts.justify or "LEFT")
+	fs:SetJustifyV(opts.lines and "TOP" or "MIDDLE")
+	fs:SetWordWrap(opts.lines ~= nil)
+	if opts.lines and fs.SetMaxLines then fs:SetMaxLines(opts.lines) end
+	if opts.width then fs:SetWidth(opts.width) end
+	fs:SetText(text or "")
+	return fs
+end

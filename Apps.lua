@@ -1,0 +1,350 @@
+-- Apps: the registry and what an app may do. An app is a table made by WoWMobile:RegisterApp; its methods are below.
+-- Everything an app gives us (screens, events, timers, messages) runs under P.Guard and is charged to it: an app that breaks
+-- is closed by itself, and the phone and the other apps carry on.
+local _, P = ...
+local API = P.API
+P.W, P.H, P.STATUS, P.HOME = 360, 760, 44, 26 -- the screen, the status bar and the strip for the home bar
+local HEAD, TABS = 48, 56
+local BUDGET, WINDOW = 3, 60 -- this many errors within this many seconds and the app is closed
+
+P.apps, P.order = {}, {}
+local App = {}
+App.__index = App
+
+---------------------------------------------------------------------------
+-- Registering
+---------------------------------------------------------------------------
+-- WoWMobile:RegisterApp({ id, name, icon, color, version, author, start, immersive, launch, onInit, onOpen, onClose, onStop }) -> app
+function API:RegisterApp(o)
+	if type(o) ~= "table" then error("WoWMobile:RegisterApp needs a table", 2) end
+	if type(o.id) ~= "string" or not o.id:match("^[%w_]+$") or #o.id > 20 then error("RegisterApp: id must be 1 to 20 letters, digits or _", 2) end
+	if type(o.name) ~= "string" or o.name == "" then error("RegisterApp: name is missing", 2) end
+	if P.apps[o.id] then error("RegisterApp: an app with the id '" .. o.id .. "' is already installed", 2) end
+	local app = setmetatable({ id = o.id, name = o.name, icon = o.icon, color = type(o.color) == "table" and o.color or { .3, .36, .46 },
+		version = tostring(o.version or "1.0"), author = o.author, start = o.start or "main", immersive = o.immersive, system = o.system,
+		launch = o.launch, onStop = o.onStop, onInit = o.onInit, onOpen = o.onOpen, onClose = o.onClose,
+		defs = {}, screens = {}, stack = {}, events = {}, handlers = {}, faults = {}, epoch = 0, badge = 0 }, App)
+	P.apps[o.id] = app
+	P.order[#P.order + 1] = app
+	-- the next frame, so the rest of the developer's file (its AddScreen calls) has run
+	if P.db then P.After(0, function() P.Boot(app) end) end
+	return app
+end
+
+-- API level check for developers: WoWMobile:Supports(1)
+function API:Supports(level) return self.API_VERSION >= (tonumber(level) or 1) end
+function API:GetApp(id) return P.apps[id] end
+function API:OpenApp(id, screen, arg) return P.Phone.OpenApp(id, screen, arg) end
+function API:Toggle() return P.Phone.Toggle() end
+function API:IsOpen() return P.Phone.IsShown() end
+
+function P.Enabled(app) return app.system or not P.db.disabled[app.id] end
+
+-- Gives an app its saved tables and runs its onInit, once per session (and again after it broke and is opened anew)
+function P.Boot(app)
+	if app.booted or not P.db or not P.Enabled(app) then return end
+	app.booted, app.broken = true, nil
+	app.db, app.charDB = P.AppStore(app.id)
+	P.Emit("APPS")
+	if app.onInit then P.Guard(app, "onInit", app.onInit, app) end
+end
+P.Watch("DB", function()
+	-- the phone's own apps registered before the saved data was there
+	P.After(0, function() for _, app in ipairs(P.order) do P.Boot(app) end end)
+end)
+
+-- Stops all an app has running. Its saved data stays.
+function P.Stop(app)
+	if app.onStop and app.booted then P.Guard(app, "onStop", app.onStop, app) end
+	app.epoch, app.booted = app.epoch + 1, false
+	if app.frame then app.frame:UnregisterAllEvents() end
+	app.events, app.handlers = {}, {}
+	app:ClearLive()
+	app:SetBadge(0)
+	if P.Phone.current == app then P.Phone.GoHome(true) end
+	if app.root then app.root:Hide() end
+	app.root, app.screens, app.stack = nil, {}, {} -- frames can't be deleted in WoW: the old ones stay hidden
+	P.SecureDrop(app)
+	P.Recent(app, true)
+end
+
+function P.SetEnabled(app, on)
+	if app.system then return end
+	P.db.disabled[app.id] = (not on) or nil
+	if on then P.Boot(app) else P.Stop(app) end
+	P.Emit("APPS")
+end
+
+function P.AppError(app, where, err)
+	local t = GetTime()
+	local list = app.faults
+	list[#list + 1] = { at = t, text = where .. ": " .. err }
+	app.lastError = where .. ": " .. err
+	if #list > 20 then table.remove(list, 1) end
+	local recent = 0
+	for _, f in ipairs(list) do if t - f.at < WINDOW then recent = recent + 1 end end
+	if (recent >= BUDGET or where == "build") and not app.broken then
+		app.broken = true
+		-- not from inside the app's own code
+		P.After(0, function()
+			P.Stop(app)
+			app.faults = {}
+			P.Emit("APPS")
+			P.Phone.Alert({ title = app.name .. " stopped working", text = "Your phone and other apps aren't affected.",
+				buttons = { { "Details", function() P.Phone.Alert({ title = app.name, text = app.lastError, small = true, buttons = { { "Close" } } }) end }, { "OK", primary = true } } })
+		end)
+	end
+end
+
+---------------------------------------------------------------------------
+-- Screens
+---------------------------------------------------------------------------
+-- app:AddScreen("main", { title, build = function(body, app), onShow = function(body, arg), onHide, transparent, back })
+function App:AddScreen(name, def)
+	if type(name) ~= "string" or type(def) ~= "table" or type(def.build) ~= "function" then error("AddScreen(name, { build = function })", 2) end
+	self.defs[name] = def
+	return self
+end
+-- app:SetTabs({ { screen = "main", label = "Home", glyph = "grid" }, ... }) : a bar at the bottom. Call it before the app opens.
+function App:SetTabs(list) self.tabs = list return self end
+
+local function isTab(app, name)
+	for _, t in ipairs(app.tabs or {}) do if t.screen == name then return true end end
+	return false
+end
+
+local function buildRoot(app)
+	if app.root then return end
+	local root = CreateFrame("Frame", nil, P.Phone.host)
+	root:SetAllPoints(P.Phone.host)
+	root.wmApp = app
+	root.bg = P.Round(root, 40, "bg") -- stays put while pages slide over it, so the round corners do too
+	root:Hide()
+	app.root = root
+	if app.tabs then
+		local bar = CreateFrame("Frame", nil, root)
+		bar:SetFrameLevel(root:GetFrameLevel() + 40)
+		bar:SetPoint("BOTTOMLEFT", root, "BOTTOMLEFT", 0, 0)
+		bar:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", 0, 0)
+		bar:SetHeight(TABS + P.HOME)
+		bar:EnableMouse(true)
+		P.Round(bar, 40, "surface")
+		local cover = P.Fill(bar, "surface", nil, "BACKGROUND", 1) -- squares off the round top corners
+		cover:SetPoint("TOPLEFT") cover:SetPoint("TOPRIGHT") cover:SetHeight(42)
+		local line = P.Fill(bar, "line", nil, "BORDER")
+		line:SetPoint("TOPLEFT") line:SetPoint("TOPRIGHT") line:SetHeight(1)
+		root.tabs = {}
+		local w = P.W / #app.tabs
+		for i, t in ipairs(app.tabs) do
+			local b = CreateFrame("Button", nil, bar)
+			b:SetSize(w, TABS)
+			b:SetPoint("TOPLEFT", bar, "TOPLEFT", (i - 1) * w, 0)
+			b.g = P.Glyph(b, t.glyph or "grid", 22, "sub")
+			b.g:SetPoint("TOP", b, "TOP", 0, -9)
+			b.l = P.Text(b, t.label, { size = 11, weight = "medium", color = "sub", justify = "CENTER" })
+			b.l:SetPoint("TOP", b, "TOP", 0, -34)
+			P.Press(b, function() app:Open(t.screen) end)
+			root.tabs[t.screen] = b
+		end
+	end
+end
+
+-- a screen's frame, built the first time it is shown. nil when it can't be.
+local function ensure(app, name)
+	local s = app.screens[name]
+	if s then return s end
+	local def = app.defs[name]
+	if not def then
+		P.AppError(app, "Open", "there is no screen named '" .. tostring(name) .. "'")
+		return nil
+	end
+	s = CreateFrame("Frame", nil, app.root)
+	s:SetSize(P.W, P.H)
+	s:SetPoint("TOPLEFT", app.root, "TOPLEFT", 0, 0)
+	s:EnableMouse(not def.transparent)
+	s.name, s.def = name, def
+	if not def.transparent then
+		-- only between the status bar and the home strip: a square page may not reach the glass's round corners
+		local fill = P.Fill(s, "bg")
+		fill:SetPoint("TOPLEFT", s, "TOPLEFT", 0, -P.STATUS)
+		fill:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, P.HOME)
+	end
+	local top, bottom = P.STATUS, P.HOME
+	if def.title then
+		s.title = P.Text(s, def.title, { size = isTab(app, name) and 24 or 17, weight = "bold", width = 230, justify = isTab(app, name) and "LEFT" or "CENTER" })
+		if isTab(app, name) or name == app.start then
+			s.title:SetJustifyH("LEFT")
+			P.SetFont(s.title, 24, "bold")
+			s.title:SetPoint("LEFT", s, "TOPLEFT", 20, -(top + HEAD / 2))
+		else
+			s.title:SetPoint("CENTER", s, "TOP", 0, -(top + HEAD / 2))
+		end
+		top = top + HEAD
+	end
+	if name ~= app.start and not isTab(app, name) and def.back ~= false then
+		s.back = P.UI.IconButton(s, { glyph = "back", size = 40, glyphSize = 20, color = def.transparent and "white" or "accent", onClick = function() app:Back() end })
+		s.back:SetPoint("LEFT", s, "TOPLEFT", 8, -(P.STATUS + HEAD / 2))
+	end
+	if isTab(app, name) then bottom = bottom + TABS end
+	if def.transparent then top, bottom = 0, 0 end -- the whole glass
+	local body = CreateFrame("Frame", nil, s)
+	body:SetSize(P.W, P.H - top - bottom)
+	body:SetPoint("TOPLEFT", s, "TOPLEFT", 0, -top)
+	body.app, body.name, s.body = app, name, body
+	function body:SetTitle(t) if s.title then s.title:SetText(t) end end
+	if s.back then s.back:SetFrameLevel(body:GetFrameLevel() + 20) end
+	app.screens[name] = s
+	if not P.Guard(app, "build", def.build, body, app) then
+		app.screens[name] = nil
+		s:Hide()
+		return nil
+	end
+	return s
+end
+
+local function shown(app, s, arg)
+	P.Guard(app, "onShow", s.def.onShow or function() end, s.body, arg)
+	app.root.bg:SetShown(not s.def.transparent)
+	P.Phone.Transparent(s.def.transparent)
+	for n, b in pairs(app.root.tabs or {}) do
+		local c = n == s.name and "accent" or "sub"
+		P.Paint(b.g, "SetVertexColor", c)
+		P.Paint(b.l, "SetTextColor", c)
+	end
+	P.Emit("MOVED")
+end
+
+local function swap(app, s, arg, dir)
+	local old = app.shown
+	if old == s then
+		return shown(app, s, arg)
+	end
+	P.EndTween(app)
+	app.shown = s
+	if old then P.Guard(app, "onHide", old.def.onHide or function() end, old.body) end
+	s:Show()
+	local visible = old and dir ~= 0 and app.root:IsVisible()
+	P.moving = visible and app or nil -- (Secure.lua keeps its buttons away while a page slides)
+	shown(app, s, arg)
+	local over, under = dir > 0 and s or old, dir > 0 and old or s
+	if visible then
+		over:SetFrameLevel(app.root:GetFrameLevel() + 20)
+		under:SetFrameLevel(app.root:GetFrameLevel() + 1)
+	end
+	P.Tween(app, visible and .26 or 0, function(t)
+		if visible then
+			local k = dir > 0 and 1 - t or t
+			over:SetPoint("TOPLEFT", app.root, "TOPLEFT", P.W * k, 0)
+			under:SetPoint("TOPLEFT", app.root, "TOPLEFT", -P.W * .28 * (1 - k), 0)
+		else
+			s:SetPoint("TOPLEFT", app.root, "TOPLEFT", 0, 0)
+		end
+	end, function()
+		if old then old:Hide() end
+		P.moving = nil
+		P.Emit("MOVED")
+	end)
+end
+
+-- Makes the app ready to be shown on a screen. false when it broke.
+function P.Prepare(app, name, arg)
+	if app.broken and not app.booted then app.broken = nil end -- opened anew after it was closed
+	P.Boot(app)
+	if app.broken then return false end
+	buildRoot(app)
+	if name or not app.shown or not app.stack[1] then
+		name = name or app.start
+		local s = ensure(app, name)
+		if not s then return false end
+		app.stack = (name == app.start or isTab(app, name)) and { { name, arg } } or { { app.start }, { name, arg } }
+		swap(app, s, arg, 0)
+	else
+		shown(app, app.shown, nil)
+	end
+	return not app.broken
+end
+
+-- app:Open("detail", arg): goes to a screen, on top of this one. Opens the phone and the app when they aren't up.
+function App:Open(name, arg)
+	if P.Phone.current ~= self then return P.Phone.OpenApp(self.id, name, arg) end
+	name = name or self.start
+	local s = ensure(self, name)
+	if not s then return false end
+	local st = self.stack
+	if isTab(self, name) or name == self.start then
+		local deep = #st > 1
+		self.stack = { { name, arg } }
+		swap(self, s, arg, deep and -1 or 0)
+	else
+		if st[#st] and st[#st][1] == name then st[#st][2] = arg else st[#st + 1] = { name, arg } end
+		swap(self, s, arg, 1)
+	end
+	return true
+end
+-- app:Back(): the screen before this one; the home screen when there is none
+function App:Back()
+	local st = self.stack
+	if #st <= 1 then return P.Phone.GoHome() end
+	st[#st] = nil
+	local s = ensure(self, st[#st][1])
+	if s then swap(self, s, st[#st][2], -1) end
+end
+function App:Close() if P.Phone.current == self then P.Phone.GoHome() end end
+function App:IsOpen() return P.Phone.current == self and P.Phone.IsShown() end
+function App:CurrentScreen() return self.shown and self.shown.name end
+
+---------------------------------------------------------------------------
+-- Events and timers that stop with the app
+---------------------------------------------------------------------------
+function App:RegisterEvent(event, fn)
+	if type(fn) ~= "function" then error("RegisterEvent(event, function)", 2) end
+	if not self.frame then
+		self.frame = CreateFrame("Frame")
+		self.frame:SetScript("OnEvent", function(_, e, ...) if self.events[e] then P.Guard(self, e, self.events[e], ...) end end)
+	end
+	self.events[event] = fn
+	return (pcall(self.frame.RegisterEvent, self.frame, event)) -- false: this client has no such event
+end
+function App:UnregisterEvent(event)
+	self.events[event] = nil
+	if self.frame then pcall(self.frame.UnregisterEvent, self.frame, event) end
+end
+-- app:After(seconds, fn) and app:Every(seconds, fn) -> timer; timer:Cancel()
+function App:After(sec, fn)
+	local h, epoch = { Cancel = function(t) t.off = true end }, self.epoch
+	C_Timer.After(sec, function() if not h.off and self.epoch == epoch then P.Guard(self, "timer", fn) end end)
+	return h
+end
+function App:Every(sec, fn)
+	local h, epoch = { Cancel = function(t) t.off = true end }, self.epoch
+	sec = math.max(.05, sec)
+	local function tick()
+		if h.off or self.epoch ~= epoch then return end
+		P.Guard(self, "timer", fn)
+		C_Timer.After(sec, tick)
+	end
+	C_Timer.After(sec, tick)
+	return h
+end
+
+---------------------------------------------------------------------------
+-- Telling the player something
+---------------------------------------------------------------------------
+-- app:Notify({ title, text, screen, arg, urgent, silent })
+function App:Notify(o) return P.Notify(self, type(o) == "table" and o or { text = tostring(o) }) end
+function App:SetBadge(n)
+	n = math.max(0, math.floor(tonumber(n) or 0))
+	if n == self.badge then return end
+	self.badge = n
+	P.Emit("BADGE", self)
+end
+-- app:SetLive({ left, right, color, screen, arg }): what is going on now, in the pill at the top of the phone. app:ClearLive()
+function App:SetLive(o) P.SetLive(self, o) end
+function App:ClearLive() P.SetLive(self, nil) end
+-- app:Alert({ title, text, buttons = { { "Cancel" }, { "Delete", fn, danger = true } } })
+function App:Alert(o) o.app = self P.Phone.Alert(o) end
+function App:PlaySound(id) P.Sound(id) end
+function App:Color(name) return P.Rgba(name) end
+-- app:SecureButton(anchor, { type = "spell", spell = "Fireball" }): see Secure.lua
+function App:SecureButton(anchor, attributes) return P.SecureButton(self, anchor, attributes) end
+P.App = App

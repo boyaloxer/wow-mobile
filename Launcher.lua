@@ -1,0 +1,82 @@
+-- Launcher: the ways to open the phone outside it: /phone, a key, the minimap button and the addon menu by the minimap
+local _, P = ...
+BINDING_HEADER_WOWMOBILE = "WoW Mobile"
+BINDING_NAME_WOWMOBILE_TOGGLE = "Take out or put away your phone"
+
+function WoWMobile_Compartment() P.Phone.Toggle() end
+
+SLASH_WOWMOBILE1, SLASH_WOWMOBILE2 = "/phone", "/wowmobile" -- (not /wm: that is the game's own world marker command)
+SlashCmdList.WOWMOBILE = function(msg)
+	if not P.db then return P.Print("Your phone is still starting. Try again in a moment.") end
+	local cmd, rest = tostring(msg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
+	if cmd == "" then return P.Phone.Toggle() end
+	if cmd == "reset" then
+		P.db.x, P.db.y = nil, nil
+		P.Set("size", 1)
+		P.Phone.Show(true)
+		P.Phone.ApplySize()
+		return
+	end
+	if cmd == "errors" then
+		for _, e in ipairs(P.errors) do P.Print((e.app or "phone") .. ", " .. e.where .. ": " .. e.text) end
+		return P.Print(#P.errors .. " error(s) since you logged in.")
+	end
+	for _, app in ipairs(P.order) do
+		if app.id:lower() == cmd or app.name:lower() == (cmd .. (rest ~= "" and " " .. rest or "")) then return P.Phone.OpenApp(app.id) end
+	end
+	P.Print("/phone opens your phone. /phone <app> opens an app. /phone reset brings it back if you lost it. /phone errors lists errors.")
+end
+
+local b
+local function place()
+	local a = math.rad(P.db.minimapAngle)
+	local r = Minimap:GetWidth() / 2 + 8
+	b:SetPoint("CENTER", Minimap, "CENTER", math.cos(a) * r, math.sin(a) * r)
+end
+local function build()
+	if b or not Minimap then return end
+	b = P.AppIcon(Minimap, 30, "Button", "WoWMobileMinimapButton") -- addons that gather minimap buttons go by the name
+	b:SetFrameStrata("MEDIUM")
+	b:SetFrameLevel(Minimap:GetFrameLevel() + 8)
+	b:SetApp({ icon = P.MEDIA .. "icon" })
+	b.dot = P.Circle(b, 10, "danger", "OVERLAY")
+	b.dot:SetPoint("CENTER", b, "TOPRIGHT", -3, -3)
+	b.dot:Hide()
+	P.Press(b, function() P.Phone.Toggle() end)
+	b:RegisterForDrag("LeftButton")
+	b:SetScript("OnDragStart", function(self)
+		self:SetScript("OnUpdate", function()
+			local x, y = Minimap:GetCenter()
+			local cx, cy = GetCursorPosition()
+			local s = Minimap:GetEffectiveScale()
+			P.db.minimapAngle = math.deg(math.atan2(cy / s - y, cx / s - x))
+			place()
+		end)
+	end)
+	b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+	P.Tip(b, "WoW Mobile", "Click to take out your phone. Drag to move this button.")
+	place()
+end
+local function show() build() if b then b:SetShown(P.db.minimap) end end
+P.On("PLAYER_LOGIN", function()
+	show()
+	-- the first times: say it is here and how to open it
+	P.db.logins = P.db.logins + 1
+	if P.db.logins <= 3 then P.After(4, function() P.Print("is ready. Type |cffffd100/phone|r or click the phone icon at your minimap.") end) end
+	if P.db.welcomed then return end
+	-- the very first time the phone comes out by itself, once the player is in the world and not fighting
+	local function welcome()
+		if P.db.welcomed then return end
+		if P.InCombat() then return P.After(5, welcome) end
+		P.Phone.Show(true)
+		if not P.Phone.IsShown() then return end
+		P.db.welcomed = true
+		P.After(.5, function()
+			P.Phone.Alert({ title = "Welcome to your phone", text = "Click an app to open it.\n\nClick the bar at the bottom to go home, and again to put the phone away.\n\nDrag the top edge to move it. Type /phone or use the minimap icon to bring it back.", buttons = { { "Get started", primary = true } } })
+		end)
+	end
+	P.After(4, welcome)
+end)
+P.Watch("SETTING", function(k) if k == "minimap" then show() end end)
+P.Watch("NOTES", function() if b then b.dot:SetShown(#P.notes > 0 and not P.Phone.IsShown()) end end)
+P.Watch("PHONE", function(on) if on and b then b.dot:Hide() end end)

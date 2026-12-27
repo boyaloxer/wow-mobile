@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="WOWMOBILE_TOGGLE" header="WOWMOBILE" category="ADDONS">
+		WoWMobile:Toggle()
+	</Binding>
+</Bindings>

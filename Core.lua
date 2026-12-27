@@ -1,0 +1,173 @@
+-- Core: errors, events, timers, saved data and the animation clock. Nothing here draws.
+-- P is private to the phone. WoWMobile is the one public global: the developer kit (DEVELOPERS.md).
+local ADDON, P = ...
+
+WoWMobile = { API_VERSION = 1, UI = {} }
+P.API, P.UI = WoWMobile, WoWMobile.UI
+P.VERSION = "3.0.0-alpha4"
+P.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
+
+---------------------------------------------------------------------------
+-- Errors. Every callback runs through P.Guard. An app's error is charged to that app
+-- (Apps.lua closes an app that keeps failing); the phone's own errors are printed once.
+---------------------------------------------------------------------------
+P.errors = {}
+local printed = {}
+
+function P.Print(text) print("|cff8576ffWoW Mobile|r " .. tostring(text)) end
+
+local function describe(err)
+	local stack = type(debugstack) == "function" and debugstack(2, 6, 0) or ""
+	return stack == "" and tostring(err) or tostring(err) .. "\n" .. stack
+end
+local function record(app, where, text)
+	table.insert(P.errors, { at = GetTime(), app = app and app.id, where = where, text = text })
+	if P.errors[41] then table.remove(P.errors, 1) end
+	if app then return P.AppError(app, where, text) end
+	if printed[text] then return end
+	printed[text] = true
+	P.Print("|cffff5a52error|r in " .. where .. ": " .. text:match("^[^\n]*"))
+end
+
+-- P.Guard(app or nil, where, fn, ...) -> true and up to four results, or false when it failed or there was nothing to run
+function P.Guard(app, where, fn, ...)
+	if type(fn) ~= "function" then return false end
+	local n, given = select("#", ...), { ... } -- (plain Lua 5.1's xpcall passes no arguments on)
+	local ok, a, b, c, d = xpcall(function() return fn(unpack(given, 1, n)) end, describe)
+	if ok then return true, a, b, c, d end
+	record(app, where, a)
+	return false
+end
+
+-- Newer clients hide some values from addons ("secret"): comparing or joining one is an error. -> the value, or nil for a hidden one
+function P.Readable(value)
+	local hidden = rawget(_G, "issecretvalue")
+	if hidden and hidden(value) then return nil end
+	return value
+end
+
+---------------------------------------------------------------------------
+-- Game events, and messages between the phone's own files
+---------------------------------------------------------------------------
+local Hub = {}
+Hub.__index = Hub
+local function newHub() return setmetatable({ lists = {} }, Hub) end
+function Hub:Add(name, fn) -- -> true for the first one under this name
+	local list = self.lists[name]
+	if list then list[#list + 1] = fn return false end
+	self.lists[name] = { fn }
+	return true
+end
+function Hub:Send(name, ...)
+	local list = self.lists[name]
+	for i = 1, list and #list or 0 do P.Guard(nil, name, list[i], ...) end
+end
+
+local game, own, ear = newHub(), newHub(), CreateFrame("Frame")
+ear:SetScript("OnEvent", function(_, ...) game:Send(...) end)
+-- a game event; one this client doesn't know is skipped
+function P.On(event, fn) if game:Add(event, fn) then pcall(ear.RegisterEvent, ear, event) end end
+-- a signal between the phone's own files
+function P.Watch(signal, fn) own:Add(signal, fn) end
+function P.Emit(signal, ...) own:Send(signal, ...) end
+
+function P.After(sec, fn) C_Timer.After(sec, function() P.Guard(nil, "timer", fn) end) end
+function P.InCombat() return InCombatLockdown() and true or false end
+
+---------------------------------------------------------------------------
+-- Tweens: P.Tween(key, seconds, step(progress 0..1), done). One per key: a new one first puts the old one at its end,
+-- so nothing is ever left half way. Reduce motion makes them all instant.
+---------------------------------------------------------------------------
+local tweens, clock = {}, CreateFrame("Frame")
+local ease = {
+	out = function(t) return 1 - (1 - t) ^ 3 end,
+	inout = function(t) return t < .5 and 4 * t * t * t or 1 - (-2 * t + 2) ^ 3 / 2 end,
+	spring = function(t) local u = t - 1 return 1 + 2.1 * u ^ 3 + 1.1 * u ^ 2 end,
+	linear = function(t) return t end,
+}
+local function endTween(key)
+	local tw = tweens[key]
+	if not tw then return end
+	tweens[key] = nil
+	P.Guard(nil, "animation", tw.step, 1)
+	if tw.done then P.Guard(nil, "animation", tw.done) end
+end
+P.EndTween = endTween
+
+clock:Hide()
+clock:SetScript("OnUpdate", function(self, dt)
+	local ready
+	for key, tw in pairs(tweens) do
+		tw.t = tw.t + math.min(dt, .05)
+		if tw.t >= tw.dur then
+			ready = ready or {}
+			ready[#ready + 1] = key
+		elseif tw.t > 0 then
+			P.Guard(nil, "animation", tw.step, tw.ease(tw.t / tw.dur))
+		end
+	end
+	for _, key in ipairs(ready or {}) do endTween(key) end
+	if not next(tweens) then self:Hide() end
+end)
+
+function P.Tween(key, dur, step, done, how, delay)
+	endTween(key)
+	local tw = { t = -(delay or 0), dur = dur, step = step, done = done, ease = ease[how or "out"] }
+	tweens[key] = tw
+	if (P.db and P.db.reduceMotion) or dur <= 0 then return endTween(key) end
+	step(0)
+	clock:Show()
+end
+function P.Lerp(a, b, t) return a + (b - a) * t end
+
+---------------------------------------------------------------------------
+-- Saved data
+---------------------------------------------------------------------------
+local DEFAULTS = {
+	theme = "dark", accent = "violet", wallpaper = "dusk", size = 1, reduceMotion = false,
+	lock = true, sound = true, dnd = false, banners = true, awayBanners = true, combatHide = false, clock24 = false,
+	minimap = true, minimapAngle = 215, welcomed = false, logins = 0,
+}
+P.ACCOUNT_KEYS = DEFAULTS
+
+function P.CharKey()
+	local name, realm = P.Readable(UnitName("player")), P.Readable(GetRealmName())
+	return (name or "?") .. "-" .. (realm or "?")
+end
+
+local function table_(t, k)
+	if type(t[k]) ~= "table" then t[k] = {} end
+	return t[k]
+end
+
+P.On("ADDON_LOADED", function(name)
+	if name ~= ADDON or P.db then return end
+	if type(WoWMobileDB) ~= "table" then WoWMobileDB = {} end
+	local root = WoWMobileDB
+	local db = table_(root, "phone")
+	for k, v in pairs(DEFAULTS) do
+		if type(db[k]) ~= type(v) then db[k] = v end
+	end
+	table_(db, "disabled"); table_(db, "muted"); table_(root, "apps"); table_(root, "chars")
+	P.root, P.db = root, db
+	P.Emit("DB")
+end)
+
+-- An app's own tables: account-wide, and for this character
+function P.AppStore(id)
+	return table_(P.root.apps, id), table_(table_(P.root.chars, P.CharKey()), id)
+end
+
+function P.Set(key, value)
+	if P.db[key] == value then return end
+	P.db[key] = value
+	P.Emit("SETTING", key, value)
+end
+
+function P.Sound(name)
+	if not (P.db and P.db.sound) then return end
+	local kit = rawget(_G, "SOUNDKIT") or {}
+	local id = ({ tap = kit.IG_MAINMENU_OPTION_CHECKBOX_ON or 856, open = kit.IG_CHARACTER_INFO_OPEN or 839,
+		close = kit.IG_CHARACTER_INFO_CLOSE or 840, note = kit.TELL_MESSAGE or 3081, unlock = kit.IG_ABILITY_PAGE_TURN or 836 })[name] or name
+	if type(id) == "number" then pcall(PlaySound, id) end
+end

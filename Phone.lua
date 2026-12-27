@@ -1,0 +1,470 @@
+-- Phone: the handset, its status bar and live pill, opening and closing it, and moving between home and apps.
+local _, P = ...
+local Phone = {}
+P.Phone = Phone
+local W, H, BEZEL = P.W, P.H, 12
+local LEVEL = { home = 5, host = 30, card = 110, recent = 125, alert = 140, center = 160, lock = 180, banner = 200, status = 215, bezel = 230 }
+P.LEVEL = LEVEL
+local win, ph = nil, {}
+Phone.parts = ph
+
+function Phone.IsShown() return win ~= nil and win:IsShown() and not Phone.closing end
+function Phone.Covered() return not Phone.IsShown() or Phone.locked or P.CenterShown() or P.RecentShown() or (ph.alert and ph.alert:IsShown()) or false end
+
+---------------------------------------------------------------------------
+-- Size and place
+---------------------------------------------------------------------------
+local function scale() return math.max(.4, UIParent:GetHeight() * .74 / (H + BEZEL * 2) * P.db.size) end
+local function place(dy)
+	local s, uw, uh = win:GetScale(), UIParent:GetWidth(), UIParent:GetHeight()
+	local hw, hh = (W / 2 + BEZEL) * s, (H / 2 + BEZEL) * s
+	local x, y = P.db.x or uw * .76, P.db.y or uh * .5
+	x, y = math.max(hw, math.min(uw - hw, x)), math.max(hh, math.min(uh - hh, y))
+	win:ClearAllPoints()
+	win:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / s, (y + (dy or 0)) / s)
+end
+function Phone.ApplySize()
+	if not win then return end
+	win:SetScale(scale())
+	place()
+	P.Emit("MOVED")
+end
+local function dragFrom(f)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", function() P.HideSecure() Phone.busy = true win:StartMoving() end)
+	f:SetScript("OnDragStop", function()
+		win:StopMovingOrSizing()
+		local x, y = win:GetCenter()
+		if x then P.db.x, P.db.y = x * win:GetScale(), y * win:GetScale() end
+		Phone.busy = false
+		place()
+		P.Emit("MOVED")
+	end)
+end
+
+local function tip(f, title, text)
+	f:HookScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		local t, x = title, text
+		if type(t) == "function" then t, x = t() end
+		GameTooltip:SetText(t)
+		if x then GameTooltip:AddLine(x, .8, .8, .8, true) end
+		GameTooltip:Show()
+	end)
+	f:HookScript("OnLeave", function() GameTooltip:Hide() end)
+end
+P.Tip = tip
+
+local function layer(name, parent)
+	local f = CreateFrame("Frame", nil, parent or ph.screen)
+	f:SetFrameLevel(win:GetFrameLevel() + LEVEL[name])
+	f:SetAllPoints(ph.screen)
+	return f
+end
+Phone.Layer = layer
+
+---------------------------------------------------------------------------
+-- Building it (the first time it opens)
+---------------------------------------------------------------------------
+local function buildStatus()
+	local bar = CreateFrame("Button", nil, win)
+	bar:SetFrameLevel(win:GetFrameLevel() + LEVEL.status)
+	bar:SetPoint("TOPLEFT") bar:SetPoint("TOPRIGHT")
+	bar:SetHeight(P.STATUS)
+	bar:RegisterForClicks("LeftButtonUp")
+	bar:SetScript("OnClick", function() if not Phone.locked then P.ToggleCenter() end end)
+	dragFrom(bar)
+	ph.clock = P.Text(bar, "", { size = 14, weight = "bold", justify = "CENTER" })
+	ph.clock:SetPoint("CENTER", bar, "LEFT", 58, -3)
+	-- signal: the connection to the game. battery: the wear on your gear.
+	ph.signal, ph.battery = P.Glyph(bar, "signal", 17, "text"), P.Glyph(bar, "battery", 25, "text")
+	ph.battery:SetPoint("RIGHT", bar, "RIGHT", -30, -3)
+	ph.signal:SetPoint("RIGHT", ph.battery, "LEFT", -5, 1)
+	ph.charge = P.Fill(bar, "text", nil, "OVERLAY")
+	ph.charge:SetPoint("LEFT", ph.battery, "LEFT", 4.5, 0)
+	ph.charge:SetHeight(6.5)
+	local hover = CreateFrame("Frame", nil, bar)
+	hover:SetPoint("RIGHT", bar, "RIGHT", -26, -3)
+	hover:SetSize(56, 24)
+	hover:EnableMouse(true)
+	hover:SetScript("OnMouseUp", function() if not Phone.locked then P.ToggleCenter() end end)
+	dragFrom(hover)
+	tip(hover, function() return "Your phone", ("Signal: %d ms to the game\nBattery: your gear is at %d%% durability"):format(ph.ms or 0, (ph.wear or 1) * 100) end)
+	-- the pill
+	local pill = CreateFrame("Button", nil, bar)
+	pill:SetFrameLevel(bar:GetFrameLevel() + 3)
+	pill:SetSize(92, 26)
+	pill:SetPoint("CENTER", bar, "CENTER", 0, -3)
+	P.Round(pill, 13, "black")
+	pill.lens = P.Circle(pill, 9, { .1, .11, .17 }, "ARTWORK")
+	pill.lens:SetPoint("RIGHT", pill, "RIGHT", -9, 0)
+	pill.dot = P.Circle(pill, 7, "accent", "OVERLAY")
+	pill.dot:SetPoint("LEFT", pill, "LEFT", 11, 0)
+	pill.left = P.Text(pill, "", { size = 11, weight = "medium", color = "white" })
+	pill.left:SetPoint("LEFT", pill, "LEFT", 23, 0)
+	pill.right = P.Text(pill, "", { size = 11, weight = "bold", color = "white", justify = "RIGHT" })
+	pill.right:SetPoint("RIGHT", pill, "RIGHT", -12, 0)
+	pill:RegisterForClicks("LeftButtonUp")
+	pill:SetScript("OnClick", function()
+		local l = P.live
+		if l and not Phone.locked then Phone.OpenApp(l.app.id, l.screen, l.arg) elseif not Phone.locked then P.ToggleCenter() end
+	end)
+	dragFrom(pill)
+	ph.status, ph.pill = bar, pill
+end
+
+local function build()
+	win = CreateFrame("Frame", "WoWMobilePhone", UIParent)
+	Phone.win = win
+	win:Hide()
+	win:SetFrameStrata("HIGH")
+	win:SetToplevel(true)
+	win:SetSize(W, H)
+	win:SetMovable(true)
+	win:EnableMouse(true)
+	win:SetClampedToScreen(true)
+	tinsert(UISpecialFrames, "WoWMobilePhone") -- Escape puts it away
+	local shell = CreateFrame("Frame", nil, win)
+	shell:SetPoint("TOPLEFT", win, "TOPLEFT", -BEZEL, BEZEL)
+	shell:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", BEZEL, -BEZEL)
+	shell:SetFrameLevel(win:GetFrameLevel() + LEVEL.bezel)
+	ph.shadow = P.Shadow(win, 30, .7, shell)
+	for _, k in ipairs({ { "LEFT", 150, 28 }, { "LEFT", 200, 56 }, { "LEFT", 266, 56 }, { "RIGHT", 210, 84 } }) do
+		local key = CreateFrame(k[1] == "RIGHT" and "Button" or "Frame", nil, win)
+		key:SetFrameLevel(win:GetFrameLevel())
+		key:SetSize(6, k[3])
+		key:SetPoint("TOP" .. k[1], shell, "TOP" .. k[1], k[1] == "LEFT" and -2.6 or 2.6, -k[2])
+		P.Tex(key, "sidekey", "BACKGROUND", -6):SetAllPoints(key)
+		if k[1] == "RIGHT" then
+			key:SetHitRectInsets(-2, -6, 0, 0)
+			key:SetScript("OnClick", function() Phone.Hide() end)
+			tip(key, "Side button", "Puts your phone away.")
+		end
+	end
+	P.Nine(shell, "handset", .3125, 64, "ARTWORK").middle:Hide()
+	-- grips on the frame: drag to move
+	for _, g in ipairs({ { "TOPLEFT", "BOTTOMLEFT", "TOPRIGHT", BEZEL, 0 }, { "TOPRIGHT", "BOTTOMRIGHT", "TOPLEFT", -BEZEL, 0 } }) do
+		local grip = CreateFrame("Frame", nil, shell)
+		grip:SetPoint(g[1]) grip:SetPoint(g[2])
+		grip:SetWidth(BEZEL)
+		grip:EnableMouse(true)
+		dragFrom(grip)
+	end
+
+	ph.screen = CreateFrame("Frame", nil, win)
+	ph.screen:SetAllPoints(win)
+	ph.screen:SetClipsChildren(true)
+	ph.wall = P.Tex(ph.screen, "wall\\" .. P.db.wallpaper, "BACKGROUND", -5)
+	ph.wall:SetAllPoints(ph.screen)
+	Phone.host = layer("host")
+	Phone.host:SetClipsChildren(true)
+	P.BuildHome()
+	-- what an app's icon grows into while it opens
+	local card = layer("card")
+	card:ClearAllPoints()
+	card.bg = P.Round(card, 13, "surface")
+	card.icon = P.AppIcon(card, 60)
+	card.icon:SetPoint("CENTER")
+	card:Hide()
+	ph.card = card
+	P.BuildRecent()
+	P.BuildCenter()
+	P.BuildLock()
+	buildStatus()
+
+	local home = CreateFrame("Button", nil, win)
+	home:SetFrameLevel(win:GetFrameLevel() + LEVEL.status)
+	home:SetPoint("BOTTOM", win, "BOTTOM", 0, 0)
+	home:SetSize(190, P.HOME)
+	home.bar = CreateFrame("Frame", nil, home)
+	home.bar:SetSize(120, 5)
+	home.bar:SetPoint("BOTTOM", home, "BOTTOM", 0, 8)
+	home.fill = P.Round(home.bar, 2.5, "text", .8, "ARTWORK")
+	home:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	home:SetScript("OnClick", function(_, button)
+		if Phone.locked then return Phone.Unlock() end
+		if button == "RightButton" then return P.ToggleRecent() end
+		if P.CenterShown() then return P.ToggleCenter(false) end
+		if P.RecentShown() then return P.ToggleRecent(false) end
+		if Phone.current then Phone.GoHome() else Phone.Hide() end
+	end)
+	home:SetScript("OnEnter", function(self) self.bar:SetWidth(136) end)
+	home:SetScript("OnLeave", function(self) self.bar:SetWidth(120) end)
+	tip(home, "Home bar", "Click: home, then put the phone away.\nRight-click: recent apps.")
+	ph.home = home
+
+	win:SetScript("OnHide", function()
+		P.HideSecure()
+		Phone.closing = false
+		Phone.awayAt = GetTime()
+		P.EndTween("phone")
+		if Phone.moving then win:StopMovingOrSizing() end
+		local app = Phone.current
+		if app and app.onClose then P.Guard(app, "onClose", app.onClose, app) end
+		P.Emit("PHONE", false)
+	end)
+	local wait = 0
+	win:SetScript("OnUpdate", function(_, dt)
+		wait = wait + dt
+		if wait < 1 then return end
+		wait = 0
+		Phone.Tick()
+	end)
+	win:SetScale(scale())
+	P.Emit("BUILT")
+end
+
+---------------------------------------------------------------------------
+-- The status bar
+---------------------------------------------------------------------------
+function P.Clock()
+	local s = date(P.db.clock24 and "%H:%M" or "%I:%M")
+	return P.db.clock24 and s or (s:gsub("^0", ""))
+end
+local function wear()
+	local low
+	for slot = 1, 18 do
+		local ok, now, max = pcall(GetInventoryItemDurability, slot)
+		now, max = ok and P.Readable(now), ok and P.Readable(max)
+		if now and max and max > 0 then low = math.min(low or 1, now / max) end
+	end
+	return low or 1
+end
+function Phone.Tick()
+	ph.clock:SetText(P.Clock())
+	local _, _, home, world = GetNetStats()
+	ph.ms = math.max(tonumber(home) or 0, tonumber(world) or 0)
+	ph.signal:SetAlpha(ph.ms < 150 and 1 or ph.ms < 400 and .65 or .35)
+	ph.wear = wear()
+	ph.charge:SetWidth(math.max(1.5, 16.6 * ph.wear))
+	Phone.PaintStatus()
+	P.Emit("TICK")
+end
+-- white over pictures, the theme's text colour over an app's page
+function Phone.PaintStatus()
+	local c = (Phone.current and not Phone.clear and not Phone.locked and not P.CenterShown() and not P.RecentShown()) and "text" or "white"
+	P.Paint(ph.clock, "SetTextColor", c)
+	P.Paint(ph.signal, "SetVertexColor", c)
+	P.Paint(ph.battery, "SetVertexColor", c)
+	P.Paint(ph.charge, "SetVertexColor", ph.wear and ph.wear < .2 and "danger" or c)
+	ph.home.fill:SetColor(c, .8)
+end
+-- a clear app (Camera) shows the game world through the glass
+function Phone.Transparent(on)
+	Phone.clear = on and true or false
+	ph.wall:SetShown(not Phone.clear)
+	ph.shadow:SetShown(not Phone.clear) -- it lies under the glass too and would darken the view
+	Phone.PaintStatus()
+end
+
+-- The live pill: grows to hold what an app says is going on
+function P.SetLive(app, o)
+	if o then
+		P.live = { app = app, left = tostring(o.left or ""), right = tostring(o.right or ""), color = o.color, screen = o.screen, arg = o.arg }
+	elseif P.live and P.live.app == app then
+		P.live = nil
+	else
+		return
+	end
+	Phone.PaintPill()
+end
+function Phone.PaintPill()
+	if not win then return end
+	local pill, l = ph.pill, P.live
+	pill.left:SetText(l and l.left or "")
+	pill.right:SetText(l and l.right or "")
+	pill.dot:SetShown(l ~= nil)
+	pill.lens:SetShown(l == nil)
+	if l then P.Paint(pill.dot, "SetVertexColor", l.color or "accent") end
+	local to = l and math.min(178, 23 + pill.left:GetStringWidth() + 14 + pill.right:GetStringWidth() + 12) or 92
+	local from = pill:GetWidth()
+	if math.abs(to - from) < 3 then return end
+	P.Tween("pill", .35, function(t)
+		pill:SetWidth(P.Lerp(from, to, t))
+		local a = l and math.max(0, t * 2 - 1) or 0
+		pill.left:SetAlpha(math.min(1, a)) pill.right:SetAlpha(math.min(1, a))
+	end, nil, "spring")
+end
+
+---------------------------------------------------------------------------
+-- Opening and putting away
+---------------------------------------------------------------------------
+function Phone.Show(noLock)
+	if not P.db then return end
+	if not win then
+		if not P.Guard(nil, "building the phone", build) then
+			P.Print("couldn't start, sorry. |cffffd100/phone errors|r shows why.")
+			if win then win:Hide() end
+			return
+		end
+	end
+	if Phone.IsShown() then return end
+	P.EndTween("phone")
+	Phone.closing = false
+	Phone.ApplySize()
+	-- the lock screen greets you after a while away; it must not cost a click every time
+	local rested = not Phone.awayAt or GetTime() - Phone.awayAt > 600
+	if P.db.lock and not noLock and rested then Phone.SetLocked(true) else Phone.SetLocked(false) end
+	win:Show()
+	Phone.Tick()
+	Phone.PaintPill()
+	P.Sound("open")
+	Phone.busy = true
+	P.Tween("phone", .3, function(t) place(-70 * (1 - t)) win:SetAlpha(math.min(1, t * 1.6)) end, function() Phone.busy = false P.Emit("MOVED") end)
+	local app = Phone.current
+	if app then
+		if app.broken or not app.root then Phone.GoHome(true)
+		elseif app.onOpen then P.Guard(app, "onOpen", app.onOpen, app) end
+	end
+	P.Emit("PHONE", true)
+end
+function Phone.Hide()
+	if not Phone.IsShown() then return end
+	P.HideSecure()
+	P.Sound("close")
+	Phone.closing = true
+	P.Tween("phone", .2, function(t) place(-60 * t) win:SetAlpha(1 - t) end, function()
+		Phone.closing = false
+		win:Hide()
+		win:SetAlpha(1)
+	end)
+end
+function Phone.Toggle() if Phone.IsShown() then Phone.Hide() else Phone.Show() end end
+P.On("PLAYER_REGEN_DISABLED", function() if P.db and P.db.combatHide then Phone.Hide() end end)
+P.On("UI_SCALE_CHANGED", function() if win then Phone.ApplySize() end end)
+P.On("DISPLAY_SIZE_CHANGED", function() if win then Phone.ApplySize() end end)
+P.Watch("SETTING", function(key, v)
+	if not win then return end
+	if key == "size" then Phone.ApplySize()
+	elseif key == "wallpaper" then ph.wall:SetTexture(P.MEDIA .. "wall\\" .. v) ph.lock.wall:SetTexture(P.MEDIA .. "wall\\" .. v)
+	elseif key == "clock24" then Phone.Tick() end
+end)
+
+---------------------------------------------------------------------------
+-- Between home and apps
+---------------------------------------------------------------------------
+-- the card between the app's icon on the home screen and the whole screen, k from 0 to 1
+local function cardAt(app, k)
+	local x, y, size = P.IconRect(app)
+	local c = ph.card
+	c:ClearAllPoints()
+	c:SetPoint("TOPLEFT", ph.screen, "TOPLEFT", P.Lerp(x, 0, k), -P.Lerp(y, 0, k))
+	c:SetSize(P.Lerp(size, W, k), P.Lerp(size, H, k))
+	c.bg:SetRadius(P.Lerp(13, 44, k))
+	local s = P.Lerp(size, 84, k)
+	c.icon:SetSize(s, s)
+end
+
+local function closeOverlays()
+	P.ToggleCenter(false)
+	P.ToggleRecent(false)
+	if ph.alert then ph.alert:Hide() end
+end
+
+-- -> true when the app is up
+function Phone.OpenApp(id, screen, arg)
+	local app = P.apps[id]
+	if not app or not P.db or not P.Enabled(app) then return false end
+	if app.launch and not screen then -- it has a view of its own, outside the phone
+		P.Boot(app)
+		return (P.Guard(app, "launch", app.launch, app))
+	end
+	if not Phone.IsShown() then Phone.Show(true) end
+	if Phone.locked then Phone.SetLocked(false) end
+	closeOverlays()
+	P.EndTween("app")
+	if Phone.current == app and app.shown then
+		if screen then return app:Open(screen, arg) end
+		return true
+	end
+	local old = Phone.current
+	if old then
+		Phone.current = nil
+		if old.root then old.root:Hide() end
+		if old.onClose then P.Guard(old, "onClose", old.onClose, old) end
+	end
+	Phone.current = app
+	if not P.Prepare(app, screen, arg) then
+		Phone.current = nil
+		Phone.Transparent(false)
+		ph.homeScreen:Show()
+		return false
+	end
+	P.Recent(app)
+	Phone.busy = true
+	local clear = Phone.clear
+	Phone.Transparent(false)
+	ph.card.icon:SetApp(app)
+	ph.card.bg:SetColor(app.color)
+	ph.card:SetAlpha(1)
+	ph.card:Show()
+	app.root:Hide()
+	P.Tween("app", .3, function(t)
+		cardAt(app, t)
+		ph.homeScreen:SetAlpha(1 - t)
+	end, function()
+		ph.homeScreen:Hide()
+		if Phone.current ~= app or not app.root then ph.card:Hide() Phone.busy = false return end
+		Phone.Transparent(clear)
+		app.root:Show()
+		P.Tween("app", .16, function(t) ph.card:SetAlpha(1 - t) end, function() ph.card:Hide() Phone.busy = false P.Emit("MOVED") end)
+	end)
+	if app.onOpen then P.Guard(app, "onOpen", app.onOpen, app) end
+	return true
+end
+
+function Phone.GoHome(instant)
+	local app = Phone.current
+	if not win then Phone.current = nil return end
+	closeOverlays()
+	if not app then return end
+	P.HideSecure()
+	P.EndTween("app")
+	Phone.current = nil
+	if app.root then app.root:Hide() end
+	if app.onClose then P.Guard(app, "onClose", app.onClose, app) end
+	Phone.Transparent(false)
+	ph.homeScreen:Show()
+	ph.card.icon:SetApp(app)
+	ph.card.bg:SetColor(app.color)
+	ph.card:SetAlpha(1)
+	ph.card:Show()
+	P.Tween("app", instant and 0 or .26, function(t)
+		cardAt(app, 1 - t)
+		ph.homeScreen:SetAlpha(t)
+		ph.card:SetAlpha(math.min(1, (1 - t) * 4))
+	end, function() ph.card:Hide() end)
+	P.Emit("MOVED")
+end
+
+---------------------------------------------------------------------------
+-- A question in the middle of the screen: { title, text, small, app, buttons = { { "Label", fn, primary, danger }, ... } }
+---------------------------------------------------------------------------
+function Phone.Alert(o)
+	if not win then
+		return P.Print((o.title or "") .. ". " .. (o.text or ""))
+	end
+	if ph.alert then ph.alert:Hide() end
+	local a = layer("alert")
+	a:EnableMouse(true)
+	P.Round(a, 40, "black", .5)
+	local box = CreateFrame("Frame", nil, a)
+	P.Round(box, 22, "surface")
+	local title = P.Text(box, o.title, { size = 17, weight = "bold", justify = "CENTER", width = 250, lines = 2 })
+	title:SetPoint("TOP", box, "TOP", 0, -22)
+	local text = P.Text(box, o.text or "", { size = o.small and 11 or 14, color = "sub", justify = o.small and "LEFT" or "CENTER", width = 252, lines = 14 })
+	text:SetPoint("TOP", title, "BOTTOM", 0, -8)
+	local list = o.buttons or { { "OK", primary = true } }
+	local n = #list
+	for i, b in ipairs(list) do
+		local w = n == 2 and 126 or 260
+		local btn = P.UI.Button(box, { text = b[1], width = w, height = 42, style = b.danger and "danger" or b.primary and "primary" or "soft",
+			onClick = function() a:Hide() ph.alert = nil P.Emit("MOVED") if b[2] then P.Guard(o.app, "alert", b[2]) end end })
+		if n == 2 then btn:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 14 + (i - 1) * 134, 14)
+		else btn:SetPoint("BOTTOM", box, "BOTTOM", 0, 14 + (n - i) * 50) end
+	end
+	box:SetSize(288, 22 + title:GetStringHeight() + 8 + text:GetStringHeight() + 22 + (n == 2 and 42 or n * 50 - 8) + 14)
+	ph.alert = a
+	P.HideSecure()
+	P.Tween("alert", .2, function(t) a:SetAlpha(t) box:SetPoint("CENTER", a, "CENTER", 0, -16 * (1 - t)) end)
+end

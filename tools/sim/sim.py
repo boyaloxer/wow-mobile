@@ -1,0 +1,74 @@
+"""Runs the addons in a simulated WoW client. python3 tools/sim/sim.py [folder for screenshots]"""
+import os, sys, functools, numpy as np
+from lupa import lua51
+from PIL import Image, ImageDraw, ImageFont
+HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.join(HERE, "..", "..")
+PLACES = {"WoWMobile": REPO, "WoWMobile_Errands": os.path.join(REPO, "examples", "WoWMobile_Errands")}
+FONTS = os.path.join(REPO, "Media", "fonts")
+@functools.lru_cache(None)
+def font(weight, px): return ImageFont.truetype(f"{FONTS}/Inter-{weight}.ttf", px)
+def disk(p):
+    p = p.replace("\\", "/").split("AddOns/")[-1]; a, p = p.split("/", 1); p = os.path.join(PLACES[a], p)
+    return p if os.path.splitext(p)[1] else p + ".tga"
+@functools.lru_cache(None)
+def tex(p): return Image.open(disk(p)).convert("RGBA")
+
+class Sim:
+    def __init__(self, saved=None, addons=("WoWMobile", "WoWMobile_Errands")):
+        self.lua = L = lua51.LuaRuntime(unpack_returned_tuples=True)
+        measure = lambda s, size, w: font(w, 64).getlength(s) * size / 64
+        L.eval("function(s, m) assert(loadstring(s, '@wow.lua'))(m) end")(open(f"{HERE}/wow.lua").read(), measure)
+        if saved: L.execute(saved)
+        for a in addons: self.load(a)
+        L.execute("SIM.fire('PLAYER_LOGIN') SIM.go(.2)")
+    def load(self, addon):
+        toc = [l.strip().replace("\\", "/") for l in open(f"{PLACES[addon]}/{addon}.toc")]
+        run = self.lua.eval("function(src, name, addon, ns) local f = assert(loadstring(src, name)) f(addon, ns) end"); ns = self.lua.table()
+        if addon == "WoWMobile": self.lua.globals().P = ns
+        for f in toc:
+            if f.endswith(".lua"): run(open(f"{PLACES[addon]}/{f}", encoding="utf8").read(), f"@{addon}/{f}", addon, ns)
+        self.lua.execute(f"SIM.fire('ADDON_LOADED', '{addon}')")
+    def do(self, code): return self.lua.execute(code)
+    def errors(self): return list(self.lua.eval("SIM.errors").values()) + [f"{e['app']}: {e['where']}: {e['text']}" for e in self.lua.eval("P.errors").values()]
+    def shot(self, name, out, crop=True, k=2.0, back=None, draws=None):
+        W, H = int(1365*k), int(768*k)
+        if back is None:
+            y = np.linspace(0, 1, H)[:, None, None]; bg = np.array([96, 124, 130])*(1-y)+np.array([62, 74, 52])*y; back = Image.fromarray(np.repeat(bg, W, 1).astype(np.uint8)).convert("RGBA")
+        im = back.copy()
+        for d in (draws or self.lua.eval("SIM.draws()")).values():
+            l, t, r, b = d["l"]*k, H-d["t"]*k, d["r"]*k, H-d["b"]*k; a = d["a"]; c = [d["c"][i] for i in (1, 2, 3)]
+            cl = d["clip"]; box = (cl[1]*k, H-cl[4]*k, cl[3]*k, H-cl[2]*k) if cl else (0, 0, W, H)
+            if d["kind"] == "FontString":
+                px = d["size"]*d["s"]*k; w = (d["font"] or "").split("-")[-1].split(".")[0]; f = font(w if w in ("Bold", "Medium") else "Regular", max(1, round(px, 1)))
+                step = px*1.2 + (d["spacing"] or 0)*d["s"]*k; lines = list(d["lines"].values())
+                y = (t+b)/2 - (len(lines)*step-(d["spacing"] or 0)*d["s"]*k)/2
+                lay = Image.new("RGBA", (max(1, int(r-l)+80), max(1, int(len(lines)*step)+40)), tuple(int(v*255) for v in c)+(0,)); dr = ImageDraw.Draw(lay)
+                for i, s in enumerate(lines):
+                    lw = f.getlength(s); x = 40+((r-l-lw) if d["justify"] == "RIGHT" else (r-l-lw)/2 if d["justify"] == "CENTER" else 0)
+                    dr.text((x, 20+i*step+px*.6), s, font=f, anchor="lm", fill=tuple(int(v*255) for v in c)+(255,))
+                pos = (int(l)-40, int(round(y))-20)
+            else:
+                x0, y0, x1, y1 = round(l), round(t), round(r), round(b)
+                if x1 <= x0 or y1 <= y0: continue
+                size = (x1-x0, y1-y0); p = d["file"]
+                if not isinstance(p, str) or "AddOns" not in p: lay = Image.new("RGBA", size, "white")
+                else:
+                    s = tex(p)
+                    if p.endswith("grain"): s2 = Image.new("RGBA", (int(s.width*d["tc"][2])+1, int(s.height*d["tc"][4])+1)); [s2.paste(s, (gx, gy)) for gx in range(0, s2.width, s.width) for gy in range(0, s2.height, s.height)]; s = s2; d["tc"][2] = d["tc"][4] = 1
+                    tc = [d["tc"][i] for i in (1, 2, 3, 4)]
+                    lay = s.resize(size, Image.LANCZOS if s.width*(tc[1]-tc[0]) > size[0] else Image.BICUBIC, box=(tc[0]*s.width, tc[2]*s.height, tc[1]*s.width, tc[3]*s.height))
+                if d["mask"]: lay.putalpha(Image.fromarray((np.asarray(lay)[..., 3].astype(float)*np.asarray(tex(d["mask"]).resize(size, Image.LANCZOS))[..., 3]/255).astype(np.uint8)))
+                arr = np.asarray(lay).astype(float); arr[..., :3] *= c; lay = Image.fromarray(arr.astype(np.uint8), "RGBA"); pos = (x0, y0)
+            if d["blend"] in ("MOD", "ADD"):
+                under = np.asarray(im.crop((pos[0], pos[1], pos[0]+lay.width, pos[1]+lay.height)).convert("RGB")).astype(float); src = np.asarray(lay).astype(float)
+                res = under*src[..., :3]/255 if d["blend"] == "MOD" else under+src[..., :3]*src[..., 3:]/255*a
+                lay = Image.fromarray(np.clip(res, 0, 255).astype(np.uint8), "RGB").convert("RGBA"); a = 1
+            cx0, cy0, cx1, cy1 = max(pos[0], round(box[0]), 0), max(pos[1], round(box[1]), 0), min(pos[0]+lay.width, round(box[2]), W), min(pos[1]+lay.height, round(box[3]), H)
+            if cx1 <= cx0 or cy1 <= cy0: continue
+            lay = lay.crop((cx0-pos[0], cy0-pos[1], cx1-pos[0], cy1-pos[1]))
+            if a < 1: lay.putalpha(lay.getchannel("A").point(lambda v: int(v*a)))
+            im.alpha_composite(lay, (cx0, cy0))
+        if crop:
+            x, y = self.lua.eval("WoWMobilePhone:GetCenter()"); s = self.lua.eval("WoWMobilePhone:GetScale()"); x, y = x*s*k, H-y*s*k; w, h = 215*s*k, 415*s*k
+            im = im.crop((int(x-w), int(max(0, y-h)), int(x+w), int(min(H, y+h))))
+        os.makedirs(out, exist_ok=True); im.convert("RGB").save(f"{out}/{name}.png"); return im

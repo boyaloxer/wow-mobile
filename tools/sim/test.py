@@ -1,0 +1,93 @@
+"""Checks of the phone and the kit. python3 tools/sim/test.py [folder]: with a folder, screenshots are written there too."""
+import sys
+from sim import Sim, disk
+OUT = sys.argv[1] if len(sys.argv) > 1 else None; done = 0
+def shot(s, n, **k):
+    if OUT: s.shot(n, OUT, **k)
+def scene():
+    import numpy as np; from PIL import Image
+    a = Image.open(disk("AddOns/WoWMobile/Media/cam/sample")).convert("RGB").resize((2047, 2047), Image.BICUBIC); return a.crop((0, 700, 2047, 1852)).convert("RGBA")
+def check(s, what, code=None, clean=True):
+    global done
+    if code is not None: assert s.lua.eval(code), f"FAILED: {what}   ({code})\n" + "\n".join(s.errors())
+    if clean: assert not s.errors(), f"FAILED: {what}: Lua errors\n" + "\n".join(s.errors())
+    done += 1; print("ok  ", what)
+
+s = Sim()
+s.do("SIM.go(5.5)"); check(s, "the first login takes the phone out by itself, unlocked, with a welcome", "P.Phone.IsShown() and not P.Phone.locked and P.Phone.parts.alert:IsShown() and P.db.welcomed"); shot(s, "00-welcome", crop=False)
+check(s, "and says in chat how to open it", "SIM.printed[1]:find('/phone',1,true)~=nil")
+check(s, "the minimap button has a name other addons find", "WoWMobileMinimapButton:IsVisible() and WoWMobileMinimapButton:IsShown()")
+s.do("SIM.press('Get started') P.Phone.Hide() SIM.go(1) SIM.click(WoWMobileMinimapButton) SIM.go(1)"); check(s, "one click on it opens the phone, with no lock screen in the way", "P.Phone.IsShown() and not P.Phone.locked")
+s.do("P.Phone.Hide() SIM.go(1) SIM.t=SIM.t+700")
+s.do("SlashCmdList.WOWMOBILE('') SIM.go(1.5)"); check(s, "opens on the lock screen after a while, with /phone", "P.Phone.locked and P.Phone.IsShown()"); shot(s, "01-lock")
+s.do("P.Phone.Unlock() SIM.go(.6)"); check(s, "unlocks to the home screen", "not P.Phone.locked and not P.Phone.parts.lock:IsShown()"); shot(s, "02-home")
+s.do("SIM.press('Errands') SIM.go(.15)"); shot(s, "03-opening"); s.do("SIM.go(.8)"); check(s, "an app opens from its icon", "P.Phone.current.id=='errands' and P.apps.errands.root:IsVisible()")
+s.do("""local e=P.apps.errands; for _,t in ipairs({'Turn in the crocolisk hides','Buy arrows before the raid','Send Anduin his mount money'}) do e.screens.main.body.input:SetText(t) SIM.run(e.screens.main.body.input,'OnEnterPressed') end
+ e.charDB.list[3].done=true e:Changed() SIM.go(.1)"""); check(s, "errands are added, kept and counted", "#WoWMobileDB.chars['Jaina-Proudmoore'].errands.list==3 and P.apps.errands.badge==2"); shot(s, "04-errands")
+s.do("SIM.press('Buy arrows before the raid') SIM.go(.12)"); shot(s, "05-slide"); s.do("SIM.go(.5)"); check(s, "a second screen slides in", "P.apps.errands:CurrentScreen()=='detail'"); shot(s, "06-detail")
+s.do("SIM.press('Remind me in 5 minutes') SIM.go(1.5)"); check(s, "the live pill shows a countdown", "P.live.right:match('^4:5')"); shot(s, "07-live")
+s.do("SIM.press('Share with my group') SIM.go(.4)"); check(s, "sharing alone explains itself", "P.Phone.parts.alert:IsShown() and #SIM.sent==0"); shot(s, "08-alert")
+s.do("SIM.press('OK') SIM.group=true SIM.press('Share with my group') SIM.go(.6)"); check(s, "sharing in a group sends one message", "#SIM.sent==1 and SIM.sent[1][2]=='errands\\tshare\\tBuy arrows before the raid' and SIM.sent[1][3]=='PARTY'"); shot(s, "09-banner")
+s.do("P.apps.errands:Back() SIM.go(.5)"); check(s, "Back returns", "P.apps.errands:CurrentScreen()=='main' and not P.apps.errands.screens.detail:IsShown()")
+s.do("SIM.fire('CHAT_MSG_ADDON','WMOBILE1','errands\\tshare\\tMeet at the docks','PARTY','Thrall-Orgrimmar') SIM.go(.4)"); check(s, "a message from a player arrives", "P.notes[1].title=='Errand from Thrall' and #P.apps.errands.charDB.list==4")
+s.do("SIM.click(P.Phone.parts.home) SIM.go(.8)"); check(s, "the home bar goes home", "P.Phone.current==nil and P.Phone.parts.homeScreen:IsVisible() and not P.Phone.parts.card:IsShown()"); shot(s, "10-home-badge")
+s.do("SIM.click(P.Phone.parts.status) SIM.go(.6)"); check(s, "the status bar opens notifications", "P.CenterShown()"); shot(s, "11-center")
+s.do("SIM.press('Meet at the docks') SIM.go(1)"); check(s, "a notification opens its screen", "P.apps.errands:CurrentScreen()=='detail' and P.apps.errands.screens.detail.body.item.text=='Meet at the docks'")
+s.do("SIM.click(P.Phone.parts.home,'RightButton') SIM.go(.5)"); check(s, "recent apps", "P.RecentShown()"); shot(s, "12-recent")
+s.do("SIM.click(P.Phone.parts.home) SIM.go(.3) P.Phone.OpenApp('settings') SIM.go(1)"); check(s, "Settings opens"); shot(s, "13-settings")
+s.do("SIM.press('Look') SIM.go(.6)"); shot(s, "14-look"); s.do("P.Set('theme','light') P.Set('accent','blue') SIM.go(.4)"); check(s, "themes change live"); shot(s, "15-look-light")
+s.do("P.apps.settings:Open('notify') SIM.go(.5)"); check(s, "notification settings"); shot(s, "16-notify"); s.do("P.apps.settings:Open('apps') SIM.go(.5)"); shot(s, "17-apps"); s.do("SIM.press('Errands') SIM.go(.6)"); check(s, "an app's page", "P.apps.settings:CurrentScreen()=='app'"); shot(s, "18-app")
+s.do("SIM.click(P.apps.settings.screens.app.body.on.toggle) SIM.go(.5)"); check(s, "switching an app off stops it", "not P.apps.errands.booted and P.live==nil and P.apps.errands.badge==0")
+s.do("local n=#P.notes SIM.fire('CHAT_MSG_ADDON','WMOBILE1','errands\\tshare\\tx','PARTY','Thrall') assert(#P.notes==n) SIM.click(P.apps.settings.screens.app.body.on.toggle) SIM.go(.5)"); check(s, "and on again, with its data", "P.apps.errands.booted and P.apps.errands.badge==3")
+s.do("P.apps.errands:Open('main') SIM.go(1)"); shot(s, "19-errands-light"); s.do("P.apps.errands:Open('main') SIM.go(1)"); shot(s, "19-errands-light"); s.do("P.Set('theme','dark') P.Set('accent','violet') P.Phone.GoHome() SIM.go(.5)")
+s.do("for b in pairs({[P.apps.camera]=1}) do P.Phone.OpenApp('camera') end SIM.go(1)"); check(s, "Camera takes the phone, the interface, nameplates and names away", "P.Camera.on and not UIParent:IsShown() and not SIM.plates and SIM.vars.UnitNameNPC=='0' and P.Camera.bar:IsVisible()")
+SCENE = scene()
+def cshot(n, **k): shot(s, n, crop=False, back=SCENE, k=1.5, **k)
+cshot("20-camera")
+s.do("SIM.click(P.Camera.bar.thumbs.ember) SIM.go(.2)"); check(s, "a filter colors the world at once", "P.apps.camera.db.filter=='ember' and P.Camera.look.mul.color[3]==.7"); cshot("20b-ember")
+s.do("SIM.press('Effects') SIM.go(.4) SIM.press('Cinema bars') SIM.go(.2)"); check(s, "effects go on top", "P.Camera.look.top:IsShown()"); cshot("20c-effects")
+s.do("SIM.captured=0 SIM.click(P.Camera.bar.shutter) SIM.go(.2)"); check(s, "the picture holds no interface, no bar, no names, and no message comes up", "SIM.shots==1 and not SIM.shotUI and not SIM.shotPlates and SIM.shotNames=='0' and not SIM.shotBar and SIM.captured==0")
+check(s, "only the look is in it", "(function() for _,d in ipairs(SIM.shot) do if d.key[1]~=1 then return false end end return #SIM.shot>3 end)()"); cshot("20d-picture", draws=s.lua.eval("SIM.shot"))
+s.do("SIM.go(1)"); check(s, "the bar is back and the picture is listed", "P.Camera.bar:IsVisible() and P.apps.camera.db.roll[1].look=='Ember' and not P.Camera.top.flash:IsShown()")
+s.do("P.Camera.bar.timer.scripts.OnClick[1](P.Camera.bar.timer) SIM.click(P.Camera.bar.shutter) SIM.go(1.2) n=SIM.shots"); check(s, "the timer counts", "P.Camera.top.big.text=='2' and n==1"); s.do("SIM.go(3)"); check(s, "and takes it", "SIM.shots==2 and P.Camera.top.big.text==''")
+s.do("P.apps.camera.db.timer=0 local keep=Screenshot Screenshot=function() end SIM.click(P.Camera.bar.shutter) SIM.go(3) Screenshot=keep"); check(s, "no answer from the game: the bar still comes back", "P.Camera.bar:IsVisible() and not P.Camera.shooting")
+ALLBACK = "UIParent:IsShown() and SIM.plates and SIM.vars.UnitNameNPC=='1' and SIM.vars.UnitNameOwn=='0' and not P.Camera.on and not P.Camera.bar:IsShown() and not P.Camera.look:IsShown()"
+s.do("SIM.click(P.Camera.bar.close) SIM.go(1.5)"); check(s, "closing brings everything back, and the phone", ALLBACK+" and P.Phone.IsShown()"); s.do("SIM.fire('SCREENSHOT_SUCCEEDED')"); check(s, "the game's message is its own again outside the camera", "SIM.captured==1")
+s.do("P.Phone.OpenApp('camera') SIM.go(1) UIParent:Show() SIM.go(.1)"); check(s, "Alt-Z or Escape closes it", ALLBACK)
+s.do("P.Phone.OpenApp('camera') SIM.go(1) assert(P.Camera.on) SIM.click(P.Camera.bar.shutter) SIM.fire('PLAYER_REGEN_DISABLED') SIM.combat=true SIM.go(4)"); check(s, "a fight closes it before the game locks the screen, even mid-picture", ALLBACK)
+s.do("P.Phone.Show(true) SIM.go(.5) P.Phone.OpenApp('camera') SIM.go(1)"); check(s, "it won't open in a fight, and says why", "not P.Camera.on and UIParent:IsShown() and P.Phone.parts.alert:IsShown()"); s.do("SIM.press('OK') SIM.combat=false SIM.fire('PLAYER_REGEN_ENABLED')")
+s.do("local keep=P.Camera.PaintLook P.Camera.PaintLook=function() error('broken') end P.Phone.OpenApp('camera') SIM.go(1) P.Camera.PaintLook=keep"); check(s, "an error while opening can't leave the player without an interface", ALLBACK, clean=False); s.do("wipe(P.errors)")
+s.do("P.Phone.OpenApp('camera') SIM.go(1) SIM.click(P.Camera.bar.pictures) SIM.go(1.5)"); check(s, "Pictures opens in the phone", ALLBACK+" and P.apps.camera:CurrentScreen()=='roll'"); shot(s, "21-roll")
+s.do("P.Phone.Hide() SIM.go(.5)"); check(s, "puts away", "not WoWMobilePhone:IsShown()"); s.do("P.Notify(P.apps.errands,{title=\"Don't forget\",text='Buy arrows before the raid'}) SIM.go(.6)"); check(s, "a card shows while it's away"); shot(s, "22-away", crop=False)
+s.do("SIM.go(7) SIM.t=SIM.t+700 SlashCmdList.WOWMOBILE('') SIM.go(.6)"); check(s, "locked again, with the news on it", "P.Phone.locked"); shot(s, "23-lock-notes")
+
+# the kit, with apps made to misbehave
+s = Sim(saved="WoWMobileDB={phone={welcomed=true,logins=9}}", addons=("WoWMobile",))
+s.do("""P.Phone.Show(true) SIM.go(.5)
+bad = WoWMobile:RegisterApp({ id='bad', name='Bad App', onInit=function(a) a:RegisterEvent('TEST',function() error('boom') end) a:Every(.5,function() ticks=(ticks or 0)+1 end) end })
+bad:AddScreen('main',{title='Bad',build=function() error('cannot build') end})
+good = WoWMobile:RegisterApp({ id='good', name='Good App' }) good:AddScreen('main',{title='Good',build=function(b) end}) good:SetTabs({{screen='main',label='One',glyph='grid'},{screen='two',label='Two',glyph='list'}}) good:AddScreen('two',{title='Two',build=function() end}) SIM.go(.1)""")
+check(s, "apps can register late", "bad.booted and good.booted")
+s.do("good:Open('main') SIM.go(1) good:Open('two') SIM.go(.4)"); check(s, "tabs", "good:CurrentScreen()=='two' and #good.stack==1"); shot(s, "24-tabs")
+s.do("for i=1,3 do SIM.fire('TEST') end SIM.go(.5) t1=ticks SIM.go(2)"); check(s, "an app that keeps failing is closed, its timers stop, the other stays open", "bad.broken and ticks==t1 and P.Phone.current==good and good.root:IsVisible() and P.Phone.parts.alert:IsShown()", clean=False); shot(s, "25-crash")
+s.do("SIM.press('OK') P.Phone.GoHome() SIM.go(.5) bad:Open() SIM.go(1)"); check(s, "an app that can't build falls back to home", "P.Phone.current==nil and P.Phone.parts.homeScreen:IsVisible() and P.Phone.parts.homeScreen:GetAlpha()==1", clean=False)
+check(s, "none of it reached the game as an error", "#SIM.errors==0", clean=False)
+for bad, why in [("{}", "id"), ("{id='a b',name='x'}", "id"), ("{id='good',name='x'}", "already"), ("{id='q'}", "name")]: check(s, f"refuses {bad}", f"(function() local ok,e=pcall(WoWMobile.RegisterApp,WoWMobile,{bad}) return not ok and e:find('{why}') end)()", clean=False)
+s = Sim(saved="WoWMobileDB={phone={welcomed=true,logins=9}}", addons=("WoWMobile",))
+s.do("""a = WoWMobile:RegisterApp({ id='sec', name='Sec' }) a:AddScreen('main',{title='Cast',build=function(b) btn=WoWMobile.UI.Button(b,{text='Cast'}) btn:SetPoint('TOP',b,'TOP',0,-20) h=a:SecureButton(btn,{type='spell',spell='Fireball'}) end}) a:AddScreen('b',{title='B',build=function() end}) SIM.go(.1) a:Open('main') SIM.go(1.5)""")
+check(s, "a protected button lies exactly over the app's own", "h.button:IsShown() and math.abs(h.button:GetLeft()-btn:GetLeft()*btn:GetEffectiveScale())<.01 and h.button:GetAttribute('spell')=='Fireball'")
+s.do("a:Open('b') SIM.go(.05) mid=h.button:IsShown() SIM.go(1)"); check(s, "it goes with its screen", "not mid and not h.button:IsShown()")
+s.do("a:Back() SIM.go(1) assert(h.button:IsShown()) SIM.fire('PLAYER_REGEN_DISABLED') SIM.combat=true a:Open('b') SIM.go(.5) a:Back() SIM.go(.5) h:SetAttributes({spell='Frostbolt'}) P.Phone.Hide() SIM.go(.5) P.Phone.Show(true) SIM.go(1)"); check(s, "all of the phone works in combat without a blocked action", "not h.button:IsShown() and P.Phone.IsShown()")
+s.do("SIM.combat=false SIM.fire('PLAYER_REGEN_ENABLED') SIM.go(.2)"); check(s, "and the button is back after it, with what changed", "h.button:IsShown() and h.button:GetAttribute('spell')=='Frostbolt'")
+s.do("for i=1,20 do a:Send('k','m'..i,'PARTY') end n1=#SIM.sent SIM.go(5) n2=#SIM.sent SIM.go(12)"); check(s, "messages keep to the game's limit and none is lost", "n1==8 and n2<=14 and #SIM.sent==20")
+check(s, "too long is refused", "select(2,a:Send('k',('x'):rep(250),'PARTY'))=='too long'")
+s.do("a:UsePrefix('OLDADDON',function(t,w) got=t..w end) SIM.fire('CHAT_MSG_ADDON','OLDADDON','hi','WHISPER','Bob')"); check(s, "an app can talk to an older addon", "got=='hiBob' and a:SendRaw('OLDADDON','yo','WHISPER','Bob') and not a:SendRaw('OTHER','yo','WHISPER','Bob')")
+s.do("for i=1,23 do WoWMobile:RegisterApp({id='x'..i,name='App '..i,icon='Interface\\\\Icons\\\\x'}) end SIM.go(.2) P.Phone.GoHome() SIM.go(.6)"); check(s, "more than one page of apps"); shot(s, "26-pages")
+s = Sim(saved="WoWMobileDB={phone={welcomed=true,theme=5,accent='violet',size='big'},apps='broken'}"); s.do("P.Set('reduceMotion',true) P.Phone.Show() P.Phone.Unlock() P.Phone.OpenApp('settings') SIM.go(.1)"); check(s, "damaged saved data and reduced motion", "P.db.theme=='dark' and P.db.size==1 and P.apps.settings.root:IsVisible()")
+s = Sim(saved="WoWMobileDB={phone={welcomed=true},apps={camera={names={UnitNameNPC='1'}}}} SIM.vars.UnitNameNPC='0'"); check(s, "names lost to a crash in the camera are back at the next login", "SIM.vars.UnitNameNPC=='1' and P.apps.camera.db.names==nil")
+s = Sim(saved="SIM.combat=true"); s.do("SIM.go(8)"); check(s, "no welcome in the middle of a fight", "not P.Phone.IsShown()"); s.do("SIM.combat=false SIM.go(6)"); check(s, "it comes after it", "P.Phone.IsShown()")
+s = Sim(saved="WoWMobileDB={phone={welcomed=true,logins=9}}"); s.do("SIM.go(8)"); check(s, "later logins are quiet", "not P.Phone.IsShown() and #SIM.printed==0")
+import os
+from sim import disk
+for f in s.lua.eval("SIM.files").keys(): assert os.path.exists(disk(f)), "missing file " + f
+check(s, "every picture and font exists"); print(done, "checks passed")

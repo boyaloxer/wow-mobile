@@ -1,0 +1,137 @@
+# Making an app for WoW Mobile
+
+An app is an ordinary addon that depends on WoW Mobile. Players install it like any other addon and its icon appears on the phone.
+`examples/WoWMobile_Errands` in the repository is a complete example in one file. Copying it is the quickest start.
+
+## The smallest app
+
+`MyApp/MyApp.toc`
+
+```
+## Interface: 16001
+## Title: WoW Mobile: My App
+## Dependencies: WoWMobile
+
+MyApp.lua
+```
+
+`MyApp/MyApp.lua`
+
+```lua
+local UI = WoWMobile.UI
+local app = WoWMobile:RegisterApp({ id = "myapp", name = "My App", icon = "Interface\\Icons\\INV_Misc_Gear_01" })
+
+app:AddScreen("main", {
+	title = "My App",
+	build = function(body)
+		local b = UI.Button(body, { text = "Say hello", onClick = function() app:Notify({ title = "Hello", text = "It works." }) end })
+		b:SetPoint("TOP", body, "TOP", 0, -20)
+	end,
+})
+```
+
+## RegisterApp
+
+| Field | |
+|---|---|
+| `id` | Required. 1 to 20 letters, digits or `_`. Never change it: saved data and messages use it. |
+| `name` | Required. |
+| `icon` | A texture path or file ID. 128 x 128 looks best. The phone rounds the corners. |
+| `color` | `{ r, g, b }` of the card the app opens from. |
+| `version`, `author` | Shown in Settings. |
+| `start` | The first screen. `"main"` if left out. |
+| `onInit(app)` | Once per session, when saved data is ready. Register events and messages here. It runs again if the player switches the app off and on, or reopens it after it broke. |
+| `launch(app)` | For an app with a view of its own outside the phone, like Camera: called when its icon is clicked, in place of opening a screen. |
+| `onStop(app)` | The app is being switched off or closed after errors. Undo what you changed outside your screens. |
+| `onOpen(app)`, `onClose(app)` | The app came up or went away. |
+
+## Screens
+
+`app:AddScreen(name, { title, build, onShow, onHide, transparent, back })`
+
+- `build(body, app)` runs once, the first time the screen is shown. `body` is a frame 360 wide. Use `body:GetHeight()`.
+- `onShow(body, arg)` runs every time. `onHide(body)` too.
+- `transparent = true` gives you the whole 360 x 760 glass with the game showing through.
+
+| | |
+|---|---|
+| `app:Open(name, arg)` | Goes to a screen, with a back button. Opens the phone if it's away. |
+| `app:Back()`, `app:Close()` | |
+| `app:SetTabs({ { screen, label, glyph }, ... })` | A tab bar. Call it before the app first opens. |
+| `app:IsOpen()`, `app:CurrentScreen()` | |
+| `body:SetTitle(text)` | |
+
+## Saved data
+
+`app.db` is shared by all characters and `app.charDB` is for this character. Put plain values and tables in them. They exist from `onInit` on.
+You don't need SavedVariables of your own.
+
+## Notifications, badge and live pill
+
+| | |
+|---|---|
+| `app:Notify({ title, text, screen, arg, urgent, silent })` | A click opens `screen` with `arg`. `urgent` shows through Quiet and combat: use it rarely. Returns false if the player muted you. |
+| `app:SetBadge(n)` | The number on your icon. 0 hides it. |
+| `app:SetLive({ left, right, color, screen, arg })`, `app:ClearLive()` | Something going on now, in the pill at the top. Keep both texts short. |
+| `app:Alert({ title, text, buttons = { { "Cancel" }, { "Delete", fn, danger = true } } })` | |
+
+## Events and timers
+
+`app:RegisterEvent(event, fn)`, `app:UnregisterEvent(event)`, `app:After(seconds, fn)`, `app:Every(seconds, fn)`. A timer has `:Cancel()`.
+Use these instead of your own frames: they stop when the player switches your app off.
+
+## Talking to other players
+
+```lua
+app:OnMessage("ping", function(text, sender, channel) end)
+app:Send("ping", "hello", "PARTY")
+app:Send("ping", "hello", "WHISPER", "Name")
+```
+
+`Send` returns true, or false and why (`"channel"`, `"target"`, `"too long"`, `"busy"`). One message holds 255 bytes including your id and the kind.
+All apps share one queue, about one message a second after a burst of eight. Treat what arrives as untrusted: anyone can send anything.
+
+To stay compatible with an older addon, claim its prefix with `app:UsePrefix(prefix, fn)` and send with `app:SendRaw(prefix, text, channel, target)`.
+
+## Casting, targeting and macros
+
+Only the game's protected buttons can do these, and they can't be moved or hidden in combat. The kit handles that:
+
+```lua
+local b = UI.Button(body, { text = "Hearthstone" })
+b:SetPoint("TOP", body, "TOP", 0, -20)
+local cast = app:SecureButton(b, { type = "item", item = "Hearthstone" })
+cast:OnClick(function() end)          -- after the click
+cast:SetAttributes({ item = "..." })  -- in combat this waits until combat ends
+```
+
+It works only out of combat. In combat, a click reaches your own button's `onClick`, so you can say why nothing happens.
+Create it out of combat: in combat `SecureButton` returns nil and `"combat"`.
+
+## Widgets (`WoWMobile.UI`)
+
+| | |
+|---|---|
+| `Text(parent, text, { size, weight, color, justify, width, lines })` | `weight`: regular, medium, bold. Give `lines` to wrap. |
+| `Button(parent, { text, style, width, height, onClick })` | `style`: primary, soft, danger, plain |
+| `IconButton(parent, { glyph, size, color, background, onClick })` | |
+| `Toggle(parent, { get, set })` | |
+| `Slider(parent, { min, max, step, width, get, set })` | |
+| `Segment(parent, { options = { { value, label } }, width, get, set })` | |
+| `Input(parent, { hint, width, max, onEnter, onChange })` | |
+| `Scroll(parent)` | `:Add(widget, gap, left)`, `:Heading(text)`, `:Paragraph(text)`, `:Layout()`. Make widgets children of `scroll.body`. |
+| `Group(parent, width)` | A card of rows. `:Row({ glyph, title, sub, value, toggle, chevron, onClick })`, `row:Set({ title, sub, value })`, `:Layout()` |
+| `Glyph(parent, name, size, color)`, `Box(parent, radius, color)` | |
+| `Paint(object, method, color, alpha)`, `Color(name)` | |
+
+Colors by name follow the player's theme: `bg surface raised line text sub faint accent white black danger good warn`. `{ r, g, b, a }` works too but doesn't change.
+Glyphs: `back chevron close check plus gear camera bell moon sun flip timer palette image sound trash info grid lock signal battery phone share list`.
+
+## When your app breaks
+
+An error in your code is caught and charged to your app. If `build` fails, or three errors come within a minute, the phone closes your app and tells
+the player. Everything else keeps running. `/phone errors` prints the errors. Scripts you set yourself with `SetScript` are outside this.
+
+## Checking without the game
+
+`python3 tools/sim/test.py shots` runs the phone in a simulated client and saves screenshots (needs `lupa numpy pillow`). It is not the real game: always try your app there too.
