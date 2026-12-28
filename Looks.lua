@@ -200,11 +200,12 @@ end)
 ---------------------------------------------------------------------------
 -- Asking and choosing, for apps
 ---------------------------------------------------------------------------
-function API:GetLook() return { model = modelId(), wallpaper = P.walls[P.db.wallpaper] and P.db.wallpaper or "dusk", lockWallpaper = P.walls[P.db.lockWall] and P.db.lockWall or nil } end
+function API:GetLook() return { model = modelId(), wallpaper = P.walls[P.db.wallpaper] and P.db.wallpaper or "dusk", lockWallpaper = P.walls[P.db.lockWall] and P.db.lockWall or nil, font = P.FontWorks(P.db.font) and P.db.font or "inter" } end
 -- lockWallpaper = false: the same as the home screen
 function API:SetLook(o)
 	if o.wallpaper and P.walls[o.wallpaper] then P.Set("wallpaper", o.wallpaper) end
 	if o.lockWallpaper == false then P.Set("lockWall", "") elseif o.lockWallpaper and P.walls[o.lockWallpaper] then P.Set("lockWall", o.lockWallpaper) end
+	if o.font and P.fonts[o.font] then P.Set("font", o.font) end
 	if o.model and P.MODELS[o.model] then P.Set("model", o.model) end
 end
 function API:GetWallpapers() local l = {} for i, id in ipairs(P.wallOrder) do local w = P.walls[id] l[i] = { id = id, name = w.name, own = w.own or false } end return l end
@@ -237,5 +238,18 @@ function API:SetButton(which, o)
 	end
 	P.PlaceButtons()
 end
+
+---------------------------------------------------------------------------
+-- Fonts. WoWMobile:RegisterFont({ id, name, regular, medium, bold, cyrillic, fit })
+-- regular, medium, bold: files; without the last two the first is used. cyrillic = false: it has no Russian letters.
+-- fit = true: it is a font as it comes; the phone makes it small enough for its pages. Without it the font has Inter's measure already.
+---------------------------------------------------------------------------
+function API:RegisterFont(o)
+	if type(o) ~= "table" or type(o.id) ~= "string" or type(o.regular) ~= "string" then error("RegisterFont({ id, name, regular, medium, bold })", 2) end
+	if o.id == "inter" then error("RegisterFont: 'inter' is the phone's own", 2) end
+	P.AddFont(o.id, tostring(o.name or o.id), { regular = o.regular, medium = o.medium, bold = o.bold }, { own = true, cyrillic = o.cyrillic, fit = o.fit })
+end
+function API:GetFonts() local l = {} for _, id in ipairs(P.fontOrder) do if P.FontWorks(id) then l[#l + 1] = { id = id, name = P.fonts[id].name, own = P.fonts[id].own or false } end end return l end
+function API:PaintFont(text, id, size, weight) P.ShowFont(text, id, size or 14, weight) end
 P.Watch("SETTING", function(key) if key == "wallpaper" or key == "lockWall" then P.PaintWalls() end end)
 function API:HasLockScreen() return P.db.lock end

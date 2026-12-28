@@ -344,9 +344,9 @@ end
 
 -- From a phone to a tablet or back: another size of screen, so everything on it is built anew. The apps keep running, and what was
 -- open is open again.
-function Phone.Rebuild()
+function Phone.Rebuild(anyway)
 	local w, h = screenSize()
-	if not win or (w == P.W and h == P.H) then return end
+	if not win or (not anyway and w == P.W and h == P.H) then return end
 	local was, app = Phone.IsShown(), Phone.current
 	local at = app and app:CurrentScreen()
 	P.HideSecure()
@@ -538,6 +538,7 @@ P.Watch("SETTING", function(key, v)
 		local w, h = screenSize()
 		if w ~= P.W or h ~= P.H then P.After(0, Phone.Rebuild) else Phone.ApplySize() Phone.ApplyModel() end -- (not from inside the page that is about to go)
 	elseif key == "finish" then Phone.ApplyModel()
+	elseif key == "font" then P.After(0, function() Phone.Rebuild(true) end) -- every page is measured anew
 	elseif key == "size" then Phone.ApplySize()
 	elseif key == "clock24" then Phone.Tick() end
 end)

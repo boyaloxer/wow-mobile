@@ -6,7 +6,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.join(HERE, "..
 PLACES = {"WoWMobile": REPO, "WoWMobile_Errands": os.path.join(REPO, "examples", "WoWMobile_Errands")}
 FONTS = os.path.join(REPO, "Media", "fonts")
 @functools.lru_cache(None)
-def font(weight, px): return ImageFont.truetype(f"{FONTS}/Inter-{weight}.ttf", px)
+def font(name, px): # a file as the game names it; the game's own fonts aren't here
+    return ImageFont.truetype(disk(name) if name and "AddOns" in name else f"{FONTS}/Inter-Regular.ttf", px)
 def disk(p):
     p = p.replace("\\", "/").split("AddOns/")[-1]; a, p = p.split("/", 1); p = os.path.join(PLACES[a], p)
     return p if os.path.splitext(p)[1] else p + ".tga"
@@ -50,7 +51,7 @@ class Sim:
                 m = np.frombuffer(sf.get_data(), np.uint8).reshape(sf.get_height(), sf.get_stride())[:, :sf.get_width()]
                 lay = Image.new("RGBA", (m.shape[1], m.shape[0]), tuple(int(v*255) for v in c)+(255,)); lay.putalpha(Image.fromarray(m.copy())); pos = (ox, oy)
             elif d["kind"] == "FontString":
-                px = d["size"]*d["s"]*k; w = (d["font"] or "").split("-")[-1].split(".")[0]; f = font(w if w in ("Bold", "Medium") else "Regular", max(1, round(px, 1)))
+                px = d["size"]*d["s"]*k; f = font(d["font"], max(1, round(px, 1)))
                 step = px*1.2 + (d["spacing"] or 0)*d["s"]*k; lines = list(d["lines"].values())
                 y = (t+b)/2 - (len(lines)*step-(d["spacing"] or 0)*d["s"]*k)/2
                 lay = Image.new("RGBA", (max(1, int(r-l)+80), max(1, int(len(lines)*step)+40)), tuple(int(v*255) for v in c)+(0,)); dr = ImageDraw.Draw(lay)

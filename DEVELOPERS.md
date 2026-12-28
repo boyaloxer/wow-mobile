@@ -107,7 +107,8 @@ WoWMobile:RegisterModel({ id = "myaddon-wood", name = "Wood", file = "Interface\
 
 | | |
 |---|---|
-| `GetLook()`, `SetLook({ model, wallpaper, lockWallpaper })` | What is in use. `lockWallpaper = false`: the same as the home screen. |
+| `RegisterFont({ id, name, regular, medium, bold })`, `GetFonts()` | A font for the whole phone, from files of yours. Give it `fit = true` unless it was brought to Inter's measure (Custom Art's `tools/make_fonts.py` does that). `cyrillic = false` when it has no Russian letters. |
+| `GetLook()`, `SetLook({ model, wallpaper, lockWallpaper, font })` | What is in use. `lockWallpaper = false`: the same as the home screen. |
 | `GetWallpapers()`, `GetModels()` | Lists of `{ id, name, own }`. A model also has `file` and `ratio` (width / height): a picture of it to show. |
 | `GetPicture(id)`, `SetPicture(id, { x, y, zoom, dim })` | How a background lies. `x`, `y`: 0 to 1, which part stays when it is cut. |
 | `PaintWallpaper(texture, id, width, height)` | Puts one on your own texture, cut to that shape. |
@@ -174,7 +175,7 @@ Create it out of combat: in combat `SecureButton` returns nil and `"combat"`.
 | `Paint(object, method, color, alpha)`, `Color(name)` | |
 
 Colors by name follow the player's theme: `bg surface raised line text sub faint accent white black danger good warn`. `{ r, g, b, a }` works too but doesn't change.
-Glyphs: `back chevron close check plus gear camera bell moon sun flip timer palette image sound trash info grid lock signal battery phone share circle coin bag shield star list`.
+Glyphs: `back chevron close check plus gear camera bell moon sun flip timer palette image sound trash info grid lock signal battery phone share circle coin bag shield star list text`.
 
 ## When your app breaks
 

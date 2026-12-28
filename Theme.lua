@@ -38,7 +38,7 @@ end)
 ---------------------------------------------------------------------------
 P.GLYPHS = {}
 for i, n in ipairs({ "back", "chevron", "close", "check", "plus", "gear", "camera", "bell", "moon", "sun", "flip", "timer", "palette", "image",
-	"sound", "trash", "info", "grid", "lock", "signal", "battery", "phone", "share", "circle", "coin", "bag", "shield", "star", "cloud", "dice", "list" }) do
+	"sound", "trash", "info", "grid", "lock", "signal", "battery", "phone", "share", "circle", "coin", "bag", "shield", "star", "cloud", "dice", "list", "text" }) do
 	local x, y = (i - 1) % 8 / 8, math.floor((i - 1) / 8) / 8
 	P.GLYPHS[n] = { x, x + 1 / 8, y, y + 1 / 8 }
 end
@@ -157,16 +157,49 @@ end
 ---------------------------------------------------------------------------
 -- Words
 ---------------------------------------------------------------------------
-local FONT = { regular = P.MEDIA .. "fonts\\Inter-Regular.ttf", medium = P.MEDIA .. "fonts\\Inter-Medium.ttf", bold = P.MEDIA .. "fonts\\Inter-Bold.ttf" }
+-- Fonts. The phone is laid out for Inter; others are brought to its measure before they come here (Custom Art, tools/make_fonts.py).
+P.fonts, P.fontOrder = {}, {}
+function P.AddFont(id, name, files, o)
+	if not P.fonts[id] then P.fontOrder[#P.fontOrder + 1] = id end
+	P.fonts[id] = { id = id, name = name, files = files, own = o and o.own, cyrillic = not o or o.cyrillic ~= false, fit = o and o.fit }
+end
+P.AddFont("inter", "Inter", { regular = P.MEDIA .. "fonts\\Inter-Regular.ttf", medium = P.MEDIA .. "fonts\\Inter-Medium.ttf", bold = P.MEDIA .. "fonts\\Inter-Bold.ttf" })
 local LATIN = { enUS = true, enGB = true, deDE = true, frFR = true, esES = true, esMX = true, ptBR = true, itIT = true, ruRU = true }
+function P.FontWorks(id) local f = P.fonts[id] return f and LATIN[GetLocale()] and (f.cyrillic or GetLocale() ~= "ruRU") or false end
 
-function P.SetFont(fs, size, weight)
+-- a font that comes as it is: drawn as small as it takes for no text to be wider than in Inter
+local ruler
+local function scale(f)
+	if not f.fit or f.scale then return f.scale or 1 end
+	ruler = ruler or CreateFrame("Frame"):CreateFontString(nil, "OVERLAY")
+	local function wide(file)
+		if ruler:SetFont(file, 60, "") == false then return nil end
+		ruler:SetText("The quick brown fox jumps over 0123456789 Auction House Prices")
+		return ruler:GetStringWidth()
+	end
+	local a, b = wide(P.fonts.inter.files.regular), wide(f.files.regular)
+	f.scale = a and b and b > 0 and math.max(.6, math.min(1.15, a / b)) or 1
+	return f.scale
+end
+local function draw(fs, f, size, weight)
 	if size <= 13 then size = size + 1 end -- the phone is drawn smaller than the game's own windows: small print needs the help
 	local ok
-	if LATIN[GetLocale()] then ok = fs:SetFont(FONT[weight or "regular"], size, "") end -- Inter has no Chinese or Korean letters
+	if LATIN[GetLocale()] then ok = fs:SetFont(f.files[weight or "regular"] or f.files.regular, size * scale(f), "") end -- Inter has no Chinese or Korean letters
 	if ok == false or not fs:GetFont() then fs:SetFont(rawget(_G, "STANDARD_TEXT_FONT") or "Fonts\\FRIZQT__.TTF", size, "") end
 	fs:SetSpacing(math.floor(size * .22))
 end
+local texts = setmetatable({}, { __mode = "k" }) -- what follows the font the player chose
+function P.SetFont(fs, size, weight)
+	texts[fs] = { size, weight }
+	local id = P.db and P.db.font
+	draw(fs, id and P.FontWorks(id) and P.fonts[id] or P.fonts.inter, size, weight)
+end
+-- one text in one font, whatever the player chose
+function P.ShowFont(fs, id, size, weight)
+	texts[fs] = nil
+	draw(fs, P.fonts[id] or P.fonts.inter, size, weight)
+end
+P.Watch("SETTING", function(key) if key == "font" then for fs, t in pairs(texts) do P.SetFont(fs, t[1], t[2]) end end end)
 -- opts: size, weight, color, alpha, justify, width, lines (more than one line wraps)
 function P.Text(parent, text, opts)
 	opts = opts or {}
