@@ -78,9 +78,9 @@ function SIM.run(f, script, ...)
 		if not ok then fail(e) end
 	end
 end
-local OKSCRIPT = {} for s in ("OnShow OnHide OnUpdate OnEvent OnClick OnMouseDown OnMouseUp OnEnter OnLeave OnDragStart OnDragStop OnMouseWheel OnTextChanged OnEnterPressed OnEscapePressed OnSizeChanged"):gmatch("%S+") do OKSCRIPT[s] = true end
+local OKSCRIPT = {} for s in ("OnShow OnHide OnUpdate OnEvent OnClick OnMouseDown OnMouseUp OnEnter OnLeave OnDragStart OnDragStop OnMouseWheel OnTextChanged OnEnterPressed OnEscapePressed OnSizeChanged OnEditFocusGained OnEditFocusLost"):gmatch("%S+") do OKSCRIPT[s] = true end
 function F:SetScript(s, fn)
-	if not OKSCRIPT[s] or (s == "OnClick" and self.kind ~= "Button") or (s:find("Pressed") and self.kind ~= "EditBox") then error(self.kind .. " has no script " .. s, 2) end
+	if not OKSCRIPT[s] or (s == "OnClick" and self.kind ~= "Button") or ((s:find("Pressed") or s:find("EditFocus")) and self.kind ~= "EditBox") then error(self.kind .. " has no script " .. s, 2) end
 	self.scripts[s] = fn and { fn } or nil
 end
 function F:HookScript(s, fn) if not OKSCRIPT[s] then error("no script " .. s, 2) end self.scripts[s] = self.scripts[s] or {} table.insert(self.scripts[s], fn) end
