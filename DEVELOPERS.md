@@ -63,6 +63,17 @@ app:AddScreen("main", {
 | `app:IsOpen()`, `app:CurrentScreen()` | |
 | `body:SetTitle(text)` | |
 
+## After a /reload
+
+If the phone was out, it comes back on the same page and at the same place in it. Pages opened with a number or a word, or with nothing, need nothing
+from you. If you open one with a table, say how to find it again, in `AddScreen`:
+
+- `keep(arg, body)` returns what to write down: a number, a word or a table of them, such as an id. A second value is for you: what was typed, for one.
+- `restore(kept)` turns that back into `arg`. Return nil when it is gone, and the page before it opens instead.
+- `returned(body, extra)` runs once the page is up, with that second value.
+
+Without `keep`, such a page isn't opened again, but the one before it is.
+
 ## Saved data
 
 `app.db` is shared by all characters and `app.charDB` is for this character. Put plain values and tables in them. They exist from `onInit` on.

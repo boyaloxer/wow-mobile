@@ -204,6 +204,7 @@ app:AddScreen("apps", { title = "Apps",
 })
 
 app:AddScreen("app", { title = "App info",
+	keep = function(a, body) a = a or body.a return a and a.id end, restore = function(id) return P.apps[id] end,
 	build = function(body)
 		local s = UI.Scroll(body)
 		body.s = s

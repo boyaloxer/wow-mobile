@@ -7,7 +7,7 @@ local app = WoWMobile:RegisterApp({
 	name = "Errands",
 	icon = "Interface\\AddOns\\WoWMobile_Errands\\icon",
 	color = { .4, .455, .184 },   -- the card your app opens from
-	version = "1.1",
+	version = "1.2",
 	author = "WoW Mobile",
 	tablet = true,                -- its pages ask body:GetWidth(), so a tablet may give them more
 	onInit = function(app)        -- once per session, when your saved data is ready
@@ -102,6 +102,9 @@ app:AddScreen("main", {
 -- A second screen. app:Open("detail", item) brings it in with a back button.
 app:AddScreen("detail", {
 	title = "Errand",
+	-- after a /reload the phone opens this page again: which errand was it?
+	keep = function(item) for i, it in ipairs(app.charDB.list) do if it == item then return i end end end,
+	restore = function(i) return app.charDB.list[i] end,
 	build = function(body)
 		local scroll = UI.Scroll(body)
 		body.scroll = scroll

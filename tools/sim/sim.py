@@ -15,6 +15,7 @@ def tex(p): return Image.open(disk(p)).convert("RGBA")
 
 class Sim:
     def __init__(self, saved=None, addons=("WoWMobile", "WoWMobile_Errands")):
+        self.addons, self.extra = addons, None
         self.lua = L = lua51.LuaRuntime(unpack_returned_tuples=True)
         measure = lambda s, size, w: font(w, 64).getlength(s) * size / 64
         L.eval("function(s, m) assert(loadstring(s, '@wow.lua'))(m) end")(open(f"{HERE}/wow.lua").read(), measure)
@@ -28,6 +29,10 @@ class Sim:
         for f in toc:
             if f.endswith(".lua"): run(open(f"{PLACES[addon]}/{f}", encoding="utf8").read(), f"@{addon}/{f}", addon, ns)
         self.lua.execute(f"SIM.fire('ADDON_LOADED', '{addon}')")
+    def reload(self, *addons, login=False): # logs out, writes the saved data and starts the game anew with it
+        self.lua.execute("SIM.fire('PLAYER_LOGOUT')")
+        text = self.lua.eval('''(function() local function w(v) if type(v)=="table" then local o={} for k,x in pairs(v) do o[#o+1]="["..w(k).."]="..w(x) end return "{"..table.concat(o,",").."}" end return type(v)=="string" and ("%q"):format(v) or tostring(v) end return w(WoWMobileDB) end)()''')
+        s = Sim(saved=(self.extra or "") + " WoWMobileDB=" + text, addons=addons or self.addons); s.do(f"SIM.go(.1) SIM.fire('PLAYER_ENTERING_WORLD',{str(login).lower()},{str(not login).lower()}) SIM.go(.3)"); return s
     def do(self, code): return self.lua.execute(code)
     def errors(self): return list(self.lua.eval("SIM.errors").values()) + [f"{e['app']}: {e['where']}: {e['text']}" for e in self.lua.eval("P.errors").values()]
     def shot(self, name, out, crop=True, k=2.0, back=None, draws=None):
