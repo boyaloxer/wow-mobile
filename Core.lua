@@ -4,7 +4,7 @@ local ADDON, P = ...
 
 WoWMobile = { API_VERSION = 1, UI = {} }
 P.API, P.UI = WoWMobile, WoWMobile.UI
-P.VERSION = "3.0.0-alpha13"
+P.VERSION = "3.0.0-alpha14"
 P.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 
 ---------------------------------------------------------------------------
@@ -155,9 +155,22 @@ local DEFAULTS = {
 }
 P.ACCOUNT_KEYS = DEFAULTS
 
+-- The whole name: Forever gives the surname apart from the first name
+function P.FullName()
+	local name, last = UnitName("player")
+	name, last = P.Readable(name), P.Readable(last)
+	if type(last) == "string" and last ~= "" and last ~= P.Readable(GetRealmName()) then return name .. " " .. last end
+	return name
+end
 function P.CharKey()
-	local name, realm = P.Readable(UnitName("player")), P.Readable(GetRealmName())
-	return (name or "?") .. "-" .. (realm or "?")
+	return (P.FullName() or "?") .. "-" .. (P.Readable(GetRealmName()) or "?")
+end
+-- until alpha14 the key had the first name only: "Black Forces" and "Black Prayge" shared one. Each gets a copy of that.
+local function copy(t) if type(t) ~= "table" then return t end local o = {} for k, v in pairs(t) do o[k] = copy(v) end return o end
+function P.SplitChar()
+	local name = P.Readable((UnitName("player")))
+	local was, key = (name or "?") .. "-" .. (P.Readable(GetRealmName()) or "?"), P.CharKey()
+	if name and key ~= was and type(P.root.chars[was]) == "table" and P.root.chars[key] == nil then P.root.chars[key] = copy(P.root.chars[was]) end
 end
 
 local function table_(t, k)
@@ -211,13 +224,14 @@ function WoWMobile:GetServer() return P.Server() end
 -- kept for programs outside the game (the Phone Charger): the character played last
 local function keep()
 	local s = P.root and P.Server()
-	if s and s.region and s.ruleset and s.faction then P.root.server = { region = s.region, ruleset = s.ruleset, faction = s.faction, at = time() } end
+	if s and s.region and s.ruleset and s.faction then P.root.server = { region = s.region, ruleset = s.ruleset, faction = s.faction, name = P.FullName(), at = time() } end
 end
 P.On("PLAYER_LOGIN", keep)
 P.On("PLAYER_LOGOUT", keep)
 
 -- An app's own tables: account-wide, and for this character
 function P.AppStore(id)
+	P.SplitChar()
 	return table_(P.root.apps, id), table_(table_(P.root.chars, P.CharKey()), id)
 end
 
