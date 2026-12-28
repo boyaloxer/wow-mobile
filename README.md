@@ -1,9 +1,8 @@
 # WoW Mobile
 
-**A phone for World of Warcraft: Forever.** It has a lock screen, a home screen, notifications, a camera and apps. Other addons can
-add their own apps to it.
+**A phone for World of Warcraft: Forever.** Open it with a click, and your apps are there. Any addon can put its own app on it.
 
-![The lock screen, the home screen and the Market app](docs/wow-mobile.jpg)
+![The Errands example, the home screen and the Market app](docs/wow-mobile.jpg)
 
 ## What to download
 
@@ -29,14 +28,11 @@ To put the phone away, click beside it or press Escape. `/phone reset` brings it
 
 ![The five phone models in different finishes](docs/phone-models.jpg)
 
-- **Five phone models** in eight finishes, one of them your class color, with light and dark looks and wallpapers.
-- **Camera:** takes the interface away for a clean picture, with filters, light and frames.
-- **Home screen:** your region, ruleset and faction, gold, bag space, level and gear durability. The battery shows your gear's durability too.
-- **Notifications** from your apps, with a Quiet mode.
-
-| | |
-|---|---|
-| ![The camera with its filters and controls](docs/camera.jpg) | ![One view in five filters](docs/filters.jpg) |
+- **Apps:** each one is an addon you choose. They share one look, and their notifications come to one place, with a Quiet mode.
+- **Home screen:** your apps, your region, ruleset and faction, gold, bag space, level and gear durability. The battery shows your
+  gear's durability too.
+- **Yours to change:** five phone models in eight finishes, one of them your class color, light and dark looks, wallpapers and size.
+- **A small extra:** a camera app for pictures without the interface.
 
 ## Make an app
 
