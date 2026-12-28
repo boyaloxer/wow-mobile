@@ -40,6 +40,8 @@ To put the phone away, click beside it or press Escape. `/phone reset` brings it
 
 ## Make an app
 
+![A small app in code, next to the Errands example](docs/for-developers.jpg)
+
 [DEVELOPERS.md](DEVELOPERS.md) explains it all. [examples/WoWMobile_Errands](examples/WoWMobile_Errands) is a small, complete app to
 copy. `python3 tools/sim/test.py` runs the phone in a simulated game.
 
