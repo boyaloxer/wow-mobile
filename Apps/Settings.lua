@@ -3,13 +3,14 @@ local _, P = ...
 local UI = P.UI
 local app = P.API:RegisterApp({ id = "settings", name = "Settings", icon = P.MEDIA .. "app\\settings", color = { .298, .333, .376 }, version = P.VERSION, system = true })
 
+local function wide() return P.W - 32 end -- a page of this size of screen
 local function bool(key) return { get = function() return P.db[key] end, set = function(v) P.Set(key, v) end } end
 
 app:AddScreen("main", { title = "Settings",
 	build = function(body)
 		local s = UI.Scroll(body)
 		local look = s:Add(UI.Group(s.body), 8)
-		look:Row({ glyph = "phone", glyphColor = { .1, .68, .62 }, title = "Phone model", chevron = true, onClick = function() app:Open("model") end })
+		look:Row({ glyph = "phone", glyphColor = { .1, .68, .62 }, title = "Phone or tablet", chevron = true, onClick = function() app:Open("model") end })
 		look:Row({ glyph = "palette", glyphColor = { .55, .36, .95 }, title = "Look", chevron = true, onClick = function() app:Open("look") end })
 		look:Row({ glyph = "bell", glyphColor = { .96, .35, .32 }, title = "Notifications", chevron = true, onClick = function() app:Open("notify") end })
 		look:Row({ glyph = "grid", glyphColor = { .2, .52, .98 }, title = "Apps", chevron = true, onClick = function() app:Open("apps") end })
@@ -36,11 +37,11 @@ app:AddScreen("main", { title = "Settings",
 app:AddScreen("look", { title = "Look", build = function(body)
 	local s = UI.Scroll(body)
 	s:Heading("Theme")
-	local theme = s:Add(UI.Segment(s.body, { width = 328, options = { { "dark", "Dark" }, { "light", "Light" } }, get = function() return P.db.theme end, set = function(v) P.Set("theme", v) end }), 8)
+	local theme = s:Add(UI.Segment(s.body, { width = wide(), options = { { "dark", "Dark" }, { "light", "Light" } }, get = function() return P.db.theme end, set = function(v) P.Set("theme", v) end }), 8)
 	P.Watch("THEME", function() theme:Refresh() end) -- also changed from the panel under the status bar
 	s:Heading("Accent color")
 	local row = CreateFrame("Frame", nil, s.body)
-	row:SetSize(328, 44)
+	row:SetSize(wide(), 44)
 	local rings = {}
 	local function mark() for k, r in pairs(rings) do r:SetShown(P.db.accent == k) end end
 	for i, k in ipairs(P.ACCENT_ORDER) do
@@ -56,7 +57,7 @@ app:AddScreen("look", { title = "Look", build = function(body)
 	s:Add(row, 6)
 	s:Heading("Wallpaper")
 	local walls, picks = CreateFrame("Frame", nil, s.body), {}
-	walls:SetSize(328, 158)
+	walls:SetSize(wide(), 158)
 	local function pick() for k, p in pairs(picks) do p:SetShown(P.db.wallpaper == k) end end
 	for i, k in ipairs(P.WALLPAPERS) do
 		local b = CreateFrame("Button", nil, walls)
@@ -80,18 +81,16 @@ app:AddScreen("look", { title = "Look", build = function(body)
 	end
 	pick()
 	s:Add(walls, 8)
-	s:Heading("Phone size")
-	s:Add(UI.Slider(s.body, { min = .7, max = 1.3, step = .05, width = 320, onRelease = true, get = function() return P.db.size end, set = function(v) P.Set("size", v) end }), 6, 20)
+	s:Heading("Size")
+	s:Add(UI.Slider(s.body, { min = .7, max = 1.3, step = .05, width = wide() - 8, onRelease = true, get = function() return P.db.size end, set = function(v) P.Set("size", v) end }), 6, 20)
 	local g = s:Add(UI.Group(s.body), 18)
 	g:Row({ title = "Reduce motion", sub = "Turns the animations off", toggle = bool("reduceMotion") })
 	s:Layout()
 end })
 
-app:AddScreen("model", { title = "Phone model", build = function(body)
+app:AddScreen("model", { title = "Phone or tablet", build = function(body)
 	local s = UI.Scroll(body)
-	local row, picks = CreateFrame("Frame", nil, s.body), {}
-	row:SetSize(328, 164)
-	local dots = {}
+	local picks, dots = {}, {}
 	local function mark()
 		for id, p in pairs(picks) do
 			local on = P.db.model == id
@@ -100,25 +99,37 @@ app:AddScreen("model", { title = "Phone model", build = function(body)
 		end
 		for id, d in pairs(dots) do d:SetShown(P.db.finish == id) end
 	end
-	for i, id in ipairs(P.MODEL_ORDER) do
-		local b = CreateFrame("Button", nil, row)
-		b:SetSize(63, 164)
-		b:SetPoint("TOPLEFT", row, "TOPLEFT", (i - 1) * 66.25, 0)
-		P.Round(b, 14, "surface")
-		b.on = P.Outline(b, 14, "accent")
-		b.on.middle:Hide()
-		local pic = P.Tex(b, "model\\" .. id .. "_small")
-		pic:SetSize(62, 124)
-		pic:SetPoint("TOP", b, "TOP", 0, -8)
-		b.name = P.Text(b, P.MODELS[id].name, { size = 12, weight = "medium", justify = "CENTER" })
-		b.name:SetPoint("BOTTOM", b, "BOTTOM", 0, 11)
-		P.Press(b, function() P.Set("model", id) mark() end)
-		picks[id] = b
+	local function shelf(tablets, w, step)
+		local row, n = CreateFrame("Frame", nil, s.body), 0
+		row:SetSize(wide(), 164)
+		for _, id in ipairs(P.MODEL_ORDER) do
+			if (P.MODELS[id].tablet or false) == tablets then
+				local b = CreateFrame("Button", nil, row)
+				b:SetSize(w, 164)
+				b:SetPoint("TOPLEFT", row, "TOPLEFT", n * step, 0)
+				n = n + 1
+				P.Round(b, 14, "surface")
+				b.on = P.Outline(b, 14, "accent")
+				b.on.middle:Hide()
+				local pic = P.Tex(b, "model\\" .. id .. "_small")
+				pic:SetSize(tablets and 124 or 62, 124)
+				pic:SetPoint("TOP", b, "TOP", 0, -8)
+				b.name = P.Text(b, P.MODELS[id].name, { size = 12, weight = "medium", justify = "CENTER" })
+				b.name:SetPoint("BOTTOM", b, "BOTTOM", 0, 11)
+				P.Press(b, function() P.Set("model", id) mark() end)
+				picks[id] = b
+			end
+		end
+		return row
 	end
-	s:Add(row, 8)
+	s:Heading("Phones")
+	s:Add(shelf(false, 63, 66.25), 8)
+	s:Heading("Tablets")
+	s:Add(shelf(true, 129, 132.5), 8)
+	s:Paragraph("A tablet shows more at once. An app that was made for phones only keeps its width there.")
 	s:Heading("Finish")
 	local swatches = CreateFrame("Frame", nil, s.body)
-	swatches:SetSize(328, 44)
+	swatches:SetSize(wide(), 44)
 	for i, id in ipairs(P.FINISH_ORDER) do
 		local b = CreateFrame("Button", nil, swatches)
 		b:SetSize(37, 40)
@@ -167,6 +178,10 @@ app:AddScreen("apps", { title = "Apps",
 		local s = UI.Scroll(body)
 		body.s, body.rows, body.list = s, {}, s:Add(UI.Group(s.body), 8)
 		s:Paragraph("To add an app, install its addon like any other. To remove one, delete the addon.")
+		s:Paragraph("To move one, hold it on the home screen and drag it where you want it, also into the dock.")
+		s:Add(UI.Button(s.body, { text = "Reset the home screen", style = "soft", onClick = function()
+			app:Alert({ title = "Reset the home screen?", text = "Your apps go back to the order they came in.", buttons = { { "Cancel" }, { "Reset", P.ResetHome, primary = true } } })
+		end }), 14)
 	end,
 	onShow = function(body)
 		for _, a in ipairs(P.order) do
@@ -183,7 +198,7 @@ app:AddScreen("app", { title = "App info",
 		local s = UI.Scroll(body)
 		body.s = s
 		local head = CreateFrame("Frame", nil, s.body)
-		head:SetSize(328, 124)
+		head:SetSize(wide(), 124)
 		body.icon = P.AppIcon(head, 72)
 		body.icon:SetPoint("TOP", head, "TOP", 0, -4)
 		body.name = P.Text(head, "", { size = 20, weight = "bold", justify = "CENTER" })

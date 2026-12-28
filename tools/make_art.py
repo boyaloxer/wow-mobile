@@ -43,7 +43,8 @@ def shapes():
 # R: outer corner, m: how thick the metal is, inset: left, top, right, bottom from the edge to the screen, r: the screen's corner
 MODELS = {"halo": dict(R=56, m=4.3, inset=(12, 12, 12, 12), r=44), "slate": dict(R=34, m=3.0, inset=(10, 10, 10, 10), r=24),
           "classic": dict(R=52, m=5.0, inset=(14, 70, 14, 88), r=2.5), "tank": dict(R=44, m=15, inset=(25, 25, 25, 25), r=15),
-          "clear": dict(R=46, m=4, inset=(20, 58, 20, 62), r=9)}
+          "clear": dict(R=46, m=4, inset=(20, 58, 20, 62), r=9),
+          "canvas": dict(R=44, m=3.6, inset=(24, 24, 24, 24), r=16, size=(570, 760)), "folio": dict(R=46, m=4.4, inset=(24, 58, 24, 84), r=2.5, size=(570, 760))}
 def shell(c, w, h, M):
     """Clear's plastic: what is behind it shows through, its rim and the edge round the screen catch the light"""
     R = M["R"]; l, t, rt, b = M["inset"]
@@ -118,7 +119,7 @@ def glass(c, w, h, M, name):
         rr(c, l-4, t-4, w-l-rt+8, h-t-b+8, r+4); c.set_source_rgb(*hexc("#08080b")); c.fill()
         c.set_operator(cairo.OPERATOR_CLEAR); rr(c, l, t, w-l-rt, h-t-b, r); c.fill(); c.set_operator(cairo.OPERATOR_OVER); return
     def ring(i, col): rr(c, i, i, w-2*i, h-2*i, max(1, R-i)); c.set_source_rgb(*hexc(col)); c.fill()
-    ring(m-.3, "#050507"); ring(m+.7, "#101116" if name != "classic" else "#17181c"); ring(m+1.7, "#030304" if name != "classic" else "#0d0e11")
+    ring(m-.3, "#050507"); ring(m+.7, "#101116" if name not in ("classic", "folio") else "#17181c"); ring(m+1.7, "#030304" if name not in ("classic", "folio") else "#0d0e11")
     c.set_operator(cairo.OPERATOR_CLEAR); rr(c, l, t, w-l-rt, h-t-b, r); c.fill(); c.set_operator(cairo.OPERATOR_OVER)
     rr(c, l-.3, t-.3, w-l-rt+.6, h-t-b+.6, r); c.set_line_width(.5); c.set_source_rgba(1, 1, 1, .07); c.stroke()
 def homebutton(c, x, y, s):
@@ -129,14 +130,15 @@ def handsets():
         for part, f in (("metal", metal), ("glass", glass)):
             s, c = surf(512, 512); c.scale(2.5, 2.5); f(c, 204.8, 204.8, M, n); save(toim(s), f"model/{n}_{part}")
         # a small picture of the whole phone for Settings
-        l, t, rt, b = M["inset"]; w, h = 360+l+rt, 760+t+b; k = 250/930; s, c = surf(128, 256); c.translate(64-w*k/2, 128-h*k/2); c.scale(k, k)
-        c.save(); rr(c, l, t, 360, 760, M["r"]); c.clip(); c.set_source(lin(0, t, 0, t+760, [(0, "#2c2560"), (.55, "#a4587c"), (1, "#3a2450")])); c.paint(); c.restore()
+        l, t, rt, b = M["inset"]; sw, sh = M.get("size", (360, 760)); w, h = sw+l+rt, sh+t+b; k = 250/930; pw = 256 if "size" in M else 128; s, c = surf(pw, 256); c.translate(pw/2-w*k/2, 128-h*k/2); c.scale(k, k)
+        c.save(); rr(c, l, t, sw, sh, M["r"]); c.clip(); c.set_source(lin(0, t, 0, t+760, [(0, "#2c2560"), (.55, "#a4587c"), (1, "#3a2450")])); c.paint(); c.restore()
         if n == "clear":
-            c.push_group(); inside(c, w, h, M); c.set_operator(cairo.OPERATOR_CLEAR); rr(c, l, t, 360, 760, M["r"]); c.fill(); c.set_operator(cairo.OPERATOR_OVER); c.pop_group_to_source(); c.paint()
+            c.push_group(); inside(c, w, h, M); c.set_operator(cairo.OPERATOR_CLEAR); rr(c, l, t, sw, sh, M["r"]); c.fill(); c.set_operator(cairo.OPERATOR_OVER); c.pop_group_to_source(); c.paint()
         c.push_group(); glass(c, w, h, M, n); c.pop_group_to_source(); c.paint(); c.push_group(); metal(c, w, h, dict(M, m=M["m"]+(3 if n != "tank" else 0)), n); c.pop_group_to_source(); c.paint(); c.set_source_rgb(0, 0, 0)
         if n == "halo": rr(c, w/2-46, t+12, 92, 26, 13); c.fill()
         if n == "slate": c.arc(w/2, t+25, 11, 0, 7); c.fill()
-        if n == "classic": homebutton(c, w/2, h-44, 29); rr(c, w/2-32, 33, 64, 7, 3.5); c.set_source_rgb(.25, .26, .29); c.fill()
+        if n in ("classic", "folio"): homebutton(c, w/2, h-44, 29); c.set_source_rgb(.25, .26, .29); rr(c, w/2-32, 33, 64, 7, 3.5) if n == "classic" else c.arc(w/2, 29, 5, 0, 7); c.fill()
+        if n == "canvas": c.arc(w/2, 13, 4, 0, 7); c.set_source_rgb(.16, .18, .26); c.fill()
         save(toim(s), f"model/{n}_small")
     # Clear's works in four strips round the screen, so they are sharp and never stretched
     M = MODELS["clear"]; l, t, rt, b = M["inset"]; w, h = 360+l+rt, 760+t+b

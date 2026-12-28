@@ -10,15 +10,16 @@ local function ago(t)
 	return s < 60 and "now" or s < 3600 and math.floor(s / 60) .. "m" or math.floor(s / 3600) .. "h"
 end
 
-local function noteCard(parent, dark)
+local function noteCard(parent, dark, wide)
 	local c = CreateFrame("Button", nil, parent)
-	c:SetSize(328, 66)
+	wide = wide or 328
+	c:SetSize(wide, 66)
 	if dark then P.Round(c, 20, { .1, .1, .14 }) else P.Round(c, 20, "white", .14) end
 	c.icon = P.AppIcon(c, 40)
 	c.icon:SetPoint("LEFT", c, "LEFT", 13, 0)
-	c.title = P.Text(c, "", { size = 14, weight = "medium", color = "white", width = 205 })
+	c.title = P.Text(c, "", { size = 14, weight = "medium", color = "white", width = wide - 123 })
 	c.title:SetPoint("TOPLEFT", c, "TOPLEFT", 64, -11)
-	c.text = P.Text(c, "", { size = 12, color = "white", alpha = .75, width = 250, lines = 2 })
+	c.text = P.Text(c, "", { size = 12, color = "white", alpha = .75, width = wide - 78, lines = 2 })
 	c.text:SetPoint("TOPLEFT", c, "TOPLEFT", 64, -29)
 	c.at = P.Text(c, "", { size = 11, color = "white", alpha = .5, justify = "RIGHT" })
 	c.at:SetPoint("TOPRIGHT", c, "TOPRIGHT", -14, -13)
@@ -108,7 +109,7 @@ function P.FillLock()
 	for i = 1, 4 do
 		local n = notes[i]
 		if n and not l.cards[i] then
-			l.cards[i] = noteCard(l.notes)
+			l.cards[i] = noteCard(l.notes, false, P.W - 32)
 			l.cards[i]:SetPoint("TOPLEFT", l.notes, "TOPLEFT", 0, -(i - 1) * 74)
 		end
 		if l.cards[i] then
@@ -125,7 +126,7 @@ local function fillCenter()
 	for i = 1, math.max(#notes, #c.cards) do
 		local card, n = c.cards[i], notes[i]
 		if not card then
-			card = noteCard(c.scroll.body)
+			card = noteCard(c.scroll.body, false, P.W - 32)
 			c.cards[i] = card
 			c.scroll:Add(card, i == 1 and 0 or 8)
 		end
@@ -155,10 +156,11 @@ function P.BuildCenter()
 		{ "gear", "Settings", function() return false end, function() Phone.OpenApp("settings") end },
 	}
 	c.tiles = {}
+	local step = (P.W - 24) / 4
 	for i, t in ipairs(tiles) do
 		local b = CreateFrame("Button", nil, inner)
-		b:SetSize(76, 76)
-		b:SetPoint("TOPLEFT", inner, "TOPLEFT", 16 + (i - 1) * 84, -58)
+		b:SetSize(step - 8, 76)
+		b:SetPoint("TOPLEFT", inner, "TOPLEFT", 16 + (i - 1) * step, -58)
 		b.off, b.on = P.Round(b, 20, "white", .13), P.Round(b, 20, "accent", nil, "BORDER")
 		P.Glyph(b, t[1], 26, "white"):SetPoint("TOP", b, "TOP", 0, -14)
 		P.Text(b, t[2], { size = 11, weight = "medium", color = "white" }):SetPoint("BOTTOM", b, "BOTTOM", 0, 11)

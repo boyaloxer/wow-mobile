@@ -4,7 +4,7 @@ local ADDON, P = ...
 
 WoWMobile = { API_VERSION = 1, UI = {} }
 P.API, P.UI = WoWMobile, WoWMobile.UI
-P.VERSION = "3.0.0-alpha16"
+P.VERSION = "3.0.0-alpha17"
 P.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 
 ---------------------------------------------------------------------------
@@ -188,6 +188,7 @@ P.On("ADDON_LOADED", function(name)
 	end
 	if not db.noLock then db.lock, db.noLock = false, true end -- the lock screen is something to choose since alpha12: off once for everyone
 	table_(db, "disabled"); table_(db, "muted"); table_(root, "apps"); table_(root, "chars")
+	table_(db, "dock"); table_(db, "grid") -- where the player put the apps, by id
 	P.root, P.db = root, db
 	P.Emit("DB")
 end)
@@ -221,7 +222,7 @@ function P.Server()
 	return s
 end
 function WoWMobile:GetServer() return P.Server() end
--- kept for programs outside the game (the Phone Charger): the character played last
+-- kept for programs outside the game (the Charging Dock): the character played last
 local function keep()
 	local s = P.root and P.Server()
 	if s and s.region and s.ruleset and s.faction then P.root.server = { region = s.region, ruleset = s.ruleset, faction = s.faction, name = P.FullName(), at = time() } end

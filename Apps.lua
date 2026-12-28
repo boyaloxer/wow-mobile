@@ -3,7 +3,8 @@
 -- is closed by itself, and the phone and the other apps carry on.
 local _, P = ...
 local API = P.API
-P.W, P.H, P.STATUS, P.HOME = 360, 760, 44, 26 -- the screen, the status bar and the strip for the home bar
+P.W, P.H, P.STATUS, P.HOME = 360, 760, 44, 26 -- the screen (Phone.lua sets it for the model), the status bar and the strip for the home bar
+local PHONE = 360 -- how wide every phone is
 local HEAD, TABS = 48, 56
 local BUDGET, WINDOW = 3, 60 -- this many errors within this many seconds and the app is closed
 
@@ -14,14 +15,14 @@ App.__index = App
 ---------------------------------------------------------------------------
 -- Registering
 ---------------------------------------------------------------------------
--- WoWMobile:RegisterApp({ id, name, icon, color, version, author, start, immersive, launch, onInit, onOpen, onClose, onStop }) -> app
+-- WoWMobile:RegisterApp({ id, name, icon, color, version, author, start, immersive, tablet, launch, onInit, onOpen, onClose, onStop }) -> app
 function API:RegisterApp(o)
 	if type(o) ~= "table" then error("WoWMobile:RegisterApp needs a table", 2) end
 	if type(o.id) ~= "string" or not o.id:match("^[%w_]+$") or #o.id > 20 then error("RegisterApp: id must be 1 to 20 letters, digits or _", 2) end
 	if type(o.name) ~= "string" or o.name == "" then error("RegisterApp: name is missing", 2) end
 	if P.apps[o.id] then error("RegisterApp: an app with the id '" .. o.id .. "' is already installed", 2) end
 	local app = setmetatable({ id = o.id, name = o.name, icon = o.icon, color = type(o.color) == "table" and o.color or { .3, .36, .46 },
-		version = tostring(o.version or "1.0"), author = o.author, start = o.start or "main", immersive = o.immersive, system = o.system,
+		version = tostring(o.version or "1.0"), author = o.author, start = o.start or "main", immersive = o.immersive, system = o.system, tablet = o.tablet or o.system,
 		launch = o.launch, onStop = o.onStop, onInit = o.onInit, onOpen = o.onOpen, onClose = o.onClose,
 		defs = {}, screens = {}, stack = {}, events = {}, handlers = {}, faults = {}, epoch = 0, badge = 0 }, App)
 	P.apps[o.id] = app
@@ -53,6 +54,13 @@ P.Watch("DB", function()
 	P.After(0, function() for _, app in ipairs(P.order) do P.Boot(app) end end)
 end)
 
+-- Forgets an app's frames; they are built again when it opens. (Frames can't be deleted in WoW: the old ones stay hidden.)
+function P.Unbuild(app)
+	if app.root then app.root:Hide() end
+	app.pair, app.shown = nil, nil
+	app.root, app.screens, app.stack = nil, {}, {}
+	P.SecureDrop(app)
+end
 -- Stops all an app has running. Its saved data stays.
 function P.Stop(app)
 	if app.onStop and app.booted then P.Guard(app, "onStop", app.onStop, app) end
@@ -63,10 +71,7 @@ function P.Stop(app)
 	app:SetBadge(0)
 	if P.Phone.current == app then P.Phone.GoHome(true) end
 	P.Phone.SettleApp()
-	if app.root then app.root:Hide() end
-	app.pair = nil
-	app.root, app.screens, app.stack = nil, {}, {} -- frames can't be deleted in WoW: the old ones stay hidden
-	P.SecureDrop(app)
+	P.Unbuild(app)
 	P.Recent(app, true)
 end
 
@@ -151,6 +156,9 @@ local function buildRoot(app)
 	end
 end
 
+-- How wide an app's pages are. One that doesn't say tablet = true was made for a phone: on a tablet it gets a phone's width in the middle.
+function P.PageWidth(app) return (not app or app.tablet) and P.W or math.min(PHONE, P.W) end
+
 -- a screen's frame, built the first time it is shown. nil when it can't be.
 local function ensure(app, name)
 	local s = app.screens[name]
@@ -173,12 +181,14 @@ local function ensure(app, name)
 		fill:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, P.HOME)
 	end
 	local top, bottom = P.STATUS, P.HOME
+	local wide = def.transparent and P.W or P.PageWidth(app)
+	local side = (P.W - wide) / 2
 	if def.title then
 		s.title = P.Text(s, def.title, { size = isTab(app, name) and 24 or 17, weight = "bold", width = 230, justify = isTab(app, name) and "LEFT" or "CENTER" })
 		if isTab(app, name) or name == app.start then
 			s.title:SetJustifyH("LEFT")
 			P.SetFont(s.title, 24, "bold")
-			s.title:SetPoint("LEFT", s, "TOPLEFT", 20, -(top + HEAD / 2))
+			s.title:SetPoint("LEFT", s, "TOPLEFT", side + 20, -(top + HEAD / 2))
 		else
 			s.title:SetPoint("CENTER", s, "TOP", 0, -(top + HEAD / 2))
 		end
@@ -186,13 +196,13 @@ local function ensure(app, name)
 	end
 	if name ~= app.start and not isTab(app, name) and def.back ~= false then
 		s.back = P.UI.IconButton(s, { glyph = "back", size = 40, glyphSize = 20, color = def.transparent and "white" or "accent", onClick = function() app:Back() end })
-		s.back:SetPoint("LEFT", s, "TOPLEFT", 8, -(P.STATUS + HEAD / 2))
+		s.back:SetPoint("LEFT", s, "TOPLEFT", side + 8, -(P.STATUS + HEAD / 2))
 	end
 	if app.tabs then bottom = bottom + TABS end -- (the bar stays on deeper pages too)
 	if def.transparent then top, bottom = 0, 0 end -- the whole glass
 	local body = CreateFrame("Frame", nil, s)
-	body:SetSize(P.W, P.H - top - bottom)
-	body:SetPoint("TOPLEFT", s, "TOPLEFT", 0, -top)
+	body:SetSize(wide, P.H - top - bottom)
+	body:SetPoint("TOPLEFT", s, "TOPLEFT", side, -top)
 	body.app, body.name, s.body = app, name, body
 	function body:SetTitle(t) if s.title then s.title:SetText(t) end end
 	if s.back then s.back:SetFrameLevel(body:GetFrameLevel() + 20) end

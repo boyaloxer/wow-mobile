@@ -2,7 +2,10 @@
 local _, P = ...
 local Phone = P.Phone
 local ph = Phone.parts
-local COLS, CELL_W, CELL_H, ICON, SIDE = 4, 82, 90, 58, 16
+local CELL_H, ICON, SIDE = 90, 58, 16
+-- four across on a phone, six on a tablet
+local function columns() local n = math.floor((P.W - 2 * SIDE) / 82) return n, (P.W - 2 * SIDE) / n end
+local function dockRoom() return P.IsTablet() and 6 or 4 end
 -- where the apps start and how many rows fit, with and without the widgets above them
 local function room() if P.db.widgets then return 274, 4 end return 132, 5 end
 
@@ -10,11 +13,19 @@ local function room() if P.db.widgets then return 274, 4 end return 132, 5 end
 -- The home screen
 ---------------------------------------------------------------------------
 local icons, page, pages = {}, 1, 1 -- icons[app] = its button
+local grid, dock = {}, {} -- the apps, in the order they stand in
+local held -- the icon under the pointer, while it is being moved
+local EDGE, HOLD = 26, .45
+local fill, startEdit, pick, words
+local edit = false
+function P.Editing() return edit end
+function P.ForgetHome() icons, page, pages, held, edit = {}, 1, 1, nil, false end
 
 local function makeIcon(parent, app)
 	local b = P.AppIcon(parent, ICON, "Button")
 	b:SetApp(app)
-	b.label = P.Text(b, app.name, { size = 11, weight = "medium", color = "white", justify = "CENTER", width = CELL_W - 4 })
+	b.app = app
+	b.label = P.Text(b, app.name, { size = 11, weight = "medium", color = "white", justify = "CENTER", width = 78 })
 	b.label:SetPoint("TOP", b, "BOTTOM", 0, -5)
 	b.label:SetShadowOffset(0, -1)
 	b.label:SetShadowColor(0, 0, 0, .5)
@@ -41,7 +52,24 @@ local function makeIcon(parent, app)
 		self.badge:SetWidth(n > 99 and 32 or n > 9 and 26 or 20)
 	end
 	b:Badge()
-	return P.Press(b, function() Phone.OpenApp(app.id) end)
+	P.Press(b, function(self)
+		if edit or self.moved == GetTime() then return end -- while they are being arranged a click opens nothing
+		Phone.OpenApp(app.id)
+	end)
+	-- hold it, or just drag it: then the apps can be moved
+	local press = 0
+	b:HookScript("OnMouseDown", function(self, button)
+		if button ~= "LeftButton" then return end
+		press = press + 1
+		local mine = press
+		P.After(edit and .12 or HOLD, function()
+			if mine == press and self:IsVisible() and not Phone.current and IsMouseButtonDown("LeftButton") then startEdit() pick(self) end
+		end)
+	end)
+	b:HookScript("OnMouseUp", function() press = press + 1 end)
+	b:RegisterForDrag("LeftButton")
+	b:SetScript("OnDragStart", function(self) press = press + 1 if not Phone.current then startEdit() pick(self) end end)
+	return b
 end
 
 local function toPage(n)
@@ -52,35 +80,78 @@ local function toPage(n)
 	P.Move(h, "x", -(n - 1) * P.W, .38, function(x) h.grid:SetPoint("TOPLEFT", h, "TOPLEFT", x, 0) end, nil, "swift")
 end
 
-local function fill()
-	local h = ph.homeScreen
-	if not h then return end
-	for _, b in pairs(icons) do b:Hide() end
-	local dock, grid = {}, {}
+-- The order: what the player made of it, then what is new, by name. An app that is off or not installed keeps its place.
+local function order()
+	local seen = {}
+	grid, dock = {}, {}
+	for where, l in pairs({ dock = dock, grid = grid }) do
+		for _, id in ipairs(P.db[where]) do
+			local app = P.apps[id]
+			if app and not seen[id] and P.Enabled(app) then seen[id] = true table.insert((where == "dock" and #dock >= dockRoom()) and grid or l, app) end
+		end
+	end
+	local arranged = #P.db.dock + #P.db.grid > 0
+	local new = {}
 	for _, app in ipairs(P.order) do
-		if P.Enabled(app) then table.insert((app.system and #dock < 4) and dock or grid, app) end
+		if P.Enabled(app) and not seen[app.id] then table.insert((app.system and not arranged and #dock < 4) and dock or new, app) end
 	end
-	table.sort(grid, function(a, b) return a.name:lower() < b.name:lower() end)
-	local function put(app, parent, x, y)
-		local b = icons[app] or makeIcon(parent, app)
-		icons[app] = b
-		b:ClearAllPoints()
-		b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
-		b:Show()
-		return b
+	table.sort(new, function(a, b) return a.name:lower() < b.name:lower() end)
+	for _, app in ipairs(new) do grid[#grid + 1] = app end
+end
+local function remember()
+	local on = {}
+	for where, l in pairs({ dock = dock, grid = grid }) do
+		local ids = {}
+		for i, app in ipairs(l) do ids[i] = app.id on[app.id] = true end
+		on[where] = ids
 	end
+	for _, where in ipairs({ "dock", "grid" }) do -- those that aren't here now go to the end, not away
+		for _, id in ipairs(P.db[where]) do if not on[id] and not (P.apps[id] and P.Enabled(P.apps[id])) then table.insert(on.grid, id) end end
+	end
+	P.db.dock, P.db.grid = on.dock, on.grid
+end
+function P.ResetHome()
+	P.db.dock, P.db.grid = {}, {}
+	fill()
+end
+
+local function put(app, parent, x, y, slide)
+	local b = icons[app] or makeIcon(parent, app)
+	icons[app] = b
+	if b == held then return b end
+	local function at() b:ClearAllPoints() b:SetPoint("TOPLEFT", b:GetParent(), "TOPLEFT", b.x, -b.y) end
+	if b:GetParent() ~= parent then
+		b:SetParent(parent)
+		b:SetFrameLevel(parent:GetFrameLevel() + 2)
+		slide = false
+	end
+	if slide and b.x and b:IsShown() and (b.x ~= x or b.y ~= y) then
+		local x0, y0 = b.x, b.y
+		P.Tween(b, .22, function(t) b.x, b.y = P.Lerp(x0, x, t), P.Lerp(y0, y, t) at() end)
+	else
+		P.EndTween(b)
+		b.x, b.y = x, y
+		at()
+	end
+	b:Show()
+	return b
+end
+local function lay(slide)
+	local h = ph.homeScreen
 	local TOP, ROWS = room()
+	local COLS, CELL_W = columns()
 	local PER = COLS * ROWS
 	h.widgets:SetShown(P.db.widgets)
 	h.empty:SetPoint("TOP", h, "TOP", 0, -TOP - 20)
 	for i, app in ipairs(grid) do
 		local k = (i - 1) % PER
 		local x = math.floor((i - 1) / PER) * P.W + SIDE + (k % COLS) * CELL_W + (CELL_W - ICON) / 2
-		put(app, h.grid, x, TOP + math.floor(k / COLS) * CELL_H)
+		put(app, h.grid, x, TOP + math.floor(k / COLS) * CELL_H, slide).label:SetShown(true)
 	end
-	h.dock:SetWidth(#dock * (ICON + 20) + 20) -- as wide as what is in it
-	for i, app in ipairs(dock) do put(app, h.dock, 20 + (ICON + 20) * (i - 1), 13).label:Hide() end
-	h.empty:SetShown(#grid == 0)
+	h.dock:SetWidth(math.max(ICON + 40, #dock * (ICON + 20) + 20)) -- as wide as what is in it
+	h.dock:SetShown(#dock > 0 or edit)
+	for i, app in ipairs(dock) do put(app, h.dock, 20 + (ICON + 20) * (i - 1), 13, slide).label:SetShown(icons[app] == held) end
+	h.empty:SetShown(#grid == 0 and not edit)
 	pages = math.max(1, math.ceil(#grid / PER))
 	for i = 1, math.max(pages, #h.dots) do
 		local d = h.dots[i] or P.Circle(h, 7, "white", "OVERLAY")
@@ -88,7 +159,124 @@ local function fill()
 		d:SetShown(pages > 1 and i <= pages)
 		d:SetPoint("CENTER", h, "BOTTOM", (i - (pages + 1) / 2) * 15, 132)
 	end
+end
+function fill()
+	local h = ph.homeScreen
+	if not h then return end
+	for _, b in pairs(icons) do if b ~= held then b:Hide() end end
+	order()
+	lay()
 	toPage(math.min(page, pages))
+end
+
+---------------------------------------------------------------------------
+-- Moving the apps: hold one (or drag it) and they come loose. Done, the home bar or a click beside them ends it.
+---------------------------------------------------------------------------
+-- where the pointer is on the screen, from its top left
+local function pointer()
+	local x, y = GetCursorPosition()
+	local s = ph.screen:GetEffectiveScale()
+	return x / s - ph.screen:GetLeft(), ph.screen:GetTop() - y / s
+end
+-- the place it points at: the list and the number in it
+local function target(x, y)
+	if y > P.H - 122 and (#dock < dockRoom() or held.from == dock) then
+		local n = #dock + (held.from == dock and 0 or 1)
+		local left = (P.W - (n * (ICON + 20) + 20)) / 2 + 10
+		return dock, math.max(1, math.min(n, math.floor((x - left) / (ICON + 20)) + 1))
+	end
+	local TOP, ROWS = room()
+	local COLS, CELL_W = columns()
+	local c = math.max(0, math.min(COLS - 1, math.floor((x - SIDE) / CELL_W)))
+	local r = math.max(0, math.min(ROWS - 1, math.floor((y - TOP + 12) / CELL_H)))
+	return grid, math.max(1, math.min(#grid + (held.from == grid and 0 or 1), (page - 1) * COLS * ROWS + r * COLS + c + 1))
+end
+local function follow()
+	local x, y = pointer()
+	held:ClearAllPoints()
+	held:SetPoint("TOPLEFT", ph.homeScreen, "TOPLEFT", x - held.dx, -(y - held.dy))
+	-- at the edge of the screen the next page comes
+	local way = x < EDGE and -1 or x > P.W - EDGE and 1 or nil
+	if way and pages > 1 then
+		held.edge = held.edge or GetTime()
+		if GetTime() - held.edge > .6 then held.edge = GetTime() toPage(page + way) end
+	else
+		held.edge = nil
+	end
+	local list, i = target(x, y)
+	if list ~= held.from or list[i] ~= held.app then
+		for n, app in ipairs(held.from) do if app == held.app then table.remove(held.from, n) break end end
+		table.insert(list, i, held.app)
+		held.from = list
+		lay(true)
+	end
+end
+local function letGo()
+	local b = held
+	held = nil
+	b.moved = GetTime()
+	b:SetAlpha(1)
+	-- it glides from the pointer to its place
+	local x, y = b:GetLeft(), b:GetTop()
+	local parent = b.from == dock and ph.homeScreen.dock or ph.homeScreen.grid
+	b:SetParent(parent)
+	b:SetFrameLevel(parent:GetFrameLevel() + 2)
+	b.x, b.y = x - parent:GetLeft(), parent:GetTop() - y
+	lay(true)
+	remember()
+	P.Sound("tap")
+end
+function pick(b)
+	if held or not edit then return end
+	local x, y = pointer()
+	P.EndTween(b)
+	b.dx, b.dy = x - (b:GetLeft() - ph.screen:GetLeft()), y - (ph.screen:GetTop() - b:GetTop())
+	b.from = grid
+	for _, app in ipairs(dock) do if app == b.app then b.from = dock end end
+	held = b
+	b:SetParent(ph.homeScreen)
+	b:SetFrameLevel(ph.homeScreen:GetFrameLevel() + 12)
+	b:SetAlpha(.85)
+	follow()
+end
+local function wiggle(_, dt)
+	if held then if IsMouseButtonDown("LeftButton") then follow() else letGo() end end
+	if P.db.reduceMotion then return end
+	local t, i = GetTime() * 15, 0
+	for _, l in ipairs({ grid, dock }) do
+		for _, app in ipairs(l) do
+			i = i + 1
+			local b = icons[app]
+			local x, y = b == held and 0 or 1.1 * math.sin(t + i * 1.9), b == held and 0 or .8 * math.cos(t * .83 + i * 2.7)
+			b.tex:SetPoint("TOPLEFT", b, "TOPLEFT", x, y)
+			b.tex:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", x, y)
+		end
+	end
+end
+function startEdit()
+	if edit or Phone.locked or Phone.current then return end
+	edit = true
+	local h = ph.homeScreen
+	h.done:Show()
+	h.back:Show()
+	lay()
+	words()
+	h.done:SetScript("OnUpdate", wiggle)
+end
+function P.EndEdit()
+	if not edit then return end
+	local h = ph.homeScreen
+	if held then letGo() end
+	edit = false
+	h.done:SetScript("OnUpdate", nil)
+	h.done:Hide()
+	h.back:Hide()
+	for _, b in pairs(icons) do
+		b.tex:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+		b.tex:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+	end
+	lay()
+	words()
 end
 
 -- where an app's icon is: left, top (from the screen's top left) and size
@@ -106,6 +294,16 @@ function P.BuildHome()
 	ph.homeScreen, h.dots = h, {}
 	h:EnableMouseWheel(true)
 	h:SetScript("OnMouseWheel", function(_, d) toPage(page - d) end)
+	h.back = CreateFrame("Button", nil, h) -- while apps are being moved: a click beside them ends it
+	h.back:SetAllPoints(h)
+	h.back:SetFrameLevel(h:GetFrameLevel())
+	h.back:RegisterForClicks("LeftButtonUp")
+	h.back:SetScript("OnClick", function() if not held then P.EndEdit() end end)
+	h.back:Hide()
+	h.done = P.UI.Button(h, { text = "Done", width = 70, height = 32, size = 14, onClick = function() P.EndEdit() end })
+	h.done:SetPoint("TOPRIGHT", h, "TOPRIGHT", -16, -50)
+	h.done:SetFrameLevel(h:GetFrameLevel() + 8)
+	h.done:Hide()
 	h.day = P.Text(h, "", { size = 23, weight = "bold", color = "white" })
 	h.day:SetPoint("TOPLEFT", h, "TOPLEFT", 20, -52)
 	h.zone = P.Text(h, "", { size = 14, color = "white", alpha = .8, width = 320 })
@@ -114,18 +312,19 @@ function P.BuildHome()
 	h.server:SetPoint("TOPLEFT", h, "TOPLEFT", 20, -100)
 	for _, t in ipairs({ h.day, h.zone, h.server }) do t:SetShadowOffset(0, -1) t:SetShadowColor(0, 0, 0, .35) end
 	h.widgets = CreateFrame("Frame", nil, h)
-	h.widgets:SetSize(328, 134)
+	h.widgets:SetSize(P.W - 32, 134)
 	h.widgets:SetPoint("TOPLEFT", h, "TOPLEFT", 16, -122)
 	h.cards = {}
+	local cw = (P.W - 42) / 2
 	for i, w in ipairs({ { "money", "coin", { 1, .8, .32 } }, { "bags", "bag", { .72, .8, 1 } }, { "gear", "shield", { .5, .9, .7 } }, { "level", "star", { .8, .68, 1 } } }) do
 		local c = CreateFrame("Frame", nil, h.widgets)
-		c:SetSize(159, 62)
-		c:SetPoint("TOPLEFT", h.widgets, "TOPLEFT", (i - 1) % 2 * 169, -math.floor((i - 1) / 2) * 72)
+		c:SetSize(cw, 62)
+		c:SetPoint("TOPLEFT", h.widgets, "TOPLEFT", (i - 1) % 2 * (cw + 10), -math.floor((i - 1) / 2) * 72)
 		P.Round(c, 18, { .05, .05, .09 }, .42)
 		P.Glyph(c, w[2], 22, w[3]):SetPoint("LEFT", c, "LEFT", 13, 0)
-		c.value = P.Text(c, "", { size = 16, weight = "bold", color = "white", width = 106 })
+		c.value = P.Text(c, "", { size = 16, weight = "bold", color = "white", width = cw - 53 })
 		c.value:SetPoint("LEFT", c, "LEFT", 45, 9)
-		c.label = P.Text(c, "", { size = 11, color = "white", alpha = .75, width = 108 })
+		c.label = P.Text(c, "", { size = 11, color = "white", alpha = .75, width = cw - 51 })
 		c.label:SetPoint("LEFT", c, "LEFT", 45, -11)
 		h.cards[w[1]] = c
 	end
@@ -167,12 +366,12 @@ local function fillWidgets(cards)
 	if need <= 0 or level >= (read(rawget(_G, "GetMaxPlayerLevel")) or 999) then set("level", "Level " .. level, "Top level")
 	else set("level", "Level " .. level, ("%d%%"):format(xp / need * 100) .. (rested > 0 and (", rested %d%%"):format(rested / need * 100) or " to next")) end
 end
-local function words()
+function words()
 	local h, l = ph.homeScreen, ph.lock
 	local zone, sub = P.Readable(GetZoneText()) or "", P.Readable(GetSubZoneText()) or ""
 	local day = date("%A, %B %d"):gsub(" 0", " ")
 	if P.db.widgets then fillWidgets(h.cards) end
-	h.day:SetText(day)
+	h.day:SetText(edit and "Move your apps" or day)
 	h.zone:SetText(sub ~= "" and sub ~= zone and (sub .. ", " .. zone) or zone)
 	h.server:SetText(P.Server().text)
 	l.time:SetText(P.Clock())
@@ -193,6 +392,7 @@ function P.BuildLock()
 	l:RegisterForDrag("LeftButton")
 	l.wall = P.Tex(l, "wall\\" .. P.db.wallpaper, "BACKGROUND", -5)
 	l.wall:SetAllPoints(l)
+	P.FitWall(l.wall)
 	P.WallMask(l, l.wall)
 	-- the words and notifications move; the picture is the home screen's own, so it can stay
 	local c = CreateFrame("Frame", nil, l)
@@ -207,7 +407,7 @@ function P.BuildLock()
 	l.time:SetPoint("TOP", c, "TOP", 0, -120)
 	l.notes = CreateFrame("Frame", nil, c)
 	l.notes:SetPoint("TOPLEFT", c, "TOPLEFT", 16, -250)
-	l.notes:SetSize(328, 300)
+	l.notes:SetSize(P.W - 32, 300)
 	l.hint = P.Text(c, "Click or swipe up to open", { size = 13, weight = "medium", color = "white", alpha = .85, justify = "CENTER" })
 	l.hint:SetPoint("BOTTOM", c, "BOTTOM", 0, 34)
 	-- the screen follows the pointer; let go past a quarter of the way, or with a flick, and it opens
@@ -301,14 +501,14 @@ local function fillRecent()
 		local c = r.cards[i]
 		if app and not c then
 			c = CreateFrame("Button", nil, r.inner)
-			c:SetSize(328, 84)
+			c:SetSize(P.W - 32, 84)
 			c:SetPoint("TOPLEFT", r, "TOPLEFT", 16, -104 - (i - 1) * 94)
 			c.bg = P.Round(c, 20, "white", .12)
 			c.icon = P.AppIcon(c, 54)
 			c.icon:SetPoint("LEFT", c, "LEFT", 15, 0)
-			c.name = P.Text(c, "", { size = 16, weight = "medium", color = "white", width = 180 })
+			c.name = P.Text(c, "", { size = 16, weight = "medium", color = "white", width = P.W - 180 })
 			c.name:SetPoint("LEFT", c, "LEFT", 84, 9)
-			c.sub = P.Text(c, "", { size = 12, color = "white", alpha = .6, width = 180 })
+			c.sub = P.Text(c, "", { size = 12, color = "white", alpha = .6, width = P.W - 180 })
 			c.sub:SetPoint("LEFT", c, "LEFT", 84, -11)
 			P.Press(c, function() P.ToggleRecent(false) Phone.OpenApp(c.app.id) end)
 			local x = P.UI.IconButton(c, { glyph = "close", size = 34, glyphSize = 14, color = "white", background = "white", backgroundAlpha = .14, onClick = function()

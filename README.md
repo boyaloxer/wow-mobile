@@ -14,7 +14,8 @@ Keep it as light as you want, or pack it with every app you can find. It starts 
 ![The same phone with no apps, and full of them](docs/light-or-full.jpg)
 
 - **One place for everything.** Your apps are on one home screen, look alike and work alike. Their notifications come to one list.
-- **Yours to change.** Colors, light or dark, wallpaper, size and the phone itself. Turn off what you don't need.
+- **Yours to change.** Colors, light or dark, wallpaper, size and the phone itself, or a tablet if you want more room. Hold an app to move it.
+  Turn off what you don't need.
 - **Out of the way.** Open it from the minimap or with a key, click beside it and it's gone.
 
 ## For developers
@@ -31,7 +32,7 @@ Start with [DEVELOPERS.md](DEVELOPERS.md), or copy [examples/WoWMobile_Errands](
 
 | | | |
 |---|---|---|
-| **[Market](https://github.com/boyaloxer/wow-mobile-market)** | Auction house prices, charts and top movers | For real prices it needs the [WoW Mobile Phone Charger](https://github.com/boyaloxer/wow-mobile-market/tree/main/charger), a small program for Windows and Mac |
+| **[Market](https://github.com/boyaloxer/wow-mobile-market)** | Auction house prices, charts and top movers | For real prices it needs the [Charging Dock (WoW Mobile Companion App)](https://github.com/boyaloxer/wow-mobile-market/tree/main/dock), a small program for Windows and Mac |
 | **Settings, Camera** | Your phone's looks, and pictures without the interface | Built in |
 
 Made one? Open an issue and it can go on this list.

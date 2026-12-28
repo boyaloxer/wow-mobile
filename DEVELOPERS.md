@@ -42,6 +42,7 @@ app:AddScreen("main", {
 | `start` | The first screen. `"main"` if left out. |
 | `onInit(app)` | Once per session, when saved data is ready. Register events and messages here. It runs again if the player switches the app off and on, or reopens it after it broke. |
 | `launch(app)` | For an app with a view of its own outside the phone, like Camera: called when its icon is clicked, in place of opening a screen. |
+| `tablet` | `true` when your pages lay themselves out by `body:GetWidth()`. On a tablet they then get its whole width (570). Without it your app has a phone's 360 there, in the middle. |
 | `onStop(app)` | The app is being switched off or closed after errors. Undo what you changed outside your screens. |
 | `onOpen(app)`, `onClose(app)` | The app came up or went away. |
 
@@ -49,9 +50,9 @@ app:AddScreen("main", {
 
 `app:AddScreen(name, { title, build, onShow, onHide, transparent, back })`
 
-- `build(body, app)` runs once, the first time the screen is shown. `body` is a frame 360 wide. Use `body:GetHeight()`.
+- `build(body, app)` runs once, the first time the screen is shown. `body` is a frame 360 wide (more on a tablet, see `tablet`). Use `body:GetWidth()` and `body:GetHeight()`. When the player changes between a phone and a tablet, your screens are built once more.
 - `onShow(body, arg)` runs every time. `onHide(body)` too.
-- `transparent = true` gives you the whole 360 x 760 glass with the game showing through.
+- `transparent = true` gives you the whole glass (360 x 760 on a phone, 570 x 760 on a tablet) with the game showing through.
 
 | | |
 |---|---|

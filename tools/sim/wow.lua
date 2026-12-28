@@ -89,6 +89,7 @@ function F:GetFrameLevel() return self.level end
 function F:SetFrameLevel(n) local d = n - self.level local function go(f) f.level = f.level + d for _, c in ipairs(f.children) do go(c) end end go(self) end
 function F:SetFrameStrata(s) assert(STRATA[s], "bad strata") local function go(f) f.strata = s for _, c in ipairs(f.children) do go(c) end end go(self) end
 function F:SetScale(s) self.scale = num(s, "SetScale") end
+function R:SetParent(p) for i, c in ipairs(self.parent.children) do if c == self then table.remove(self.parent.children, i) break end end self.parent = p table.insert(p.children, self) end
 function F:GetScale() return self.scale end
 function F:SetClipsChildren(v) self.clips = v end
 function F:RegisterEvent(e) SIM.events[e] = SIM.events[e] or {} SIM.events[e][self] = true end
@@ -205,6 +206,7 @@ function GetZoneText() return "Dustwallow Marsh" end function GetSubZoneText() r
 function GetNetStats() return 0, 0, 42, 58 end
 function GetInventoryItemDurability(s) if s == 5 then return 74, 100 end end
 function GetCursorPosition() return SIM.cursor[1], SIM.cursor[2] end
+function IsMouseButtonDown() return SIM.down or false end
 function IsModifierKeyDown() return SIM.shift or false end function GetCursorInfo() return SIM.carry end
 function SIM.tap(x, y, hold, dx) SIM.cursor = { x, y } SIM.fire("GLOBAL_MOUSE_DOWN", "LeftButton") if hold then SIM.go(hold) end SIM.cursor = { x + (dx or 0), y } SIM.fire("GLOBAL_MOUSE_UP", "LeftButton") end
 function PlaySound() SIM.sounds = SIM.sounds + 1 end
@@ -238,6 +240,17 @@ end
 function SIM.click(f, button)
 	assert(f and f:IsVisible(), "click: not visible")
 	for _, s in ipairs({ "OnMouseDown", "OnMouseUp", "OnClick" }) do SIM.run(f, s, button or "LeftButton") end
+end
+-- press on a frame, move over the points (from the top left of the phone's screen), let go
+function SIM.drag(f, hold, ...)
+	local l, b, r, t = f:Rect()
+	SIM.cursor, SIM.down = { (l + r) / 2, (b + t) / 2 }, true
+	SIM.run(f, "OnMouseDown", "LeftButton")
+	if hold then SIM.go(hold) else SIM.run(f, "OnDragStart", "LeftButton") end
+	local sc = P.Phone.parts.screen
+	for _, p in ipairs({ ... }) do local x0, _, _, y1 = sc:Rect() local k = sc:EffScale() SIM.cursor = { x0 + p[1] * k, y1 - p[2] * k } SIM.go(p[3] or .3) end
+	SIM.down = false
+	SIM.run(f, "OnMouseUp", "LeftButton") SIM.go(.4)
 end
 -- the topmost shown frame with this label on it
 function SIM.find(text, root)

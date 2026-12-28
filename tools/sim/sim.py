@@ -79,6 +79,6 @@ class Sim:
             if a < 1: lay.putalpha(lay.getchannel("A").point(lambda v: int(v*a)))
             im.alpha_composite(lay, (cx0, cy0))
         if crop:
-            x, y = self.lua.eval("WoWMobilePhone:GetCenter()"); s = self.lua.eval("WoWMobilePhone:GetScale()"); x, y = x*s*k, H-y*s*k; w, h = 222*s*k, 470*s*k
+            x, y = self.lua.eval("WoWMobilePhone:GetCenter()"); s = self.lua.eval("WoWMobilePhone:GetScale()"); x, y = x*s*k, H-y*s*k; w, h = (self.lua.eval("P.W")/2+42)*s*k, 470*s*k
             im = im.crop((int(x-w), int(max(0, y-h)), int(x+w), int(min(H, y+h))))
         os.makedirs(out, exist_ok=True); im.convert("RGB").save(f"{out}/{name}.png"); return im

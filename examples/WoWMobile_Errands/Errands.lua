@@ -7,8 +7,9 @@ local app = WoWMobile:RegisterApp({
 	name = "Errands",
 	icon = "Interface\\AddOns\\WoWMobile_Errands\\icon",
 	color = { .4, .455, .184 },   -- the card your app opens from
-	version = "1.0",
+	version = "1.1",
 	author = "WoW Mobile",
+	tablet = true,                -- its pages ask body:GetWidth(), so a tablet may give them more
 	onInit = function(app)        -- once per session, when your saved data is ready
 		app.charDB.list = app.charDB.list or {}
 		app:UpdateBadge()
@@ -44,7 +45,7 @@ function app:Changed()
 	if self.Redraw then self.Redraw() end
 end
 
--- The first screen. build runs once; body is the room you have (360 wide).
+-- The first screen. build runs once; body is the room you have: 360 wide on a phone, more on a tablet.
 app:AddScreen("main", {
 	title = "Errands",
 	build = function(body)
@@ -71,7 +72,7 @@ app:AddScreen("main", {
 				if not row then
 					row = group:Row({ title = "", chevron = true, onClick = function(self) app:Open("detail", self.item) end })
 					row.title:SetPoint("LEFT", row, "LEFT", 52, 0)
-					row.title:SetWidth(236)
+					row.title:SetWidth(group:GetWidth() - 92)
 					local check = UI.IconButton(row, { glyph = "check", size = 26, glyphSize = 20, color = "white", background = "accent", onClick = function()
 						row.item.done = not row.item.done
 						app:Changed()
@@ -104,7 +105,7 @@ app:AddScreen("detail", {
 	build = function(body)
 		local scroll = UI.Scroll(body)
 		body.scroll = scroll
-		body.text = scroll:Add(UI.Text(scroll.body, "", { size = 20, weight = "bold", width = 320, lines = 5 }), 12, 20)
+		body.text = scroll:Add(UI.Text(scroll.body, "", { size = 20, weight = "bold", width = body:GetWidth() - 40, lines = 5 }), 12, 20)
 		scroll:Add(UI.Button(scroll.body, { text = "Remind me in 5 minutes", onClick = function() app:Remind(body.item, 300) end }), 22)
 		scroll:Add(UI.Button(scroll.body, { text = "Share with my group", style = "soft", onClick = function()
 			if not IsInGroup() then return app:Alert({ title = "You're not in a group", text = "Join one, and everyone in it with Errands on their phone gets this." }) end

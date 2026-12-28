@@ -2,9 +2,9 @@
 local _, P = ...
 local Phone = {}
 P.Phone = Phone
-local W, H = P.W, P.H
 -- The handsets. inset: left, top, right, bottom, from the outline to the screen. px: the corner cell of its pictures (tools/make_art.py).
 -- corner: how round what fills the glass must be; where the front covers the screen's corners it hardly matters.
+-- w, h: the size of the screen, where it isn't a phone's 360 x 760.
 -- camera: what is cut out of the screen: "pill", "hole", or nothing when it sits in the front above it.
 P.MODELS = {
 	halo = { name = "Halo", inset = { 12, 12, 12, 12 }, px = 64, corner = 40, camera = "pill" },
@@ -12,8 +12,10 @@ P.MODELS = {
 	classic = { name = "Classic", inset = { 14, 70, 14, 88 }, px = 100, corner = 4, button = true },
 	clear = { name = "Clear", inset = { 20, 58, 20, 62 }, px = 90, corner = 6, inside = true },
 	tank = { name = "Tank", inset = { 25, 25, 25, 25 }, px = 64, corner = 8, camera = "hole" },
+	canvas = { name = "Canvas", tablet = true, w = 570, h = 760, inset = { 24, 24, 24, 24 }, px = 64, corner = 12 },
+	folio = { name = "Folio", tablet = true, w = 570, h = 760, inset = { 24, 58, 24, 84 }, px = 100, corner = 4, button = true },
 }
-P.MODEL_ORDER = { "halo", "slate", "classic", "tank", "clear" }
+P.MODEL_ORDER = { "halo", "slate", "classic", "tank", "clear", "canvas", "folio" }
 P.FINISHES = { graphite = { .56, .58, .64 }, silver = { 1, 1, 1 }, gold = { 1, .82, .5 }, rose = { 1, .7, .7 }, blue = { .5, .68, 1 }, green = { .52, .82, .64 }, grape = { .68, .46, 1 } }
 P.FINISH_ORDER = { "graphite", "silver", "gold", "rose", "blue", "green", "grape", "class" }
 function P.Finish(id)
@@ -23,6 +25,8 @@ function P.Finish(id)
 	return c and { c.r, c.g, c.b } or P.FINISHES.silver
 end
 local function model() return P.MODELS[P.db.model] or P.MODELS.halo end
+local function screenSize() local m = model() return m.w or 360, m.h or 760 end
+function P.IsTablet() return model().tablet or false end
 local LEVEL = { home = 5, card = 22, host = 30, recent = 125, alert = 140, center = 160, lock = 180, status = 200, banner = 218, bezel = 230 }
 P.LEVEL = LEVEL
 local win, ph = nil, {}
@@ -34,13 +38,13 @@ function Phone.Covered() return not Phone.IsShown() or Phone.locked or P.CenterS
 ---------------------------------------------------------------------------
 -- Size and place
 ---------------------------------------------------------------------------
-local function scale() return math.max(.4, UIParent:GetHeight() * .8 / (H + 24) * P.db.size) end
+local function scale() return math.max(.4, UIParent:GetHeight() * .8 / (P.H + 24) * P.db.size) end
 -- Phone.out: how far the phone is out, from 0 (below the edge of the game's screen) to 1
 Phone.out = 1
 local function place()
 	local s, uw, uh = win:GetScale(), UIParent:GetWidth(), UIParent:GetHeight()
 	local i = model().inset
-	local left, top, right, bottom = (W / 2 + i[1]) * s, (H / 2 + i[2]) * s, (W / 2 + i[3]) * s, (H / 2 + i[4]) * s
+	local left, top, right, bottom = (P.W / 2 + i[1]) * s, (P.H / 2 + i[2]) * s, (P.W / 2 + i[3]) * s, (P.H / 2 + i[4]) * s
 	local x, y = P.db.x or uw * .76, P.db.y or uh * .5
 	x, y = math.max(left, math.min(uw - right, x)), math.max(bottom, math.min(uh - top, y))
 	win:ClearAllPoints()
@@ -100,7 +104,7 @@ local function buildStatus()
 	bar:SetScript("OnClick", function() if not Phone.locked then P.ToggleCenter() end end)
 	dragFrom(bar)
 	ph.clock = P.Text(bar, "", { size = 14, weight = "bold", justify = "CENTER" })
-	ph.clock:SetPoint("CENTER", bar, "LEFT", 58, -3)
+	ph.clock:SetPoint("CENTER", bar, "LEFT", P.IsTablet() and 42 or 58, -3)
 	-- signal: the connection to the game. battery: the wear on your gear.
 	ph.signal, ph.battery = P.Glyph(bar, "signal", 17, "text"), P.Glyph(bar, "battery", 25, "text")
 	ph.battery:SetPoint("RIGHT", bar, "RIGHT", -30, -3)
@@ -141,16 +145,18 @@ local function buildStatus()
 	ph.status, ph.pill = bar, pill
 end
 
+local listed
 local function build()
+	P.W, P.H = screenSize()
 	win = CreateFrame("Frame", "WoWMobilePhone", UIParent)
 	Phone.win = win
 	win:Hide()
 	win:SetFrameStrata("HIGH")
 	win:SetToplevel(true)
-	win:SetSize(W, H)
+	win:SetSize(P.W, P.H)
 	win:SetMovable(true)
 	win:EnableMouse(true)
-	tinsert(UISpecialFrames, "WoWMobilePhone") -- Escape puts it away
+	if not listed then listed = true tinsert(UISpecialFrames, "WoWMobilePhone") end -- Escape puts it away
 	local shell = CreateFrame("Frame", nil, win)
 	ph.shell = shell
 	shell:SetFrameLevel(win:GetFrameLevel() + LEVEL.bezel)
@@ -185,6 +191,7 @@ local function build()
 	ph.screen:SetClipsChildren(true)
 	ph.wall = P.Tex(ph.screen, "wall\\" .. P.db.wallpaper, "BACKGROUND", -5)
 	ph.wall:SetAllPoints(ph.screen)
+	P.FitWall(ph.wall)
 	P.WallMask(ph.screen, ph.wall)
 	Phone.host = layer("host")
 	Phone.host:SetClipsChildren(true)
@@ -212,6 +219,7 @@ local function build()
 	home.fill = P.Round(home.bar, 2.5, "text", .8, "ARTWORK")
 	local function goHome(_, button)
 		if Phone.locked then return Phone.Unlock() end
+		if P.Editing() then return P.EndEdit() end
 		if button == "RightButton" then return P.ToggleRecent() end
 		if P.CenterShown() then return P.ToggleCenter(false) end
 		if P.RecentShown() then return P.ToggleRecent(false) end
@@ -235,6 +243,7 @@ local function build()
 	button.eye = P.Circle(button.ear, 9, { .13, .15, .22 })
 	button.eye:SetPoint("RIGHT", button.ear, "LEFT", -16, 0)
 	ph.button = button
+	ph.eye = P.Circle(shell, 8, { .13, .15, .22 }, "OVERLAY") -- a tablet's camera, in its frame
 	home:SetScript("OnEnter", function(self) self.bar:SetWidth(136) end)
 	home:SetScript("OnLeave", function(self) self.bar:SetWidth(120) end)
 	tip(home, "Home bar", "Click: home, then put the phone away.\nRight-click: recent apps.")
@@ -262,6 +271,12 @@ local function build()
 	P.Emit("BUILT")
 end
 
+-- The wallpapers are drawn for a phone. A wider screen shows a part of one, never a stretched one.
+function P.FitWall(tex)
+	local part = math.min(1, (360 / 760) / (P.W / P.H))
+	local top = (1 - part) * .6
+	tex:SetTexCoord(0, 1, top, top + part)
+end
 -- Puts the player's handset round the screen. Nothing inside it moves.
 local masks = {}
 function P.WallMask(host, tex)
@@ -307,12 +322,43 @@ function Phone.ApplyModel()
 	P.SetCorner(m.corner)
 	for _, mask in ipairs(masks) do mask:SetTexture(id == "halo" and P.MEDIA .. "model\\halo_mask" or "Interface\\Buttons\\WHITE8X8", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
 	ph.button:SetShown(m.button or false)
+	ph.button:SetPoint("BOTTOM", shell, "BOTTOM", 0, i[4] / 2 - 29)
+	ph.button.ear:SetShown(not m.tablet)
+	ph.eye:SetShown(m.tablet or false)
+	ph.eye:SetPoint("CENTER", shell, "TOP", 0, -i[2] / 2 - 1)
 	ph.home:SetShown(not m.button)
 	ph.pill.rest = m.camera == "pill" and 92 or 26
 	ph.pill.none = not m.camera
 	Phone.PaintPill()
 	place()
 	P.Emit("MOVED")
+end
+
+-- From a phone to a tablet or back: another size of screen, so everything on it is built anew. The apps keep running, and what was
+-- open is open again.
+function Phone.Rebuild()
+	local w, h = screenSize()
+	if not win or (w == P.W and h == P.H) then return end
+	local was, app = Phone.IsShown(), Phone.current
+	local at = app and app:CurrentScreen()
+	P.HideSecure()
+	P.EndEdit()
+	Phone.SettleApp()
+	P.Settle(Phone, "out")
+	for _, name in ipairs({ "center", "recent", "lock" }) do P.Settle(ph[name], "k") end
+	P.EndTween("pill")
+	P.EndTween("alert")
+	win:Hide()
+	for _, a in ipairs(P.order) do P.Settle(a, "slide") P.Unbuild(a) end
+	masks = {}
+	P.ForgetGlass()
+	P.ForgetHome()
+	wipe(ph)
+	win, Phone.win, Phone.host, Phone.current, Phone.clear, Phone.growing, Phone.busy = nil, nil, nil, nil, nil, nil, false
+	Phone.out = 1
+	if not was then return end
+	Phone.Show(true)
+	if app and at then app:Resume(at) end
 end
 
 ---------------------------------------------------------------------------
@@ -431,6 +477,7 @@ end
 function Phone.Hide()
 	if not Phone.IsShown() then return end
 	P.HideSecure()
+	P.EndEdit()
 	P.Sound("close")
 	Phone.closing = true
 	P.Move(Phone, "out", 0, .24, place, function()
@@ -479,7 +526,10 @@ P.On("UI_SCALE_CHANGED", function() if win then Phone.ApplySize() end end)
 P.On("DISPLAY_SIZE_CHANGED", function() if win then Phone.ApplySize() end end)
 P.Watch("SETTING", function(key, v)
 	if not win then return end
-	if key == "model" or key == "finish" then Phone.ApplyModel()
+	if key == "model" then
+		local w, h = screenSize()
+		if w ~= P.W or h ~= P.H then P.After(0, Phone.Rebuild) else Phone.ApplyModel() end -- (not from inside the page that is about to go)
+	elseif key == "finish" then Phone.ApplyModel()
 	elseif key == "size" then Phone.ApplySize()
 	elseif key == "wallpaper" then ph.wall:SetTexture(P.MEDIA .. "wall\\" .. v) ph.lock.wall:SetTexture(P.MEDIA .. "wall\\" .. v)
 	elseif key == "clock24" then Phone.Tick() end
@@ -493,7 +543,7 @@ end)
 local function openAt(app, k)
 	local c, root = ph.card, app.root
 	local x, y, size = P.IconRect(app)
-	local w, h = P.Lerp(size, W, k), P.Lerp(size, H, k)
+	local w, h = P.Lerp(size, P.W, k), P.Lerp(size, P.H, k)
 	for _, f in ipairs({ c, Phone.host }) do
 		f:ClearAllPoints()
 		f:SetPoint("TOPLEFT", ph.screen, "TOPLEFT", P.Lerp(x, 0, k), -P.Lerp(y, 0, k))
@@ -556,6 +606,7 @@ function Phone.OpenApp(id, screen, arg)
 	end
 	if not Phone.IsShown() then Phone.Show(true) end
 	if Phone.locked then Phone.SetLocked(false) end
+	P.EndEdit()
 	closeOverlays()
 	-- its card may still be on the way home: then it turns round
 	local turned = Phone.growing == app

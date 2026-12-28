@@ -14,6 +14,8 @@ local function run(f, where, fn, ...) if fn then return P.Guard(P.OwnerOf(f), wh
 P.Run = run
 
 UI.Text, UI.Paint = P.Text, P.Paint
+-- how wide a thing is that fills the page it is on, with the usual 16 at each side
+function UI.Wide(parent) return P.PageWidth(P.OwnerOf(parent)) - 32 end
 function UI.Color(name, alpha) return P.Rgba(name, alpha) end
 function UI.Glyph(parent, name, size, colour) return P.Glyph(parent, name, size or 20, colour) end
 function UI.Box(parent, radius, colour, alpha) return P.Round(parent, radius or 14, colour or "surface", alpha) end
@@ -45,7 +47,7 @@ P.Press = press
 function UI.Button(parent, o)
 	local b = CreateFrame("Button", nil, parent)
 	local h = o.height or 44
-	b:SetSize(o.width or 328, h)
+	b:SetSize(o.width or UI.Wide(parent), h)
 	local look = ({ primary = { "accent", "white" }, danger = { "danger", "white" }, soft = { "raised", "text" }, plain = { nil, "accent" } })[o.style or "primary"]
 	if look[1] then b.bg = P.Round(b, math.min(14, h / 2), look[1]) end
 	b.label = P.Text(b, o.text, { size = o.size or 15, weight = "medium", color = look[2], justify = "CENTER" })
@@ -147,7 +149,7 @@ end
 -- UI.Input(parent, { hint, width, max, clear, onEnter(text), onChange(text) }). clear: a button at its end that empties it
 function UI.Input(parent, o)
 	local e = CreateFrame("EditBox", nil, parent)
-	e:SetSize(o.width or 328, 44)
+	e:SetSize(o.width or UI.Wide(parent), 44)
 	P.Round(e, 14, "raised")
 	P.SetFont(e, 15)
 	P.Paint(e, "SetTextColor", "text")
@@ -311,7 +313,7 @@ function UI.Scroll(parent)
 	end
 	-- a small heading over what follows
 	function s:Heading(text) return self:Add(P.Text(body, text, { size = 13, weight = "medium", color = "sub" }), 20, 20) end
-	function s:Paragraph(text) return self:Add(P.Text(body, text, { size = 13, color = "sub", width = 320, lines = 12 }), 8, 20) end
+	function s:Paragraph(text) return self:Add(P.Text(body, text, { size = 13, color = "sub", width = UI.Wide(body) - 8, lines = 12 }), 8, 20) end
 	return s
 end
 
@@ -319,7 +321,7 @@ end
 -- Rows come back as frames with :Set({ title, sub, value }); hide one and call group:Layout().
 function UI.Group(parent, width)
 	local g = CreateFrame("Frame", nil, parent)
-	g:SetSize(width or 328, 1)
+	g:SetSize(width or UI.Wide(parent), 1)
 	g.bg, g.rows = P.Round(g, 14, "surface"), {}
 	function g:Layout()
 		local y, last = 0

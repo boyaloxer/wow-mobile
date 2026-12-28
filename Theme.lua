@@ -134,6 +134,7 @@ function P.SetCorner(px)
 	for _, g in ipairs(glasses) do g:SetRadius(px) end
 end
 function P.Corner() return corner end
+function P.ForgetGlass() glasses = {} end
 -- A rounded box. radius must be at most half the shorter side.
 function P.Round(frame, radius, colour, alpha, layer, sub, anchor, out)
 	local s = P.Nine(frame, "round", .375, radius, layer, sub, out, anchor)
