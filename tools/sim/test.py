@@ -142,4 +142,9 @@ s.do("SIM.tap(100,300) SIM.go(.2) SIM.click(WoWMobileMinimapButton) SIM.go(1)");
 s.do("P.Phone.OpenApp('settings') SIM.go(1) SIM.find('Click away to close')"); shot(s, "60-settings")
 for w in (100, 60, 10):
     s.do(f"GetInventoryItemDurability=function() return {w},100 end P.Phone.Tick()"); check(s, f"battery at {w}%", f"math.abs(P.Phone.parts.charge:GetWidth()-math.max(4,13.7*{w/100}))<.01"); shot(s, f"61-battery-{w}")
+s = Sim(saved=ON); s.do("P.Phone.Show(true) SIM.go(1)"); check(s, "it knows where you play, shows it and keeps it", "P.Phone.parts.homeScreen.server.text=='US \\194\\183 PvP \\194\\183 Alliance' and WoWMobileDB.server.region=='us' and WoWMobileDB.server.ruleset=='pvp' and WoWMobileDB.server.faction=='alliance'"); shot(s, "62-server")
+for rules, name in (("{}", "normal"), ("{[102]=true}", "rp"), ("{[101]=true,[102]=true}", "rppvp"), ("{[103]=true,[101]=true}", "hardcore")):
+    s.do(f"SIM.rules={rules} SIM.region=3 SIM.faction='Horde' SIM.fire('PLAYER_LOGOUT')"); check(s, "ruleset: " + name, f"WoWMobileDB.server.ruleset=='{name}' and WoWMobileDB.server.region=='eu' and WoWMobileDB.server.faction=='horde'")
+s.do("SIM.region=72 SIM.faction='Neutral' Enum.GameRule=nil x=WoWMobile:GetServer() SIM.fire('PLAYER_LOGOUT') P.Phone.Tick()"); check(s, "what the game doesn't say is left out", "x.region==nil and x.ruleset==nil and x.faction==nil and x.text=='' and WoWMobileDB.server.ruleset=='hardcore'")
+s = Sim(saved=ON); s.do("P.Phone.Show(true) P.Phone.OpenApp('settings') SIM.go(1) P.apps.settings.screens.main.body.rows[1]:GetParent():GetParent()"); check(s, "Settings says it too", "SIM.find('Playing on')")
 check(s, "every picture and font exists"); assert not CUT or not OUT, f"words cut off: {CUT}"; print(done, "checks passed")

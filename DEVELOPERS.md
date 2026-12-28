@@ -66,6 +66,12 @@ app:AddScreen("main", {
 `app.db` is shared by all characters and `app.charDB` is for this character. Put plain values and tables in them. They exist from `onInit` on.
 You don't need SavedVariables of your own.
 
+## Where the player plays
+
+`WoWMobile:GetServer()` returns `{ region, ruleset, faction, text }`. Forever has no realms: these three say who a player meets and which auction
+house is theirs. `region`: us, eu, kr, tw, cn. `ruleset`: normal, pvp, rp, rppvp, hardcore. `faction`: alliance, horde. `text` is for showing: "US · PvP · Alliance".
+A value the game doesn't tell is nil. Ask from `onInit` on.
+
 ## Notifications, badge and live pill
 
 | | |

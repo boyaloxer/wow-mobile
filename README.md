@@ -29,7 +29,7 @@ To put the phone away, click beside it or press Escape. `/phone reset` brings it
 
 - **Five phone models** in eight finishes, one of them your class color, with light and dark looks and wallpapers.
 - **Camera:** takes the interface away for a clean picture, with filters, light and frames.
-- **Home screen:** your gold, bag space, level and gear durability. The battery shows your gear's durability too.
+- **Home screen:** your region, ruleset and faction, gold, bag space, level and gear durability. The battery shows your gear's durability too.
 - **Notifications** from your apps, with a Quiet mode.
 
 ## Make an app

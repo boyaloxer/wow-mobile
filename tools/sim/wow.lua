@@ -218,7 +218,9 @@ function IsInGroup() return SIM.group end function IsInRaid() return false end
 function debugstack() return "" end
 function Screenshot() SIM.shots = (SIM.shots or 0) + 1 SIM.shot = SIM.draws() SIM.shotUI, SIM.shotPlates, SIM.shotNames, SIM.shotBar = UIParent:IsVisible(), SIM.plates, SIM.vars.UnitNameNPC, P.Camera.bar:IsVisible() or P.Camera.handle:IsVisible() SIM.fire("SCREENSHOT_SUCCEEDED") end
 function CameraZoomIn() end function CameraZoomOut() end
-Enum = { SendAddonMessageResult = { Success = 0, AddonMessageThrottle = 3, ChannelThrottle = 8 } }
+function GetCurrentRegion() return SIM.region or 1 end function UnitFactionGroup() return SIM.faction or "Alliance", SIM.faction or "Alliance" end
+SIM.rules = { [101] = true } C_GameRules = { IsGameRuleActive = function(id) assert(type(id) == "number", "no such rule") return SIM.rules[id] or false end }
+Enum = { GameRule = { PvPRuleset = 101, RPRuleset = 102, HardcoreRuleset = 103 }, SendAddonMessageResult = { Success = 0, AddonMessageThrottle = 3, ChannelThrottle = 8 } }
 C_ChatInfo = { RegisterAddonMessagePrefix = function() return true end, SendAddonMessage = function(...) SIM.sent[#SIM.sent + 1] = { ... } return 0 end }
 C_Timer = { After = function(s, fn) SIM.timers[#SIM.timers + 1] = { at = SIM.t + s, fn = fn } end }
 

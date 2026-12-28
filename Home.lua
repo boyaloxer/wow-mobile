@@ -107,10 +107,12 @@ function P.BuildHome()
 	h:EnableMouseWheel(true)
 	h:SetScript("OnMouseWheel", function(_, d) toPage(page - d) end)
 	h.day = P.Text(h, "", { size = 23, weight = "bold", color = "white" })
-	h.day:SetPoint("TOPLEFT", h, "TOPLEFT", 20, -60)
+	h.day:SetPoint("TOPLEFT", h, "TOPLEFT", 20, -52)
 	h.zone = P.Text(h, "", { size = 14, color = "white", alpha = .8, width = 320 })
-	h.zone:SetPoint("TOPLEFT", h, "TOPLEFT", 20, -91)
-	for _, t in ipairs({ h.day, h.zone }) do t:SetShadowOffset(0, -1) t:SetShadowColor(0, 0, 0, .35) end
+	h.zone:SetPoint("TOPLEFT", h, "TOPLEFT", 20, -81)
+	h.server = P.Text(h, "", { size = 12, weight = "medium", color = "white", alpha = .7, width = 320 })
+	h.server:SetPoint("TOPLEFT", h, "TOPLEFT", 20, -100)
+	for _, t in ipairs({ h.day, h.zone, h.server }) do t:SetShadowOffset(0, -1) t:SetShadowColor(0, 0, 0, .35) end
 	h.widgets = CreateFrame("Frame", nil, h)
 	h.widgets:SetSize(328, 134)
 	h.widgets:SetPoint("TOPLEFT", h, "TOPLEFT", 16, -122)
@@ -172,6 +174,7 @@ local function words()
 	if P.db.widgets then fillWidgets(h.cards) end
 	h.day:SetText(day)
 	h.zone:SetText(sub ~= "" and sub ~= zone and (sub .. ", " .. zone) or zone)
+	h.server:SetText(P.Server().text)
 	l.time:SetText(P.Clock())
 	l.day:SetText(day)
 end

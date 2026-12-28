@@ -24,6 +24,8 @@ app:AddScreen("main", { title = "Settings",
 		use:Row({ glyph = "close", glyphColor = { .45, .48, .56 }, title = "Put away in combat", sub = "Closes when a fight starts", toggle = bool("combatHide") })
 		s:Layout()
 		local about = s:Add(UI.Group(s.body), 18)
+		local server = P.Server().text
+		if server ~= "" then about:Row({ glyph = "circle", glyphColor = { .2, .52, .98 }, title = "Playing on", sub = server }) end
 		about:Row({ glyph = "info", glyphColor = { .45, .48, .56 }, title = "Version", value = P.VERSION })
 		s:Layout()
 		body.rows = { use }

@@ -4,7 +4,7 @@ local ADDON, P = ...
 
 WoWMobile = { API_VERSION = 1, UI = {} }
 P.API, P.UI = WoWMobile, WoWMobile.UI
-P.VERSION = "3.0.0-alpha10"
+P.VERSION = "3.0.0-alpha11"
 P.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 
 ---------------------------------------------------------------------------
@@ -177,6 +177,43 @@ P.On("ADDON_LOADED", function(name)
 	P.root, P.db = root, db
 	P.Emit("DB")
 end)
+
+---------------------------------------------------------------------------
+-- Where this character plays. Forever has no realms: a region, a ruleset and a faction say who you meet and which auction house
+-- is yours. What the game doesn't tell is nil.
+---------------------------------------------------------------------------
+local REGIONS = { "us", "kr", "eu", "tw", "cn" }
+local NAMES = { us = "US", kr = "KR", eu = "EU", tw = "TW", cn = "CN", normal = "Normal", pvp = "PvP", rp = "Roleplay", rppvp = "Roleplay PvP", hardcore = "Hardcore",
+	alliance = "Alliance", horde = "Horde" }
+local function ruleset()
+	local ask, rule = C_GameRules and C_GameRules.IsGameRuleActive, Enum and Enum.GameRule
+	if not ask or not rule or not rule.PvPRuleset or not rule.RPRuleset then return nil end
+	local function on(id)
+		if not id then return false end
+		local ok, v = pcall(ask, id)
+		return ok and P.Readable(v) or false
+	end
+	if on(rule.HardcoreRuleset) then return "hardcore" end
+	return (on(rule.RPRuleset) and "rp" or "") .. (on(rule.PvPRuleset) and "pvp" or "") -- "" is neither
+end
+function P.Server()
+	local ok, region = pcall(GetCurrentRegion or function() end)
+	local rules, faction = ruleset(), P.Readable((UnitFactionGroup("player")))
+	local s = { region = ok and REGIONS[P.Readable(region) or 0] or nil, ruleset = rules == "" and "normal" or rules,
+		faction = faction == "Alliance" and "alliance" or faction == "Horde" and "horde" or nil }
+	local words = {}
+	for _, k in ipairs({ "region", "ruleset", "faction" }) do if s[k] then words[#words + 1] = NAMES[s[k]] end end
+	s.text = table.concat(words, " \194\183 ")
+	return s
+end
+function WoWMobile:GetServer() return P.Server() end
+-- kept for programs outside the game (the Market companion): the character played last
+local function keep()
+	local s = P.root and P.Server()
+	if s and s.region and s.ruleset and s.faction then P.root.server = { region = s.region, ruleset = s.ruleset, faction = s.faction, at = time() } end
+end
+P.On("PLAYER_LOGIN", keep)
+P.On("PLAYER_LOGOUT", keep)
 
 -- An app's own tables: account-wide, and for this character
 function P.AppStore(id)
