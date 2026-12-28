@@ -96,7 +96,7 @@ function F:UnregisterEvent(e) if SIM.events[e] then SIM.events[e][self] = nil en
 function F:UnregisterAllEvents() for _, l in pairs(SIM.events) do l[self] = nil end end
 for n in ("EnableMouse EnableMouseWheel SetToplevel SetMovable SetClampedToScreen RegisterForDrag SetHitRectInsets StartMoving StopMovingOrSizing"):gmatch("%S+") do F[n] = function() end end
 local B = { RegisterForClicks = function() end, SetAttribute = function(self, k, v) if guard(self, "SetAttribute") then return end self.attr[k] = v end, GetAttribute = function(self, k) return self.attr[k] end }
-local E = { SetTextInsets = function() end, SetAutoFocus = function() end, SetMaxLetters = function(self, n) self.max = n end, ClearFocus = function() end, SetTextColor = function(self, ...) self.color = { ... } end,
+local E = { SetTextInsets = function() end, SetAutoFocus = function() end, SetMaxLetters = function(self, n) self.max = n end, ClearFocus = function() end, SetFocus = function(self) SIM.focus = self end, SetTextColor = function(self, ...) self.color = { ... } end,
 	SetFont = function(self, p, s) self.font, self.size = p, s return true end, GetFont = function(self) return self.font end, SetSpacing = function() end,
 	SetText = function(self, t) self.text = tostring(t) SIM.run(self, "OnTextChanged") end, GetText = function(self) return self.text or "" end }
 local function region(f, kind, class, layer, sub)

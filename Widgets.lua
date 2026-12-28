@@ -144,14 +144,27 @@ function UI.Slider(parent, o)
 	return s
 end
 
--- UI.Input(parent, { hint, width, max, onEnter(text), onChange(text) })
+-- UI.Input(parent, { hint, width, max, clear, onEnter(text), onChange(text) }). clear: a button at its end that empties it
 function UI.Input(parent, o)
 	local e = CreateFrame("EditBox", nil, parent)
 	e:SetSize(o.width or 328, 44)
 	P.Round(e, 14, "raised")
 	P.SetFont(e, 15)
 	P.Paint(e, "SetTextColor", "text")
-	e:SetTextInsets(14, 14, 0, 0)
+	e:SetTextInsets(14, o.clear and 42 or 14, 0, 0)
+	if o.clear then -- a dark circle with a cross in the color of the field: there for who looks for it
+		local c = CreateFrame("Button", nil, e)
+		c:SetSize(34, 44)
+		c:SetPoint("RIGHT", e, "RIGHT", -4, 0)
+		local dot = P.Tex(c, "circle", "ARTWORK")
+		dot:SetSize(20, 20)
+		dot:SetPoint("CENTER")
+		P.Paint(dot, "SetVertexColor", "bg")
+		P.Glyph(c, "close", 12, "raised"):SetPoint("CENTER")
+		press(c, function() e:SetText("") e:SetFocus() end)
+		c:Hide()
+		e.clear = c
+	end
 	e:SetAutoFocus(false)
 	if o.max then e:SetMaxLetters(o.max) end
 	e.hint = P.Text(e, o.hint, { size = 15, color = "sub" })
@@ -160,6 +173,7 @@ function UI.Input(parent, o)
 	e:SetScript("OnHide", e.ClearFocus)
 	e:SetScript("OnTextChanged", function(self)
 		self.hint:SetShown(self:GetText() == "")
+		if self.clear then self.clear:SetShown(self:GetText() ~= "") end
 		run(self, "OnTextChanged", o.onChange, self:GetText())
 	end)
 	e:SetScript("OnEnterPressed", function(self)

@@ -321,6 +321,14 @@ function App:Open(name, arg)
 	return true
 end
 -- app:Back(): the screen before this one; the home screen when there is none
+-- like Open, but the phone and the page are simply there: for coming back to where the player was, after a /reload
+function App:Resume(name, arg)
+	local ok = self:Open(name, arg)
+	P.Settle(P.Phone, "out")
+	P.Phone.SettleApp()
+	P.Settle(self, "slide")
+	return ok
+end
 function App:Back()
 	local st = self.stack
 	if #st <= 1 then return P.Phone.GoHome() end

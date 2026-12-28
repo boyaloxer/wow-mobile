@@ -56,6 +56,7 @@ app:AddScreen("main", {
 | | |
 |---|---|
 | `app:Open(name, arg)` | Goes to a screen, with a back button. Opens the phone if it's away. |
+| `app:Resume(name, arg)` | The same without any animation: for coming back to where the player was after a `/reload`. |
 | `app:Back()`, `app:Close()` | |
 | `app:SetTabs({ { screen, label, glyph }, ... })` | A tab bar. Call it before the app first opens. |
 | `app:IsOpen()`, `app:CurrentScreen()` | |
