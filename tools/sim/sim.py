@@ -57,7 +57,7 @@ class Sim:
                 x0, y0, x1, y1 = round(l), round(t), round(r), round(b)
                 if x1 <= x0 or y1 <= y0: continue
                 size = (x1-x0, y1-y0); p = d["file"]
-                if not isinstance(p, str) or "AddOns" not in p: lay = Image.new("RGBA", size, "white")
+                if not isinstance(p, str) or "AddOns" not in p and not ("Interface" in PLACES and p.startswith("Interface\\Icons") and os.path.exists(disk(p))): lay = Image.new("RGBA", size, "white")
                 else:
                     s = tex(p)
                     tc = [d["tc"][i] for i in (1, 2, 3, 4)]
