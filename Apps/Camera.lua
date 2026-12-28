@@ -17,7 +17,7 @@ local NAMES = { "UnitNameOwn", "UnitNameNPC", "UnitNameFriendlyPlayerName", "Uni
 local LIGHTING = { "Brightness", "Contrast" } -- the game's own, moved while the camera is open and then put back
 local POSES = { { "WAVE", "Wave" }, { "CHEER", "Cheer" }, { "FLEX", "Flex" }, { "SALUTE", "Salute" }, { "BOW", "Bow" }, { "POINT", "Point" }, { "KNEEL", "Kneel" }, { "SIT", "Sit" }, { "SLEEP", "Sleep" }, { "DANCE", "Dance" }, { "STAND", "Stand" } }
 
-local app = P.API:RegisterApp({ id = "camera", name = "Camera", icon = P.MEDIA .. "app\\camera", color = { .95, .5, .28 }, version = P.VERSION, system = true, start = "roll",
+local app = P.API:RegisterApp({ id = "camera", name = "Camera", icon = P.MEDIA .. "app\\camera", color = { .373, .29, .451 }, version = P.VERSION, system = true, start = "roll",
 	launch = function() cam.Enter() end })
 
 ---------------------------------------------------------------------------

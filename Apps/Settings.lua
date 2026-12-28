@@ -1,7 +1,7 @@
 -- Settings: built with the same kit as any other app (it only reaches into P for the phone's own switches)
 local _, P = ...
 local UI = P.UI
-local app = P.API:RegisterApp({ id = "settings", name = "Settings", icon = P.MEDIA .. "app\\settings", color = { .36, .38, .45 }, version = P.VERSION, system = true })
+local app = P.API:RegisterApp({ id = "settings", name = "Settings", icon = P.MEDIA .. "app\\settings", color = { .298, .333, .376 }, version = P.VERSION, system = true })
 
 local function bool(key) return { get = function() return P.db[key] end, set = function(v) P.Set(key, v) end } end
 
