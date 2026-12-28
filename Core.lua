@@ -2,9 +2,9 @@
 -- P is private to the phone. WoWMobile is the one public global: the developer kit (DEVELOPERS.md).
 local ADDON, P = ...
 
-WoWMobile = { API_VERSION = 1, UI = {} }
+WoWMobile = { API_VERSION = 2, UI = {} }
 P.API, P.UI = WoWMobile, WoWMobile.UI
-P.VERSION = "3.0.0-alpha17"
+P.VERSION = "3.0.0-alpha18"
 P.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 
 ---------------------------------------------------------------------------
@@ -149,7 +149,7 @@ function P.Settle(obj, field) endTween(moveKey(obj, field)) end
 -- Saved data
 ---------------------------------------------------------------------------
 local DEFAULTS = {
-	theme = "dark", accent = "violet", wallpaper = "dusk", model = "halo", finish = "graphite", widgets = true, size = 1, reduceMotion = false,
+	theme = "dark", accent = "violet", wallpaper = "dusk", lockWall = "", model = "halo", finish = "graphite", widgets = true, size = 1, reduceMotion = false,
 	lock = false, sound = true, dnd = false, banners = true, awayBanners = true, combatHide = false, tapAway = true, clock24 = false,
 	minimap = true, minimapAngle = 215, welcomed = false, logins = 0, noLock = false,
 }
@@ -188,6 +188,7 @@ P.On("ADDON_LOADED", function(name)
 	end
 	if not db.noLock then db.lock, db.noLock = false, true end -- the lock screen is something to choose since alpha12: off once for everyone
 	table_(db, "disabled"); table_(db, "muted"); table_(root, "apps"); table_(root, "chars")
+	table_(db, "fit"); table_(db, "buttons") -- how a picture lies, and the frame's buttons (Looks.lua)
 	table_(db, "dock"); table_(db, "grid") -- where the player put the apps, by id
 	P.root, P.db = root, db
 	P.Emit("DB")

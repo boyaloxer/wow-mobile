@@ -57,13 +57,16 @@ app:AddScreen("look", { title = "Look", build = function(body)
 	s:Add(row, 6)
 	s:Heading("Wallpaper")
 	local walls, picks = CreateFrame("Frame", nil, s.body), {}
-	walls:SetSize(wide(), 158)
+	local across = math.floor((wide() + 10.6) / 84.6)
+	walls:SetSize(wide(), math.ceil(#P.wallOrder / across) * 168 - 10)
 	local function pick() for k, p in pairs(picks) do p:SetShown(P.db.wallpaper == k) end end
-	for i, k in ipairs(P.WALLPAPERS) do
+	body.pick = pick
+	for i, k in ipairs(P.wallOrder) do
 		local b = CreateFrame("Button", nil, walls)
 		b:SetSize(74, 156)
-		b:SetPoint("TOPLEFT", walls, "TOPLEFT", (i - 1) * 84.6, 0)
-		local pic = P.Tex(b, "wall\\" .. k)
+		b:SetPoint("TOPLEFT", walls, "TOPLEFT", (i - 1) % across * 84.6, -math.floor((i - 1) / across) * 168)
+		local pic = b:CreateTexture(nil, "ARTWORK")
+		P.PaintWall(pic, k, 74, 156)
 		pic:SetAllPoints(b)
 		if b.CreateMaskTexture then
 			local m = b:CreateMaskTexture()
@@ -86,7 +89,7 @@ app:AddScreen("look", { title = "Look", build = function(body)
 	local g = s:Add(UI.Group(s.body), 18)
 	g:Row({ title = "Reduce motion", sub = "Turns the animations off", toggle = bool("reduceMotion") })
 	s:Layout()
-end })
+end, onShow = function(body) body.pick() end })
 
 app:AddScreen("model", { title = "Phone or tablet", build = function(body)
 	local s = UI.Scroll(body)
@@ -99,22 +102,25 @@ app:AddScreen("model", { title = "Phone or tablet", build = function(body)
 		end
 		for id, d in pairs(dots) do d:SetShown(P.db.finish == id) end
 	end
-	local function shelf(tablets, w, step)
+	local function shelf(tablets, w, step, own)
 		local row, n = CreateFrame("Frame", nil, s.body), 0
 		row:SetSize(wide(), 164)
-		for _, id in ipairs(P.MODEL_ORDER) do
-			if (P.MODELS[id].tablet or false) == tablets then
+		for _, id in ipairs(own or P.MODEL_ORDER) do
+			if own or (P.MODELS[id].tablet or false) == tablets then
 				local b = CreateFrame("Button", nil, row)
 				b:SetSize(w, 164)
-				b:SetPoint("TOPLEFT", row, "TOPLEFT", n * step, 0)
+				local across = math.max(1, math.floor((wide() + step - w) / step))
+				b:SetPoint("TOPLEFT", row, "TOPLEFT", n % across * step, -math.floor(n / across) * 170)
+				row:SetHeight(math.floor(n / across) * 170 + 164)
 				n = n + 1
 				P.Round(b, 14, "surface")
 				b.on = P.Outline(b, 14, "accent")
 				b.on.middle:Hide()
-				local pic = P.Tex(b, "model\\" .. id .. "_small")
-				pic:SetSize(tablets and 124 or 62, 124)
+				local pic, m = b:CreateTexture(nil, "ARTWORK"), P.MODELS[id]
+				pic:SetTexture(own and m.file or P.MEDIA .. "model\\" .. id .. "_small")
+				if own then local k = math.min(w - 12, 116 * m.ratio) pic:SetSize(k, k / m.ratio) else pic:SetSize(tablets and 124 or 62, 124) end
 				pic:SetPoint("TOP", b, "TOP", 0, -8)
-				b.name = P.Text(b, P.MODELS[id].name, { size = 12, weight = "medium", justify = "CENTER" })
+				b.name = P.Text(b, m.name, { size = 12, weight = "medium", justify = "CENTER", width = w - 8 })
 				b.name:SetPoint("BOTTOM", b, "BOTTOM", 0, 11)
 				P.Press(b, function() P.Set("model", id) mark() end)
 				picks[id] = b
@@ -126,6 +132,10 @@ app:AddScreen("model", { title = "Phone or tablet", build = function(body)
 	s:Add(shelf(false, 63, 66.25), 8)
 	s:Heading("Tablets")
 	s:Add(shelf(true, 129, 132.5), 8)
+	if #P.ownModels > 0 then
+		s:Heading("Your own")
+		s:Add(shelf(true, 104, 112, P.ownModels), 8)
+	end
 	s:Paragraph("A tablet shows more at once. An app that was made for phones only keeps its width there.")
 	s:Heading("Finish")
 	local swatches = CreateFrame("Frame", nil, s.body)

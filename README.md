@@ -32,6 +32,7 @@ Start with [DEVELOPERS.md](DEVELOPERS.md), or copy [examples/WoWMobile_Errands](
 
 | | | |
 |---|---|---|
+| **[Custom Art](https://github.com/boyaloxer/wow-mobile-custom-art)** | Your own background, your own frame, and its buttons where you want them | Pictures are added in the [Charging Dock](https://github.com/boyaloxer/wow-mobile-market/tree/main/dock) |
 | **[Market](https://github.com/boyaloxer/wow-mobile-market)** | Auction house prices, charts and top movers | For real prices it needs the [Charging Dock (WoW Mobile Companion App)](https://github.com/boyaloxer/wow-mobile-market/tree/main/dock), a small program for Windows and Mac |
 | **Settings, Camera** | Your phone's looks, and pictures without the interface | Built in |
 

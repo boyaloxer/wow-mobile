@@ -38,7 +38,13 @@ function Phone.Covered() return not Phone.IsShown() or Phone.locked or P.CenterS
 ---------------------------------------------------------------------------
 -- Size and place
 ---------------------------------------------------------------------------
-local function scale() return math.max(.4, UIParent:GetHeight() * .8 / (P.H + 24) * P.db.size) end
+local function scale()
+	local m, k = model(), UIParent:GetHeight() * .8 / (P.H + 24)
+	if m.own then -- somebody's art may reach far beyond the screen: the whole of it counts
+		k = math.min(UIParent:GetHeight() * .86 / (P.H + m.inset[2] + m.inset[4]), UIParent:GetWidth() * .9 / (P.W + m.inset[1] + m.inset[3]))
+	end
+	return math.max(m.own and .1 or .4, k * P.db.size)
+end
 -- Phone.out: how far the phone is out, from 0 (below the edge of the game's screen) to 1
 Phone.out = 1
 local function place()
@@ -171,6 +177,8 @@ local function build()
 		ph.keys = ph.keys or {}
 		ph.keys[#ph.keys + 1] = key.tex
 		if k[1] == "RIGHT" then
+			ph.side = key
+			key.tex = ph.keys[#ph.keys]
 			key:SetHitRectInsets(-2, -6, 0, 0)
 			key:SetScript("OnClick", function() Phone.Hide() end)
 			tip(key, "Side button", "Puts your phone away.")
@@ -178,20 +186,20 @@ local function build()
 	end
 	ph.fronts = {}
 	-- grips on the frame: drag to move
-	for _, g in ipairs({ { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+	ph.grips = {}
+	for i, g in ipairs({ { "TOPLEFT", "BOTTOMLEFT" }, { "TOPLEFT", "TOPRIGHT" }, { "TOPRIGHT", "BOTTOMRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" } }) do -- the order of a model's insets
 		local grip = CreateFrame("Frame", nil, shell)
 		grip:SetPoint(g[1]) grip:SetPoint(g[2])
-		grip:SetWidth(12)
 		grip:EnableMouse(true)
 		dragFrom(grip)
+		ph.grips[i] = grip
 	end
 
 	ph.screen = CreateFrame("Frame", nil, win)
 	ph.screen:SetAllPoints(win)
 	ph.screen:SetClipsChildren(true)
-	ph.wall = P.Tex(ph.screen, "wall\\" .. P.db.wallpaper, "BACKGROUND", -5)
+	ph.wall = ph.screen:CreateTexture(nil, "BACKGROUND", nil, -5)
 	ph.wall:SetAllPoints(ph.screen)
-	P.FitWall(ph.wall)
 	P.WallMask(ph.screen, ph.wall)
 	Phone.host = layer("host")
 	Phone.host:SetClipsChildren(true)
@@ -229,14 +237,14 @@ local function build()
 	home:SetScript("OnClick", goHome)
 	-- the Classic's real button, and the earpiece above its screen
 	local button = CreateFrame("Button", nil, shell)
+	button:SetFrameLevel(shell:GetFrameLevel() + 4)
 	button:SetSize(58, 58)
-	button:SetPoint("BOTTOM", shell, "BOTTOM", 0, 15)
 	button.tex = P.Tex(button, "model\\homebutton", "OVERLAY")
 	button.tex:SetAllPoints(button)
 	P.Press(button, goHome)
 	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	tip(button, "Home button", "Click: home, then put the phone away.\nRight-click: recent apps.")
-	button.ear = CreateFrame("Frame", nil, button)
+	button.ear = CreateFrame("Frame", nil, shell)
 	button.ear:SetSize(64, 7)
 	button.ear:SetPoint("CENTER", shell, "TOP", 0, -37)
 	P.Round(button.ear, 3.5, { .2, .21, .24 })
@@ -267,16 +275,11 @@ local function build()
 		Phone.Tick()
 	end)
 	Phone.ApplyModel()
+	P.PaintWalls()
 	win:SetScale(scale())
 	P.Emit("BUILT")
 end
 
--- The wallpapers are drawn for a phone. A wider screen shows a part of one, never a stretched one.
-function P.FitWall(tex)
-	local part = math.min(1, (360 / 760) / (P.W / P.H))
-	local top = (1 - part) * .6
-	tex:SetTexCoord(0, 1, top, top + part)
-end
 -- Puts the player's handset round the screen. Nothing inside it moves.
 local masks = {}
 function P.WallMask(host, tex)
@@ -292,7 +295,13 @@ function Phone.ApplyModel()
 	shell:SetPoint("TOPLEFT", win, "TOPLEFT", -i[1], i[2])
 	shell:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", i[3], -i[4])
 	local front = ph.fronts[id]
-	if not front then
+	if not front and m.own then
+		local pic = shell:CreateTexture(nil, "ARTWORK")
+		pic:SetTexture(m.file)
+		pic:SetAllPoints(shell)
+		front = { { pic = pic, middle = { Hide = function() end }, SetShown = function(self, on) self.pic:SetShown(on) end } }
+		ph.fronts[id] = front
+	elseif not front then
 		front = { P.Nine(shell, "model\\" .. id .. "_glass", m.px / 204.8, m.px, "ARTWORK", 0), P.Nine(shell, "model\\" .. id .. "_metal", m.px / 204.8, m.px, "ARTWORK", 1) }
 		ph.fronts[id] = front
 		if m.inside then -- what shows through see-through plastic, under both
@@ -315,18 +324,17 @@ function Phone.ApplyModel()
 	end
 	for k, f in pairs(ph.fronts) do for _, panel in ipairs(f) do panel:SetShown(k == id) panel.middle:Hide() end end
 	if ph.inside then ph.inside:SetShown(m.inside or false) end
-	ph.shadow:SetAlpha(m.inside and .35 or 1) -- its plastic lets the shadow behind through
+	ph.shadow:SetAlpha(m.own and 0 or m.inside and .35 or 1) -- its plastic lets the shadow behind through
 	local tint = P.Finish(P.db.finish)
-	front[2]:SetColor(tint)
-	for _, key in ipairs(ph.keys) do P.Paint(key, "SetVertexColor", tint) end
+	if front[2] then front[2]:SetColor(tint) end
+	for _, key in ipairs(ph.keys) do P.Paint(key, "SetVertexColor", tint) key:SetShown(not m.own or key == ph.side.tex) end
+	for n, grip in ipairs(ph.grips) do if n % 2 == 1 then grip:SetWidth(math.max(12, i[n])) else grip:SetHeight(math.max(8, i[n])) end end
 	P.SetCorner(m.corner)
-	for _, mask in ipairs(masks) do mask:SetTexture(id == "halo" and P.MEDIA .. "model\\halo_mask" or "Interface\\Buttons\\WHITE8X8", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
-	ph.button:SetShown(m.button or false)
-	ph.button:SetPoint("BOTTOM", shell, "BOTTOM", 0, i[4] / 2 - 29)
-	ph.button.ear:SetShown(not m.tablet)
-	ph.eye:SetShown(m.tablet or false)
+	for _, mask in ipairs(masks) do mask:SetTexture(m.mask or id == "halo" and P.MEDIA .. "model\\halo_mask" or "Interface\\Buttons\\WHITE8X8", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
+	ph.button.ear:SetShown(m.button and not m.tablet or false)
+	ph.eye:SetShown(m.tablet and not m.own or false)
 	ph.eye:SetPoint("CENTER", shell, "TOP", 0, -i[2] / 2 - 1)
-	ph.home:SetShown(not m.button)
+	P.PlaceButtons()
 	ph.pill.rest = m.camera == "pill" and 92 or 26
 	ph.pill.none = not m.camera
 	Phone.PaintPill()
@@ -528,10 +536,9 @@ P.Watch("SETTING", function(key, v)
 	if not win then return end
 	if key == "model" then
 		local w, h = screenSize()
-		if w ~= P.W or h ~= P.H then P.After(0, Phone.Rebuild) else Phone.ApplyModel() end -- (not from inside the page that is about to go)
+		if w ~= P.W or h ~= P.H then P.After(0, Phone.Rebuild) else Phone.ApplySize() Phone.ApplyModel() end -- (not from inside the page that is about to go)
 	elseif key == "finish" then Phone.ApplyModel()
 	elseif key == "size" then Phone.ApplySize()
-	elseif key == "wallpaper" then ph.wall:SetTexture(P.MEDIA .. "wall\\" .. v) ph.lock.wall:SetTexture(P.MEDIA .. "wall\\" .. v)
 	elseif key == "clock24" then Phone.Tick() end
 end)
 

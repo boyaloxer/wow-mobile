@@ -177,8 +177,8 @@ local function ensure(app, name)
 		-- only between the status bar and the home strip: a square page may not reach the glass's round corners
 		local fill = P.Fill(s, "bg")
 		s.fill = fill
-		fill:SetPoint("TOPLEFT", s, "TOPLEFT", 0, -P.STATUS)
-		fill:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, P.HOME)
+		fill:SetPoint("TOPLEFT", s, "TOPLEFT", 0, -math.max(P.STATUS, P.Corner() * .8))
+		fill:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, math.max(P.HOME, P.Corner() * .5))
 	end
 	local top, bottom = P.STATUS, P.HOME
 	local wide = def.transparent and P.W or P.PageWidth(app)

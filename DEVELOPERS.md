@@ -79,6 +79,30 @@ A value the game doesn't tell is nil. Ask from `onInit` on.
 An app may open a frame outside the phone, for something that needs more room. `WoWMobile:Hide()` puts the phone away meanwhile and
 `WoWMobile:Show()` brings it back, at the page it was on.
 
+## Backgrounds, frames and buttons
+
+An addon can add its own (this is what Custom Art uses). Needs `WoWMobile:Supports(2)`. What you add also shows up in the phone's settings.
+
+```lua
+WoWMobile:RegisterWallpaper({ id = "myaddon-sea", name = "Sea", file = "Interface\\AddOns\\MyAddon\\sea", width = 1080, height = 1920 })
+WoWMobile:RegisterModel({ id = "myaddon-wood", name = "Wood", file = "Interface\\AddOns\\MyAddon\\wood", width = 1000, height = 1900,
+	screen = { 120, 200, 880, 1700 }, corner = 40 })
+```
+
+- A frame is one picture with a hole in it. It lies over the screen, so the hole may have any shape. `screen` is the box around the hole in the
+  picture's pixels: left, top, right, bottom. The phone's screen takes that shape, slim or wide. `corner` is how round the hole's corners are.
+  `mask`, if you give one, is a picture of the hole's shape, stretched over the screen, for holes whose corners reach past the frame.
+- `width` and `height` are the picture's true shape. The file itself can be stretched to sizes the game likes, such as 1024 x 1024.
+
+| | |
+|---|---|
+| `GetLook()`, `SetLook({ model, wallpaper, lockWallpaper })` | What is in use. `lockWallpaper = false`: the same as the home screen. |
+| `GetWallpapers()`, `GetModels()` | Lists of `{ id, name, own }`. |
+| `GetPicture(id)`, `SetPicture(id, { x, y, zoom, dim })` | How a background lies. `x`, `y`: 0 to 1, which part stays when it is cut. |
+| `PaintWallpaper(texture, id, width, height)` | Puts one on your own texture, cut to that shape. |
+| `GetButtons()`, `SetButton("side" or "home", { look, x, y, size })` | The frame's two buttons, for the frame in use. `look`: drawn, clear (invisible, but it works) or off. `x`, `y`: 0 to 1 across the frame. nil: as it was. |
+| `ShowButtonHandles(true)` | The player can drag them while your page is open. |
+
 ## Notifications, badge and live pill
 
 | | |

@@ -7,7 +7,10 @@ local CELL_H, ICON, SIDE = 90, 58, 16
 local function columns() local n = math.floor((P.W - 2 * SIDE) / 82) return n, (P.W - 2 * SIDE) / n end
 local function dockRoom() return P.IsTablet() and 6 or 4 end
 -- where the apps start and how many rows fit, with and without the widgets above them
-local function room() if P.db.widgets then return 274, 4 end return 132, 5 end
+local function room()
+	local top = P.db.widgets and 274 or 132
+	return top, math.max(1, math.floor((P.H - top - 126) / 90))
+end
 
 ---------------------------------------------------------------------------
 -- The home screen
@@ -390,9 +393,8 @@ function P.BuildLock()
 	ph.lock = l
 	l:EnableMouse(true)
 	l:RegisterForDrag("LeftButton")
-	l.wall = P.Tex(l, "wall\\" .. P.db.wallpaper, "BACKGROUND", -5)
+	l.wall = l:CreateTexture(nil, "BACKGROUND", nil, -5)
 	l.wall:SetAllPoints(l)
-	P.FitWall(l.wall)
 	P.WallMask(l, l.wall)
 	-- the words and notifications move; the picture is the home screen's own, so it can stay
 	local c = CreateFrame("Frame", nil, l)
