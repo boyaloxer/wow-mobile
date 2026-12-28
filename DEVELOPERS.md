@@ -97,10 +97,11 @@ WoWMobile:RegisterModel({ id = "myaddon-wood", name = "Wood", file = "Interface\
 | | |
 |---|---|
 | `GetLook()`, `SetLook({ model, wallpaper, lockWallpaper })` | What is in use. `lockWallpaper = false`: the same as the home screen. |
-| `GetWallpapers()`, `GetModels()` | Lists of `{ id, name, own }`. |
+| `GetWallpapers()`, `GetModels()` | Lists of `{ id, name, own }`. A model also has `file` and `ratio` (width / height): a picture of it to show. |
 | `GetPicture(id)`, `SetPicture(id, { x, y, zoom, dim })` | How a background lies. `x`, `y`: 0 to 1, which part stays when it is cut. |
 | `PaintWallpaper(texture, id, width, height)` | Puts one on your own texture, cut to that shape. |
 | `GetButtons()`, `SetButton("side" or "home", { look, x, y, size })` | The frame's two buttons, for the frame in use. `look`: drawn, clear (invisible, but it works) or off. `x`, `y`: 0 to 1 across the frame. nil: as it was. |
+| `HighlightFrame()` | The frame in use lights up for a moment. |
 | `ShowButtonHandles(true)` | The player can drag them while your page is open. |
 
 ## Notifications, badge and live pill

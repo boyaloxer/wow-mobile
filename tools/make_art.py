@@ -1,7 +1,7 @@
 """Draws every WoW Mobile texture from scratch. Run: python3 tools/make_art.py  (needs pillow, numpy, cairocffi)"""
 import math, os
 import numpy as np, cairocffi as cairo
-from PIL import Image, ImageFilter
+from PIL import Image, ImageChops, ImageFilter
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.join(ROOT, "Media")
 
@@ -129,6 +129,8 @@ def handsets():
     for n, M in MODELS.items():
         for part, f in (("metal", metal), ("glass", glass)):
             s, c = surf(512, 512); c.scale(2.5, 2.5); f(c, 204.8, 204.8, M, n); save(toim(s), f"model/{n}_{part}")
+        A = [Image.open(os.path.join(OUT, "model", f"{n}_{part}.tga")).getchannel("A") for part in ("metal", "glass")]; o = Image.new("RGBA", (256, 256), (255, 255, 255, 0))
+        o.putalpha(ImageChops.lighter(*A).point(lambda v: min(255, v*4)).resize((256, 256), Image.LANCZOS)); save(o, f"model/{n}_shape") # its shape: what lights up (Looks.lua)
         # a small picture of the whole phone for Settings
         l, t, rt, b = M["inset"]; sw, sh = M.get("size", (360, 760)); w, h = sw+l+rt, sh+t+b; k = 250/930; pw = 256 if "size" in M else 128; s, c = surf(pw, 256); c.translate(pw/2-w*k/2, 128-h*k/2); c.scale(k, k)
         c.save(); rr(c, l, t, sw, sh, M["r"]); c.clip(); c.set_source(lin(0, t, 0, t+760, [(0, "#2c2560"), (.55, "#a4587c"), (1, "#3a2450")])); c.paint(); c.restore()

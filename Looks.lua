@@ -157,6 +157,41 @@ function API:ShowButtonHandles(on)
 	handles().on = on and Phone.current or nil
 	P.PlaceButtons()
 end
+-- WoWMobile:HighlightFrame(): the frame in use lights up for a moment, to say "this one". HighlightFrame(false) ends it early.
+function API:HighlightFrame(on)
+	if not ph.shell then return end
+	local id = modelId()
+	ph.glows = ph.glows or {}
+	for _, o in pairs(ph.glows) do P.EndTween(o) o:Hide() end
+	if on == false then return end
+	local g = ph.glows[id]
+	if not g then
+		local m = P.MODELS[id]
+		g = CreateFrame("Frame", nil, ph.shell)
+		g:SetAllPoints(ph.shell)
+		g:SetFrameLevel(ph.shell:GetFrameLevel() + 30)
+		if m.own then -- one color, in the shape of the picture
+			local t, mask = P.Fill(g, "accent", nil, "ARTWORK"), g.CreateMaskTexture and g:CreateMaskTexture()
+			t:SetAllPoints(g)
+			if mask then
+				mask:SetTexture(m.file, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+				mask:SetAllPoints(t)
+				t:AddMaskTexture(mask)
+			end
+		else
+			P.Nine(g, "model\\" .. id .. "_shape", m.px / 204.8, m.px, "ARTWORK"):SetColor("accent")
+		end
+		ph.glows[id] = g
+	end
+	g:Show()
+	g:SetAlpha(.6)
+	if P.db.reduceMotion then
+		local n = (g.n or 0) + 1
+		g.n = n
+		return P.After(1.8, function() if g.n == n then g:Hide() end end)
+	end
+	P.Tween(g, 2, function(t) g:SetAlpha(.6 * P.Part(t, 0, .08) * (1 - P.Part(t, .55, 1))) end, function() g:Hide() end, "linear")
+end
 P.Watch("MOVED", function() -- the app that asked for them is gone
 	local h = ph.handles
 	if h and h.on and Phone.current ~= h.on then h.on = nil P.PlaceButtons() end
@@ -173,10 +208,10 @@ function API:SetLook(o)
 	if o.model and P.MODELS[o.model] then P.Set("model", o.model) end
 end
 function API:GetWallpapers() local l = {} for i, id in ipairs(P.wallOrder) do local w = P.walls[id] l[i] = { id = id, name = w.name, own = w.own or false } end return l end
--- file and ratio (width / height) only for frames somebody added: a picture to show
+-- file and ratio (width / height): a picture to show
 function API:GetModels()
 	local l = {}
-	for _, ids in ipairs({ P.MODEL_ORDER, P.ownModels }) do for _, id in ipairs(ids) do local m = P.MODELS[id] l[#l + 1] = { id = id, name = m.name, own = m.own or false, tablet = m.tablet or false, file = m.file, ratio = m.ratio } end end
+	for _, ids in ipairs({ P.MODEL_ORDER, P.ownModels }) do for _, id in ipairs(ids) do local m = P.MODELS[id] l[#l + 1] = { id = id, name = m.name, own = m.own or false, tablet = m.tablet or false, file = m.file or P.MEDIA .. "model\\" .. id .. "_small", ratio = m.ratio or m.tablet and 1 or .5 } end end
 	return l
 end
 function API:PaintWallpaper(texture, id, width, height) P.PaintWall(texture, id, width, height) end
