@@ -1,19 +1,43 @@
 # WoW Mobile
 
-**A phone for World of Warcraft: Forever.** Open it with a click, and your apps are there. Any addon can put its own app on it.
+**Your addons, in the interface everyone already knows.**
+
+WoW Mobile is an addon and a framework for World of Warcraft: Forever. It gives players and developers a shared interface that needs no
+explaining, because we all use it every day: a phone. Your addons are apps. You tap one, it opens. You go back, or home. That's it.
 
 ![The Errands example, the home screen and the Market app](docs/wow-mobile.jpg)
 
-## What to download
+## For players
 
-| | What it is | Do you need it? |
+Keep it as light as you want, or pack it with every app you can find. It starts out empty, and only what you install is on it.
+
+![The same phone with no apps, and full of them](docs/light-or-full.jpg)
+
+- **One place for everything.** Your apps are on one home screen, look alike and work alike. Their notifications come to one list.
+- **Yours to change.** Colors, light or dark, wallpaper, size and the phone itself. Turn off what you don't need.
+- **Out of the way.** Open it from the minimap or with a key, click beside it and it's gone.
+
+## For developers
+
+You bring the idea, and WoW Mobile brings the interface: screens, buttons, lists, tabs, saved data, notifications and a look that fits every
+other app. An app is an ordinary addon, so you publish it wherever you like, under your own name.
+
+![A small app in code, next to the Errands example](docs/for-developers.jpg)
+
+Start with [DEVELOPERS.md](DEVELOPERS.md), or copy [examples/WoWMobile_Errands](examples/WoWMobile_Errands), a small, complete app.
+`python3 tools/sim/test.py` runs the phone in a simulated game.
+
+## Apps
+
+| | | |
 |---|---|---|
-| **WoW Mobile** (this repository) | The phone, with Settings and Camera built in | **Yes.** Every app needs it |
-| **[Market](https://github.com/boyaloxer/wow-mobile-market)** | An app: auction house prices, charts and top movers | Only if you want it |
-| **[Market's companion](https://github.com/boyaloxer/wow-mobile-market/tree/main/companion)** | A program for Windows and Mac that brings in real auction prices | Only for Market. Without it, Market shows made-up sample prices |
+| **[Market](https://github.com/boyaloxer/wow-mobile-market)** | Auction house prices, charts and top movers | For real prices it needs its [companion](https://github.com/boyaloxer/wow-mobile-market/tree/main/companion), a small program for Windows and Mac |
+| **Settings, Camera** | Your phone's looks, and pictures without the interface | Built in |
 
-Apps are addons of their own. Put each one in the AddOns folder **next to** `WoWMobile`, not inside it, and its icon appears on the
-phone.
+Made one? Open an issue and it can go on this list.
+
+Every app is an addon of its own and needs WoW Mobile. Put it in the AddOns folder **next to** `WoWMobile`, not inside it, and its icon
+appears on the phone.
 
 ## Install
 
@@ -23,23 +47,6 @@ phone.
 3. Click the phone button on the minimap, or type `/phone`. You can also set a key for it in the game's key bindings.
 
 To put the phone away, click beside it or press Escape. `/phone reset` brings it back if you lost it.
-
-## What's in it
-
-![The five phone models in different finishes](docs/phone-models.jpg)
-
-- **Apps:** each one is an addon you choose. They share one look, and their notifications come to one place, with a Quiet mode.
-- **Home screen:** your apps, your region, ruleset and faction, gold, bag space, level and gear durability. The battery shows your
-  gear's durability too.
-- **Yours to change:** five phone models in eight finishes, one of them your class color, light and dark looks, wallpapers and size.
-- **A small extra:** a camera app for pictures without the interface.
-
-## Make an app
-
-![A small app in code, next to the Errands example](docs/for-developers.jpg)
-
-[DEVELOPERS.md](DEVELOPERS.md) explains it all. [examples/WoWMobile_Errands](examples/WoWMobile_Errands) is a small, complete app to
-copy. `python3 tools/sim/test.py` runs the phone in a simulated game.
 
 ## License
 
