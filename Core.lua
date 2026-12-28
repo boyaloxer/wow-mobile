@@ -4,7 +4,7 @@ local ADDON, P = ...
 
 WoWMobile = { API_VERSION = 1, UI = {} }
 P.API, P.UI = WoWMobile, WoWMobile.UI
-P.VERSION = "3.0.0-alpha11"
+P.VERSION = "3.0.0-alpha12"
 P.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 
 ---------------------------------------------------------------------------
@@ -150,8 +150,8 @@ function P.Settle(obj, field) endTween(moveKey(obj, field)) end
 ---------------------------------------------------------------------------
 local DEFAULTS = {
 	theme = "dark", accent = "violet", wallpaper = "dusk", model = "halo", finish = "graphite", widgets = true, size = 1, reduceMotion = false,
-	lock = true, sound = true, dnd = false, banners = true, awayBanners = true, combatHide = false, tapAway = true, clock24 = false,
-	minimap = true, minimapAngle = 215, welcomed = false, logins = 0,
+	lock = false, sound = true, dnd = false, banners = true, awayBanners = true, combatHide = false, tapAway = true, clock24 = false,
+	minimap = true, minimapAngle = 215, welcomed = false, logins = 0, noLock = false,
 }
 P.ACCOUNT_KEYS = DEFAULTS
 
@@ -173,6 +173,7 @@ P.On("ADDON_LOADED", function(name)
 	for k, v in pairs(DEFAULTS) do
 		if type(db[k]) ~= type(v) then db[k] = v end
 	end
+	if not db.noLock then db.lock, db.noLock = false, true end -- the lock screen is something to choose since alpha12: off once for everyone
 	table_(db, "disabled"); table_(db, "muted"); table_(root, "apps"); table_(root, "chars")
 	P.root, P.db = root, db
 	P.Emit("DB")
@@ -207,7 +208,7 @@ function P.Server()
 	return s
 end
 function WoWMobile:GetServer() return P.Server() end
--- kept for programs outside the game (the Market companion): the character played last
+-- kept for programs outside the game (the Phone Charger): the character played last
 local function keep()
 	local s = P.root and P.Server()
 	if s and s.region and s.ruleset and s.faction then P.root.server = { region = s.region, ruleset = s.ruleset, faction = s.faction, at = time() } end

@@ -21,6 +21,7 @@ check(s, "and says in chat how to open it", "SIM.printed[1]:find('/phone',1,true
 check(s, "the minimap button has a name other addons find", "WoWMobileMinimapButton:IsVisible() and WoWMobileMinimapButton:IsShown()")
 s.do("SIM.press('Get started') P.Phone.Hide() SIM.go(1) SIM.click(WoWMobileMinimapButton) SIM.go(1)"); check(s, "one click on it opens the phone, with no lock screen in the way", "P.Phone.IsShown() and not P.Phone.locked")
 s.do("P.Phone.Hide() SIM.go(1) SIM.t=SIM.t+700")
+s.do("SlashCmdList.WOWMOBILE('') SIM.go(1.5)"); check(s, "there is no lock screen unless you ask for one", "not P.db.lock and not P.Phone.locked and P.Phone.IsShown()"); s.do("P.Phone.Hide() SIM.go(1) P.Set('lock',true) SIM.t=SIM.t+700")
 s.do("SlashCmdList.WOWMOBILE('') SIM.go(1.5)"); check(s, "opens on the lock screen after a while, with /phone", "P.Phone.locked and P.Phone.IsShown()"); shot(s, "01-lock")
 s.do("P.Phone.Unlock() SIM.go(.6)"); check(s, "unlocks to the home screen", "not P.Phone.locked and not P.Phone.parts.lock:IsShown()"); shot(s, "02-home")
 s.do("SIM.press('Errands') SIM.go(.15)"); shot(s, "03-opening"); s.do("SIM.go(.8)"); check(s, "an app opens from its icon", "P.Phone.current.id=='errands' and P.apps.errands.root:IsVisible()")
@@ -101,7 +102,7 @@ s.do("for i=1,23 do WoWMobile:RegisterApp({id='x'..i,name='App '..i,icon='Interf
 s = Sim(saved="WoWMobileDB={phone={welcomed=true,theme=5,accent='violet',size='big'},apps='broken'}"); s.do("P.Set('reduceMotion',true) P.Phone.Show() P.Phone.Unlock() P.Phone.OpenApp('settings') SIM.go(.1)"); check(s, "damaged saved data and reduced motion", "P.db.theme=='dark' and P.db.size==1 and P.apps.settings.root:IsVisible()")
 # motion: nothing jumps, everything can be interrupted, and it all comes to rest where it should
 s = Sim(saved="WoWMobileDB={phone={welcomed=true,logins=9}}")
-s.do("""P.Phone.Show() SIM.go(1) lock=P.Phone.parts.lock S=lock:GetEffectiveScale()
+s.do("""P.Set('lock',true) P.Phone.Hide() SIM.go(1) SIM.t=SIM.t+700 P.Phone.Show() SIM.go(1) lock=P.Phone.parts.lock S=lock:GetEffectiveScale()
 function at(y) SIM.cursor={1000,y*S} end
 function jump(read,n) local w,p=0,read() for i=1,n do SIM.go(1/60) local v=read() w=math.max(w,math.abs(v-p)) p=v end return w end
 at(100) SIM.run(lock,'OnDragStart') at(150) SIM.go(.1)""")
@@ -142,6 +143,8 @@ s.do("SIM.tap(100,300) SIM.go(.2) SIM.click(WoWMobileMinimapButton) SIM.go(1)");
 s.do("P.Phone.OpenApp('settings') SIM.go(1) SIM.find('Click away to close')"); shot(s, "60-settings")
 for w in (100, 60, 10):
     s.do(f"GetInventoryItemDurability=function() return {w},100 end P.Phone.Tick()"); check(s, f"battery at {w}%", f"math.abs(P.Phone.parts.charge:GetWidth()-math.max(4,13.7*{w/100}))<.01"); shot(s, f"61-battery-{w}")
+s = Sim(saved="WoWMobileDB={phone={welcomed=true,logins=9,lock=true}} "); check(s, "who had it on by default has it off once", "P.db.lock==false")
+s = Sim(saved="WoWMobileDB={phone={welcomed=true,logins=9,lock=true,noLock=true}} "); check(s, "who turned it on again keeps it", "P.db.lock==true")
 s = Sim(saved=ON); s.do("P.Phone.Show(true) SIM.go(1)"); check(s, "it knows where you play, shows it and keeps it", "P.Phone.parts.homeScreen.server.text=='US \\194\\183 PvP \\194\\183 Alliance' and WoWMobileDB.server.region=='us' and WoWMobileDB.server.ruleset=='pvp' and WoWMobileDB.server.faction=='alliance'"); shot(s, "62-server")
 for rules, name in (("{}", "normal"), ("{[102]=true}", "rp"), ("{[101]=true,[102]=true}", "rppvp"), ("{[103]=true,[101]=true}", "hardcore")):
     s.do(f"SIM.rules={rules} SIM.region=3 SIM.faction='Horde' SIM.fire('PLAYER_LOGOUT')"); check(s, "ruleset: " + name, f"WoWMobileDB.server.ruleset=='{name}' and WoWMobileDB.server.region=='eu' and WoWMobileDB.server.faction=='horde'")
