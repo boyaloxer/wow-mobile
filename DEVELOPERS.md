@@ -72,6 +72,11 @@ You don't need SavedVariables of your own.
 house is theirs. `region`: us, eu, kr, tw, cn. `ruleset`: normal, pvp, rp, rppvp, hardcore. `faction`: alliance, horde. `text` is for showing: "US · PvP · Alliance".
 A value the game doesn't tell is nil. Ask from `onInit` on.
 
+## A window of your own
+
+An app may open a frame outside the phone, for something that needs more room. `WoWMobile:Hide()` puts the phone away meanwhile and
+`WoWMobile:Show()` brings it back, at the page it was on.
+
 ## Notifications, badge and live pill
 
 | | |

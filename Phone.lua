@@ -445,6 +445,10 @@ function Phone.Toggle()
 	if Phone.IsShown() then Phone.Hide() else Phone.Show() end
 end
 
+-- For apps with a window of their own: the phone makes room, and comes back where it was
+function WoWMobile:Hide() Phone.Hide() end
+function WoWMobile:Show() Phone.Show(true) end
+
 -- A click beside the phone puts it away. The click still does what it does in the game: we only hear of it.
 -- Turning the camera is a press that moves or lasts, so it doesn't count. Nor does a click that is meant for the phone: linking
 -- something with Shift, or carrying something over to it.

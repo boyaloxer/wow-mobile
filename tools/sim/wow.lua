@@ -130,7 +130,7 @@ function L:Ends()
 end
 function L:Rect() if not self.s0 then return end local a, b, c, d = self:Ends() return math.min(a, c), math.min(b, d), math.max(a, c), math.max(b, d) end
 function S:SetFont(p, s) assert(num(s, "font size") > 0) self.font, self.size = p, s SIM.files[p] = true return true end
-function S:GetFont() return self.font end
+function S:GetFont() return self.font, self.size end
 function S:SetSpacing(n) self.spacing = n end
 function S:SetTextColor(r, g, b, a) self.color = { num(r, "color"), g, b, a or 1 } end
 function S:SetJustifyH(v) self.justify = v end
@@ -154,7 +154,7 @@ function S:Lines()
 		end
 	end
 	while self.max and #out > self.max do self.cut = true out[#out] = nil end
-	if self.w then for i, l in ipairs(out) do if width(self, l) > self.w + .5 then self.cut = true while #l > 1 and width(self, l .. "...") > self.w do l = l:sub(1, -2) end out[i] = l .. "..." end end end
+	if self.w then for i, l in ipairs(out) do if width(self, l) > self.w + .5 then self.cut = true while #l > 1 and width(self, l .. "...") > self.w do l = l:gsub("[%z\1-\127\192-\255][\128-\191]*$", "") end out[i] = l .. "..." end end end
 	return out
 end
 function S:GetStringWidth() local w = 0 for _, l in ipairs(self:Lines()) do w = math.max(w, width(self, l)) end return w end

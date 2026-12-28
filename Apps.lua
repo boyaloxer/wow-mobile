@@ -188,7 +188,7 @@ local function ensure(app, name)
 		s.back = P.UI.IconButton(s, { glyph = "back", size = 40, glyphSize = 20, color = def.transparent and "white" or "accent", onClick = function() app:Back() end })
 		s.back:SetPoint("LEFT", s, "TOPLEFT", 8, -(P.STATUS + HEAD / 2))
 	end
-	if isTab(app, name) then bottom = bottom + TABS end
+	if app.tabs then bottom = bottom + TABS end -- (the bar stays on deeper pages too)
 	if def.transparent then top, bottom = 0, 0 end -- the whole glass
 	local body = CreateFrame("Frame", nil, s)
 	body:SetSize(P.W, P.H - top - bottom)
