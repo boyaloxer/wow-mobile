@@ -296,12 +296,14 @@ if __name__ == "__main__":
         def d(c): c.translate(64-12*k, 64-12*k); c.scale(k, k); c.set_line_width(2.1); c.set_line_cap(1); c.set_line_join(1); g[n](c)
         return d
     icon("app/settings", "#8d93a3", "#4a4f5e", big("gear", 3.5)); icon("app/camera", "#ffb45e", "#f0603f", big("camera")); icon("app/generic", "#6f7f98", "#3c475c", big("grid"))
-    icon("icon", "#8576ff", "#4a37c9", big("phone", 3.7))
+    # Media/icon.tga is drawn by hand now: the glass one
+    # icon("icon", "#8576ff", "#4a37c9", big("phone", 3.7))
     def errands(c):
         c.set_line_cap(1); c.set_line_join(1)
         for i, y in enumerate((40, 64, 88)):
             c.set_line_width(7); c.set_source_rgba(1, 1, 1, .55 if i < 2 else 1); c.move_to(60, y); c.line_to(98, y); c.stroke(); c.set_source_rgb(1, 1, 1)
             if i < 2: c.set_line_width(6); c.move_to(28, y); c.line_to(35, y+7); c.line_to(47, y-8); c.stroke()
             else: c.set_line_width(5); c.arc(37, y, 8, 0, 7); c.stroke()
-    icon("icon", "#3fd0a4", "#138a77", errands, os.path.join(ROOT, "examples", "WoWMobile_Errands"))
+    # Media/icon.tga is drawn by hand now: the glass one
+    # icon("icon", "#3fd0a4", "#138a77", errands, os.path.join(ROOT, "examples", "WoWMobile_Errands"))
     print("glyph order:", " ".join(names))

@@ -1,11 +1,9 @@
 # WoW Mobile
 
-**Your addons, in the interface everyone already knows.**
+![WoW Mobile. Open source. Simple, but customizable. Dev friendly, extensions encouraged. Lightweight, low memory usage. A UI we all understand.](docs/wow-mobile.jpg)
 
 WoW Mobile is an addon and a framework for World of Warcraft: Forever. It gives players and developers a shared interface that needs no
 explaining, because we all use it every day: a phone.
-
-![Market, the home screen and Logs](docs/wow-mobile.jpg)
 
 ## For players
 
