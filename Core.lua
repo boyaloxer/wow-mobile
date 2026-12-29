@@ -4,7 +4,7 @@ local ADDON, P = ...
 
 WoWMobile = { API_VERSION = 2, UI = {} }
 P.API, P.UI = WoWMobile, WoWMobile.UI
-P.VERSION = "3.0.0-alpha23"
+P.VERSION = "3.0.0-alpha25"
 P.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 
 ---------------------------------------------------------------------------

@@ -193,4 +193,5 @@ s.do("P.Set('model','halo') P.Set('wallpaper','sand') SIM.go(1.5) P.Set('lock',t
 s.do("P.Phone.Unlock() SIM.go(1) P.Phone.OpenApp('errands') SIM.go(1) pg=function() local r=P.apps.errands.root.bg return r.file and r.file:find('page_'..P.db.wallpaper) and r.mask and r.mask.file end"); check(s, "an app's page has the soft wallpaper, in the shape of the screen", "pg()")
 s.do("P.Set('wallpaper','tide') SIM.go(.2)"); check(s, "which follows a new one while it is open, words and all", "pg() and P.apps.errands.shown.title.color[1]>.9"); s.do("P.Phone.GoHome() SIM.go(1)")
 s.do("P.Set('style','classic') P.Phone.Rebuild(true) SIM.go(1)"); check(s, "and back to Classic", "#faces()==0 and P.Phone.parts.homeScreen:IsVisible()")
+check(s, "the version in Settings is the addon's own", "P.VERSION=='"+[l.split(":")[1].strip() for l in open(disk("AddOns/WoWMobile/WoWMobile.toc")) if l.startswith("## Version")][0]+"'")
 check(s, "every picture and font exists"); assert not CUT or not OUT, f"words cut off: {CUT}"; print(done, "checks passed")
