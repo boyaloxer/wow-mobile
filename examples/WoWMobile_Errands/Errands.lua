@@ -6,9 +6,9 @@ local app = WoWMobile:RegisterApp({
 	id = "errands",               -- never change this: your saved data is kept under it
 	name = "Errands",
 	icon = "Interface\\AddOns\\WoWMobile_Errands\\icon",
-	mark = "Interface\\AddOns\\WoWMobile_Errands\\mark", -- the drawing on it alone, white on nothing: for the Glass look
+	mark = "Interface\\AddOns\\WoWMobile_Errands\\mark", marks = true, -- the drawing on it alone, white on nothing: for the Glass look
 	color = { .4, .455, .184 },   -- the card your app opens from
-	version = "1.4",
+	version = "1.5",
 	author = "WoW Mobile",
 	tablet = true,                -- its pages ask body:GetWidth(), so a tablet may give them more
 	onInit = function(app)        -- once per session, when your saved data is ready

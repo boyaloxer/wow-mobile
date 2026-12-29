@@ -14,6 +14,18 @@ def disk(p):
 @functools.lru_cache(None)
 def tex(p): return Image.open(disk(p)).convert("RGBA")
 
+def sample(im, size, box, black=False):
+    """As a graphics card shrinks a picture without smaller copies of it: from its four nearest dots, whatever lies between.
+    black: outside the picture there is nothing (a mask), and its outermost half dot runs out into that."""
+    a = np.asarray(im).astype(np.float32); H, W = a.shape[:2]; w, h = size
+    x = (np.arange(w) + .5) / w * (box[2] - box[0]) + box[0] - .5; y = (np.arange(h) + .5) / h * (box[3] - box[1]) + box[1] - .5
+    if black: a = np.pad(a, ((1, 1), (1, 1)) + ((0, 0),) * (a.ndim - 2)); x, y = np.clip(x + 1, 0, W + 1), np.clip(y + 1, 0, H + 1); H, W = H + 2, W + 2
+    else: x, y = np.clip(x, 0, W - 1), np.clip(y, 0, H - 1)
+    x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int); x1, y1 = np.minimum(x0 + 1, W - 1), np.minimum(y0 + 1, H - 1); s = (1, -1) + (1,) * (a.ndim - 2); t = (-1, 1) + (1,) * (a.ndim - 2)
+    fx, fy = (x - x0).reshape(s), (y - y0).reshape(t)
+    v = (a[y0][:, x0] * (1 - fx) + a[y0][:, x1] * fx) * (1 - fy) + (a[y1][:, x0] * (1 - fx) + a[y1][:, x1] * fx) * fy
+    return v
+
 class Sim:
     def __init__(self, saved=None, addons=("WoWMobile", "WoWMobile_Errands")):
         self.addons, self.extra = addons, None
@@ -38,7 +50,7 @@ class Sim:
         s = Sim(saved=(self.extra or "") + " WoWMobileDB=" + text, addons=addons or self.addons); s.do(f"SIM.go(.1) SIM.fire('PLAYER_ENTERING_WORLD',{str(login).lower()},{str(not login).lower()}) SIM.go(.3)"); return s
     def do(self, code): return self.lua.execute(code)
     def errors(self): return list(self.lua.eval("SIM.errors").values()) + [f"{e['app']}: {e['where']}: {e['text']}" for e in self.lua.eval("P.errors").values()]
-    def shot(self, name, out, crop=True, k=2.0, back=None, draws=None):
+    def shot(self, name, out, crop=True, k=float(os.environ.get("K", 1.40625)), back=None, draws=None):
         W, H = int(1365*k), int(768*k)
         if back is None:
             y = np.linspace(0, 1, H)[:, None, None]; bg = np.array([96, 124, 130])*(1-y)+np.array([62, 74, 52])*y; back = Image.fromarray(np.repeat(bg, W, 1).astype(np.uint8)).convert("RGBA")
@@ -73,8 +85,10 @@ class Sim:
                         a, c0 = np.floor(min(tc[:2])), np.floor(min(tc[2:])); tc = [tc[0]-a, tc[1]-a, tc[2]-c0, tc[3]-c0]
                         nx, ny = int(np.ceil(max(tc[:2])))+1, int(np.ceil(max(tc[2:])))+1; s2 = Image.new("RGBA", (s.width*nx, s.height*ny)); [s2.paste(s, (gx*s.width, gy*s.height)) for gx in range(nx) for gy in range(ny)]; tc = [tc[0]/nx, tc[1]/nx, tc[2]/ny, tc[3]/ny]; s = s2
                     if tc[2] > tc[3]: s = s.transpose(Image.FLIP_TOP_BOTTOM); tc[2:] = [1-tc[2], 1-tc[3]]
-                    lay = s.resize(size, Image.LANCZOS if s.width*(tc[1]-tc[0]) > size[0] else Image.BICUBIC, box=(tc[0]*s.width, tc[2]*s.height, tc[1]*s.width, tc[3]*s.height))
-                if d["mask"] and "AddOns" in d["mask"]: lay.putalpha(Image.fromarray((np.asarray(lay)[..., 3].astype(float)*np.asarray(tex(d["mask"]).resize(size, Image.LANCZOS))[..., 3]/255).astype(np.uint8)))
+                    lay = Image.fromarray(sample(s, size, (tc[0]*s.width, tc[2]*s.height, tc[1]*s.width, tc[3]*s.height)).round().astype(np.uint8), "RGBA")
+                if d["mask"]:
+                    m = tex(d["mask"]).getchannel("A") if "AddOns" in d["mask"] else Image.new("L", (8, 8), 255); q = [d["mr"][i]*k for i in (1, 2, 3, 4)]; q = (q[0], H-q[3], q[2], H-q[1]); kx, ky = m.width/max(q[2]-q[0], 1e-3), m.height/max(q[3]-q[1], 1e-3)
+                    cut = sample(m, size, ((x0-q[0])*kx, (y0-q[1])*ky, (x1-q[0])*kx, (y1-q[1])*ky), d["mw"] != "CLAMP"); lay.putalpha(Image.fromarray((np.asarray(lay)[..., 3].astype(float)*cut/255).astype(np.uint8)))
                 arr = np.asarray(lay).astype(float); arr[..., :3] *= c; lay = Image.fromarray(arr.astype(np.uint8), "RGBA"); pos = (x0, y0)
                 if d["rot"]: lay = lay.rotate(np.degrees(d["rot"]), Image.BICUBIC, expand=True); pos = ((x0+x1-lay.width)//2, (y0+y1-lay.height)//2)
             if d["blend"] in ("MOD", "ADD"):

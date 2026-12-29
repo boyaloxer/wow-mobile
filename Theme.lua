@@ -81,13 +81,28 @@ for i, n in ipairs({ "back", "chevron", "close", "check", "plus", "gear", "camer
 	P.GLYPHS[n] = { x, x + 1 / 8, y, y + 1 / 8 }
 end
 
+-- How many dots of the monitor one unit of the phone is: 1.1 at 1080, 1.5 at 1440, 2.2 at 2160
+function P.Dots()
+	local _, high = (rawget(_G, "GetPhysicalScreenSize") or function() end)()
+	return (tonumber(high) or 1080) * .8 / 784 * (P.db and P.db.size or 1)
+end
+-- The game shrinks a picture badly: a fine line comes out broken. So these exist in half the size too, for a phone that is drawn small.
+local HALF = { glyphs = true, round = true, round_line = true, circle = true, squircle = true }
+for _, n in ipairs({ "card", "dock", "box", "panel", "pill", "small", "well", "groove", "round", "tile" }) do HALF["glass\\" .. n] = true end
+function P.Fine(file) return HALF[file] and P.Dots() < 1.8 and file .. "_s" or file end
+-- lies where it is told to, not on the nearest dot: pieces that touch would come apart
+function P.Exact(t)
+	if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false) end
+	if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
+	return t
+end
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local function picture(host, path, depth, order)
 	local pic = host:CreateTexture(nil, depth, nil, order or 0)
 	pic:SetTexture(path)
 	return pic
 end
-function P.Tex(host, file, depth, order) return picture(host, P.MEDIA .. file, depth or "ARTWORK", order) end
+function P.Tex(host, file, depth, order) return picture(host, P.MEDIA .. P.Fine(file), depth or "ARTWORK", order) end
 function P.Fill(host, colour, alpha, depth, order)
 	local pic = picture(host, WHITE, depth or "BACKGROUND", order)
 	P.Paint(pic, "SetVertexColor", colour, alpha)
@@ -141,11 +156,12 @@ function Panel:SetRadius(px)
 	if self.rim and self.edge then self.rim:SetRadius(px * self.edge) end
 end
 function Panel:Each(method, ...) for _, cell in ipairs(self) do cell[method](cell, ...) end end
-function Panel:SetAlpha(a) self:Each("SetAlpha", a) if self.rim then self.rim:SetAlpha(a) end end
+function Panel:SetAlpha(a) self:Each("SetAlpha", a) if self.rim then self.rim:SetAlpha(a) end if self.shade then self.shade:SetAlpha(a) end end
 function Panel:SetShown(on)
 	self:Each("SetShown", on)
 	if self.hollow then self.middle:Hide() end
 	if self.rim then self.rim:SetShown(on) end
+	if self.shade then self.shade:SetShown(on) end
 end
 function Panel:SetColor(colour, alpha) for _, cell in ipairs(self) do P.Paint(cell, "SetVertexColor", colour, alpha) end end
 
@@ -154,7 +170,7 @@ function P.Nine(host, file, cut, px, depth, order, out, anchor)
 	local cuts = { 0, cut, 1 - cut, 1 }
 	for n = 1, 9 do
 		local column, row = (n - 1) % 3 + 1, math.floor((n - 1) / 3) + 1
-		local cell = P.Tex(host, file, depth or "BACKGROUND", order)
+		local cell = P.Exact(P.Tex(host, file, depth or "BACKGROUND", order))
 		cell:SetTexCoord(cuts[column], cuts[column + 1], cuts[row], cuts[row + 1])
 		panel[n] = cell
 	end
@@ -181,7 +197,7 @@ function P.Round(frame, radius, colour, alpha, layer, sub, anchor, out)
 	local s = P.Nine(frame, "round", .375, radius, layer, sub, out, anchor)
 	s:SetColor(colour, alpha)
 	-- glass has light on its edges
-	if colour == "surface" and radius >= 10 and P.db and P.IsGlass() then P.Rim(s, frame, radius > 16 and "panel" or "box", radius, layer, anchor) end
+	if colour == "surface" and radius >= 10 and P.db and P.IsGlass() then P.Rim(s, frame, radius > 16 and "panel" or "box", radius, layer, anchor) if not layer then s.shade = P.Shade(frame, "card", radius, anchor) end end
 	return s
 end
 function P.Outline(frame, radius, colour, alpha, layer, sub)
@@ -206,7 +222,7 @@ function P.AddFont(id, name, files, o)
 	if not P.fonts[id] then P.fontOrder[#P.fontOrder + 1] = id end
 	P.fonts[id] = { id = id, name = name, files = files, own = o and o.own, cyrillic = not o or o.cyrillic ~= false, fit = o and o.fit }
 end
-P.AddFont("inter", "Inter", { regular = P.MEDIA .. "fonts\\Inter-Regular.ttf", medium = P.MEDIA .. "fonts\\Inter-Medium.ttf", bold = P.MEDIA .. "fonts\\Inter-Bold.ttf" })
+P.AddFont("inter", "Inter", { regular = P.MEDIA .. "fonts\\Inter-Regular.ttf", medium = P.MEDIA .. "fonts\\Inter-Medium.ttf", semibold = P.MEDIA .. "fonts\\Inter-SemiBold.ttf", bold = P.MEDIA .. "fonts\\Inter-Bold.ttf" })
 local LATIN = { enUS = true, enGB = true, deDE = true, frFR = true, esES = true, esMX = true, ptBR = true, itIT = true, ruRU = true }
 function P.FontWorks(id) local f = P.fonts[id] return f and LATIN[GetLocale()] and (f.cyrillic or GetLocale() ~= "ruRU") or false end
 
@@ -227,6 +243,7 @@ end
 local function draw(fs, f, size, weight)
 	if size <= 13 then size = size + 1 end -- the phone is drawn smaller than the game's own windows: small print needs the help
 	local ok
+	if weight == "bold" and f.files.semibold and P.db and P.IsGlass() then weight = "semibold" end -- on glass print is lighter
 	if LATIN[GetLocale()] then ok = fs:SetFont(f.files[weight or "regular"] or f.files.regular, size * scale(f), "") end -- Inter has no Chinese or Korean letters
 	if ok == false or not fs:GetFont() then fs:SetFont(rawget(_G, "STANDARD_TEXT_FONT") or "Fonts\\FRIZQT__.TTF", size, "") end
 	fs:SetSpacing(math.floor(size * .22))

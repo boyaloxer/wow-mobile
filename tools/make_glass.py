@@ -103,6 +103,19 @@ def nine(name, w, h, r, px, bevel, power, gloss, size=256, sunk=False): # corner
         for x0, x1, x, dx in xs: C[y:y+dy, x:x+dx], A[y:y+dy, x:x+dx] = shrink(c[y0:y1, x0:x1], a[y0:y1, x0:x1], dx, dy)
     save(np.repeat(C[..., None], 3, -1), "glass/" + name, A)
 
+def half(name): # half as large, for a phone that is drawn small: the game shrinks from four dots and drops what lies between
+    i = Image.open(f"{OUT}/{name}.tga").convert("RGBA"); a = np.asarray(i).astype(np.float32); h, w = a.shape[0] // 2, a.shape[1] // 2; al = a[..., 3:]; f = lambda z: z.reshape(h, 2, w, 2, -1).mean((1, 3))
+    A = f(al); C = np.where(A > 0, f(a[..., :3] * al) / np.maximum(A, 1e-3), 255); Image.fromarray(np.dstack([C, A]).round().astype(np.uint8), "RGBA").save(f"{OUT}/{name}_s.tga")
+def shade(name, w, h, r, px, k, size, m=16): # the soft shadow beside a piece: nothing of it lies under the piece, or it would show through
+    q = 4; W2, H2 = w + 2 * m, h + 2 * m; Y, X = np.mgrid[0:H2 * q, 0:W2 * q]; X, Y = (X + .5) / q - W2 / 2, (Y + .5) / q - H2 / 2
+    def d(dx, dy): x, y = np.abs(X - dx) - (w / 2 - r), np.abs(Y - dy) - (h / 2 - r); return np.hypot(np.maximum(x, 0), np.maximum(y, 0)) + np.minimum(np.maximum(x, y), 0) - r
+    a = (ss(9 * k, -7 * k, d(2 * k, 4.5 * k)) * .42 + ss(2.4, -1, d(.3, .9)) * .26) * np.clip(.5 + d(0, 0) * q, 0, 1)
+    if px is None: z = shrink(a * 0, a, size, size)[1]
+    else: # as in nine()
+        cut = int(size * .375); mid = size - 2 * cut; p = px * q; z = np.zeros((size, size))
+        for y0, y1, y, dy in ((0, p, 0, cut), (p, H2 * q - p, cut, mid), (H2 * q - p, H2 * q, cut + mid, cut)):
+            for x0, x1, x, dx in ((0, p, 0, cut), (p, W2 * q - p, cut, mid), (W2 * q - p, W2 * q, cut + mid, cut)): z[y:y+dy, x:x+dx] = shrink(a[y0:y1, x0:x1] * 0, a[y0:y1, x0:x1], dx, dy)[1]
+    save(np.zeros((size, size, 3)), "glass/" + name, z)
 def corners():
     n, q = 64, 4; Y, X = np.mgrid[0:n * q, 0:n * q]; d = np.hypot(X + .5 - n * q, Y + .5 - n * q) / q; a = np.clip(n + .5 - d, 0, 1).reshape(n, q, n, q).mean((1, 3)); one = np.ones((n, n, 3))
     for k, z in (("tl", a), ("tr", a[:, ::-1]), ("bl", a[::-1]), ("br", a[::-1, ::-1])): save(one, "glass/corner_" + k, z)
@@ -116,16 +129,23 @@ def marks(): # the drawing on an app's icon by itself, white
             if not os.path.isdir(os.path.dirname(f)): continue
             g.set_content('<body style="margin:0;background:transparent">' + open(f"{ROOT}/art/svg/{n}.svg").read().replace("#14161a", "#fff")); g.screenshot(path="/tmp/mark.png", omit_background=True)
             a = np.asarray(Image.open("/tmp/mark.png").convert("RGBA").resize((128, 128), Image.LANCZOS))[..., 3] / 255; Image.fromarray(np.dstack([np.full((128, 128, 3), 255, np.uint8), (a * 255).round().astype(np.uint8)]), "RGBA").save(f + ".tga")
+            for n2, k in ((64, "_s"), (32, "_xs")): z = a.reshape(n2, 128 // n2, n2, 128 // n2).mean((1, 3)); Image.fromarray(np.dstack([np.full((n2, n2, 3), 255, np.uint8), (z * 255).round().astype(np.uint8)]), "RGBA").save(f + k + ".tga")
 
 if __name__ == "__main__":
     for n, a in NEW.items(): save(a, "wall/" + n)
-    nine("card", 159, 62, 20, 23, 10, .85, .7); nine("dock", 196, 84, 30, 32, 12, 1.05, 1)
-    nine("box", 200, 60, 14, 18, 8, .62, .4); nine("panel", 328, 160, 20, 24, 9, .58, .4); nine("pill", 160, 44, 22, 20, 10, 1, 1); nine("small", 90, 28, 14, 13, 8, .95, .9)
-    nine("well", 300, 44, 22, 20, 8, 1, 0, sunk=True); nine("groove", 90, 30, 15, 14, 7, 1, 0, sunk=True)
-    c, a, q = rim(40, 40, 20, 12, 1, 1); c, a = shrink(c, a, 128, 128); save(np.repeat(c[..., None], 3, -1), "glass/round", a)
-    c, a, q = rim(58, 58, 16, 12, 1, 1); c, a = shrink(c, a, 256, 256); save(np.repeat(c[..., None], 3, -1), "glass/tile", a)
+    for size, s in ((256, ""), (128, "_s")):
+        n9 = lambda name, *a, **k: nine(name + s, *a, size=size, **k)
+        n9("card", 159, 62, 20, 23, 10, .85, .7); n9("dock", 196, 84, 30, 32, 12, 1.05, 1)
+        n9("box", 200, 60, 14, 18, 8, .62, .4); n9("panel", 328, 160, 20, 24, 9, .58, .4); n9("pill", 160, 44, 22, 20, 10, 1, 1); n9("small", 90, 28, 14, 13, 8, .95, .9)
+        n9("well", 300, 44, 22, 20, 8, 1, 0, sunk=True); n9("groove", 90, 30, 15, 14, 7, 1, 0, sunk=True)
+        c, a, q = rim(40, 40, 20, 12, 1, 1); c, a = shrink(c, a, size // 2, size // 2); save(np.repeat(c[..., None], 3, -1), "glass/round" + s, a)
+    c, a, q = rim(58, 58, 16, 12, 1, 1); full = c, a
+    for size, t in ((256, ""), (128, "_s")): c, a = shrink(*full, size, size); save(np.repeat(c[..., None], 3, -1), "glass/tile" + t, a)
     q = 8; Y, X = np.mgrid[0:58 * q, 0:58 * q]; X, Y = np.abs((X + .5) / q - 29) - 13, np.abs((Y + .5) / q - 29) - 13; d = np.hypot(np.maximum(X, 0), np.maximum(Y, 0)) + np.minimum(np.maximum(X, Y), 0) - 16; m = np.clip(.5 - d * q, 0, 1); save(np.ones((128, 128, 3)), "glass/tile_mask", shrink(m, m * 0 + 1, 128, 128)[0])
+    shade("shade_card", 159, 90, 20, 36, 1, 128); shade("shade_pill", 160, 44, 22, 36, .8, 128); shade("shade_small", 90, 28, 14, 28, .5, 128); shade("shade_dock", 196, 84, 30, 46, 1, 128)
+    shade("shade_round", 40, 40, 20, None, .75, 128); shade("shade_tile", 58, 58, 16, None, .85, 128)
     corners(); marks(); rows = []
+    for n in ("glyphs", "round", "round_line", "circle", "squircle"): half(n)
     for n in ("dusk", "aurora", "tide", "graphite", "brass", "slate", "sand"):
         o = look(n, np.asarray(Image.open(f"{OUT}/wall/{n}.tga").convert("RGB")).astype(float) / 255)
         rows.append(f"\t{n} = {{ " + ", ".join(f"{k} = {{ " + ", ".join(f"{v:.3f}" for v in o[k]) + " }" for k in ("ink", "head", "acc", "on", "hi", "cover", "back")) + f", shade = {o['shade']:.2f} }},")

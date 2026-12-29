@@ -203,6 +203,7 @@ local function build()
 	P.WallMask(ph.screen, ph.wall)
 	Phone.host = layer("host")
 	Phone.host:SetClipsChildren(true)
+	if P.IsGlass() then P.BuildOpening() end
 	P.BuildHome()
 	-- what an app's icon grows into while it opens
 	local card = layer("card")
@@ -282,13 +283,17 @@ end
 
 -- Puts the player's handset round the screen. Nothing inside it moves.
 local masks, shape = {}
-function P.WallMask(host, tex, to) -- to: what the shape is stretched over, when it isn't the picture itself
+-- A square screen needs no shape. Its white picture must not run out into black at its edges: stretched over the screen that would be a wide shade.
+local SQUARE = "Interface\\Buttons\\WHITE8X8"
+local function wrap() return shape == SQUARE and "CLAMP" or "CLAMPTOBLACKADDITIVE" end
+function P.ScreenShape() return shape or SQUARE, (shape or SQUARE) == SQUARE end
+function P.WallMask(host, tex)
 	if not host.CreateMaskTexture then return end
 	local m = host:CreateMaskTexture()
-	m:SetAllPoints(to or tex)
+	m:SetAllPoints(tex)
 	tex:AddMaskTexture(m)
 	masks[#masks + 1] = m
-	if shape then m:SetTexture(shape, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
+	if shape then m:SetTexture(shape, wrap(), wrap()) end
 end
 function Phone.ApplyModel()
 	local id = P.MODELS[P.db.model] and P.db.model or "halo"
@@ -331,8 +336,9 @@ function Phone.ApplyModel()
 	for _, key in ipairs(ph.keys) do P.Paint(key, "SetVertexColor", tint) key:SetShown(not m.own or key == ph.side.tex) end
 	for n, grip in ipairs(ph.grips) do if n % 2 == 1 then grip:SetWidth(math.max(12, i[n])) else grip:SetHeight(math.max(8, i[n])) end end
 	P.SetCorner(m.corner)
-	shape = m.mask or id == "halo" and P.MEDIA .. "model\\halo_mask" or "Interface\\Buttons\\WHITE8X8"
-	for _, mask in ipairs(masks) do mask:SetTexture(shape, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
+	shape = m.mask or id == "halo" and P.MEDIA .. "model\\halo_mask" or SQUARE
+	for _, mask in ipairs(masks) do mask:SetTexture(shape, wrap(), wrap()) end
+	P.ShapeOpening(1)
 	ph.button.ear:SetShown(m.button and not m.tablet or false)
 	ph.eye:SetShown(m.tablet and not m.own or false)
 	ph.eye:SetPoint("CENTER", shell, "TOP", 0, -i[2] / 2 - 1)
@@ -563,14 +569,27 @@ local function openAt(app, k)
 		f:SetPoint("TOPLEFT", ph.screen, "TOPLEFT", P.Lerp(x, 0, k), -P.Lerp(y, 0, k))
 		f:SetSize(w, h)
 	end
-	c.bg:SetRadius(P.Lerp(13, P.Corner() + 4, k))
+	local glass = P.IsGlass()
+	c.bg:SetRadius(P.Lerp(glass and 16 or 13, P.Corner() + 4, k))
 	local s, turn, seen = P.Lerp(size, 96, k), P.Part(k, .3, .85), P.Part(k, .5, .92)
 	c.icon:Fit(s)
 	c.icon:SetAlpha(1 - P.Part(k, .25, .6))
 	local r, g, b = P.Rgba("back")
-	if P.IsGlass() then c.bg:Each("SetVertexColor", r, g, b, 1)
+	if glass then c.bg:Each("SetVertexColor", r, g, b, 1)
 	else c.bg:Each("SetVertexColor", P.Lerp(app.color[1], r, turn), P.Lerp(app.color[2], g, turn), P.Lerp(app.color[3], b, turn), 1) end
 	c:SetAlpha(P.Part(k, 0, .06) * (ph.toClear and 1 - seen or 1))
+	if glass then
+		-- the picture is there at once; the page rides in it, held by the opening's upper edge
+		c:SetAlpha(P.Part(k, 0, .06))
+		local clear = ph.toClear and 1 - P.Part(k, .5, .92) or 1
+		ph.backing:SetAlpha(P.Part(k, 0, .2) * clear)
+		seen = P.Part(k, .14, .6)
+		P.ShapeOpening(k)
+		ph.edge:SetShown(k > 0 and k < 1)
+		ph.edge:SetAlpha(P.Part(k, 0, .08) * (1 - P.Part(k, .82, 1)))
+		ph.edge.rim:SetRadius(P.Lerp(18, math.max(20, P.Corner()) * 1.1, k))
+		if root then root:SetPoint("TOPLEFT", Phone.host, "TOPLEFT", (w - P.W) / 2, 0) end
+	end
 	if root then root:SetAlpha(seen) end
 	ph.homeScreen:SetAlpha(1 - P.Part(k, .1, .75))
 	if (k > .6) ~= ph.over then ph.over = k > .6 Phone.PaintStatus() end
@@ -579,7 +598,7 @@ end
 local function backs(app, on)
 	if not app.root then return end
 	local s = app.shown
-	app.root.bg:SetShown((on or P.IsGlass()) and not (s and s.def.transparent)) -- (the picture has the shape of the opening)
+	app.root.bg:SetShown((on or P.IsGlass()) and not (s and s.def.transparent))
 	if s and s.fill then s.fill:SetShown(on) end
 end
 local function grow(app, to, dur)

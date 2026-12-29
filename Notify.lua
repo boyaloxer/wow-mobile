@@ -61,7 +61,7 @@ local function slide(f, key, y0, y1, point)
 	f:Show()
 	f.token = (f.token or 0) + 1
 	local token = f.token
-	local function at(y) f:SetPoint("TOP", f:GetParent(), "TOP", 0, y) end
+	local function at(y) f:SetPoint("TOP", f:GetParent(), "TOP", 0, y) P.Follow() end
 	if fresh then f.y = y0 end -- one that is up already just changes its words
 	f:SetAlpha(1)
 	P.Move(f, "y", y1, .42, at, nil, "spring")

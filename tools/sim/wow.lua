@@ -112,6 +112,10 @@ function F:CreateTexture(_, layer, _, sub) return region(self, "Texture", T, lay
 function F:CreateFontString(_, layer) return region(self, "FontString", S, layer) end
 function F:CreateMaskTexture() local m = region(self, "Mask", M) return m end
 function T:SetTexture(p) self.file = p if type(p) == "string" and p:find("AddOns") then SIM.files[p] = true end return true end
+function M:SetTexture(p, w) self.wrap = w return T.SetTexture(self, p) end
+function T:SetSnapToPixelGrid() end
+function T:SetTexelSnappingBias() end
+function GetPhysicalScreenSize() return 1920, SIM.dots or 1080 end
 function T:SetTexCoord(a, b, c, d) self.tc = { num(a, "tc"), num(b, "tc"), num(c, "tc"), num(d, "tc") } end
 function T:SetVertexColor(r, g, b, a) self.color = { num(r, "color"), num(g, "color"), num(b, "color"), a or 1 } end
 function T:SetBlendMode(b) assert(({ BLEND = 1, ADD = 1, MOD = 1 })[b]) self.blend = b end
@@ -281,7 +285,7 @@ function SIM.draws()
 				local l, b, R_, t = r:Rect()
 				if l then
 					local e = r.kind == "Line" and { r:Ends() } or {}
-					out[#out + 1] = { x0 = e[1], y0 = e[2], x1 = e[3], y1 = e[4], th = r.th, kind = r.kind, l = l, b = b, r = R_, t = t, a = alpha * r.alpha * (r.color[4] or 1), c = r.color, clip = clip, file = r.file, tc = r.tc, mask = r.mask and r.mask.file, blend = r.blend, rot = r.rot, s = r:EffScale(),
+					out[#out + 1] = { x0 = e[1], y0 = e[2], x1 = e[3], y1 = e[4], th = r.th, kind = r.kind, l = l, b = b, r = R_, t = t, a = alpha * r.alpha * (r.color[4] or 1), c = r.color, clip = clip, file = r.file, tc = r.tc, mask = r.mask and r.mask.file, mr = r.mask and { r.mask:Rect() }, mw = r.mask and r.mask.wrap, blend = r.blend, rot = r.rot, s = r:EffScale(),
 						lines = r.kind == "FontString" and r:Lines(), size = r.size, font = r.font, justify = r.justify, spacing = r.spacing, key = { STRATA[f.strata], f.level, r.layer, r.kind == "FontString" and 1 or 0, r.sub, r.seq } }
 				end
 			end

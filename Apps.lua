@@ -5,7 +5,8 @@ local _, P = ...
 local API = P.API
 P.W, P.H, P.STATUS, P.HOME = 360, 760, 44, 26 -- the screen (Phone.lua sets it for the model), the status bar and the strip for the home bar
 local PHONE = 360 -- how wide every phone is
-local HEAD, TABS = 48, 56
+local TABS = 56
+local function HEAD() return P.IsGlass() and 54 or 48 end -- a page's title
 local BUDGET, WINDOW = 3, 60 -- this many errors within this many seconds and the app is closed
 
 P.apps, P.order = {}, {}
@@ -21,7 +22,7 @@ function API:RegisterApp(o)
 	if type(o.id) ~= "string" or not o.id:match("^[%w_]+$") or #o.id > 20 then error("RegisterApp: id must be 1 to 20 letters, digits or _", 2) end
 	if type(o.name) ~= "string" or o.name == "" then error("RegisterApp: name is missing", 2) end
 	if P.apps[o.id] then error("RegisterApp: an app with the id '" .. o.id .. "' is already installed", 2) end
-	local app = setmetatable({ id = o.id, name = o.name, icon = o.icon, mark = o.mark, color = type(o.color) == "table" and o.color or { .3, .36, .46 },
+	local app = setmetatable({ id = o.id, name = o.name, icon = o.icon, mark = o.mark, marks = o.marks, color = type(o.color) == "table" and o.color or { .3, .36, .46 },
 		version = tostring(o.version or "1.0"), author = o.author, start = o.start or "main", immersive = o.immersive, system = o.system, tablet = o.tablet or o.system,
 		launch = o.launch, onStop = o.onStop, onInit = o.onInit, onOpen = o.onOpen, onClose = o.onClose,
 		defs = {}, screens = {}, stack = {}, events = {}, handlers = {}, faults = {}, epoch = 0, badge = 0 }, App)
@@ -123,16 +124,18 @@ end
 local function buildRoot(app)
 	if app.root then return end
 	local root = CreateFrame("Frame", nil, P.Phone.host)
-	root:SetAllPoints(P.Phone.parts.screen) -- not the host: that is the opening the app is seen through while it grows
+	-- the size of the screen, not of the host: that is the opening the app is seen through while it grows
+	root:SetSize(P.W, P.H)
+	root:SetPoint("TOPLEFT", P.IsGlass() and P.Phone.host or P.Phone.parts.screen, "TOPLEFT", 0, 0)
 	root.wmApp = app
-	root.bg = P.IsGlass() and P.PagePicture(root, nil, nil, P.Phone.host) or P.Glass(root, "bg") -- stays put while pages slide over it, so the round corners do too
+	root.bg = P.IsGlass() and P.Phone.parts.back or P.Glass(root, "bg") -- stays put while pages slide over it, so the round corners do too
 	root:Hide()
 	app.root = root
 	if app.tabs then
 		local bar = CreateFrame("Frame", nil, root)
 		bar:SetFrameLevel(root:GetFrameLevel() + 40)
-		bar:SetPoint("BOTTOMLEFT", root, "BOTTOMLEFT", 0, 0)
-		bar:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", 0, 0)
+		bar:SetWidth(P.W)
+		bar:SetPoint("BOTTOM", P.IsGlass() and P.Phone.host or root, "BOTTOM", 0, 0) -- (it rides on the opening's lower edge)
 		bar:SetHeight(TABS + P.HOME)
 		bar:EnableMouse(true)
 		root.tabs = {}
@@ -151,6 +154,10 @@ local function buildRoot(app)
 			P.Piece(drop, "clear", TABS - 10, nil, true)
 			bar.drop, bar.dropAt = drop, function(k) drop:SetPoint("LEFT", float, "LEFT", k, 0) end
 			root.bar = bar
+			root.pages = CreateFrame("Frame", nil, root) -- pages end where the bar begins, also while the app opens
+			root.pages:SetPoint("TOPLEFT", root, "TOPLEFT", 0, 0)
+			root.pages:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, 0)
+			root.pages:SetClipsChildren(true)
 		else
 			P.Glass(bar, "surface")
 			local cover = P.Fill(bar, "surface", nil, "BACKGROUND", 1) -- squares off the round top corners
@@ -186,7 +193,7 @@ local function ensure(app, name)
 		P.AppError(app, "Open", "there is no screen named '" .. tostring(name) .. "'")
 		return nil
 	end
-	s = CreateFrame("Frame", nil, app.root)
+	s = CreateFrame("Frame", nil, app.root.pages or app.root)
 	s:SetSize(P.W, P.H)
 	s:SetPoint("TOPLEFT", app.root, "TOPLEFT", 0, 0)
 	s:EnableMouse(not def.transparent)
@@ -205,20 +212,20 @@ local function ensure(app, name)
 	local wide = def.transparent and P.W or P.PageWidth(app)
 	local side = (P.W - wide) / 2
 	if def.title then
-		s.title = P.Text(s, def.title, { size = isTab(app, name) and 24 or 17, weight = "bold", width = 230, justify = isTab(app, name) and "LEFT" or "CENTER" })
+		s.title = P.Text(s, def.title, { size = isTab(app, name) and (P.IsGlass() and 26 or 24) or 17, weight = "bold", width = 230, justify = isTab(app, name) and "LEFT" or "CENTER" })
 		if isTab(app, name) or name == app.start then
 			s.title:SetJustifyH("LEFT")
-			P.SetFont(s.title, 24, "bold")
-			s.title:SetPoint("LEFT", s, "TOPLEFT", side + 20, -(top + HEAD / 2))
+			P.SetFont(s.title, P.IsGlass() and 26 or 24, "bold")
+			s.title:SetPoint("LEFT", s, "TOPLEFT", side + 20, -(top + HEAD() / 2))
 		else
-			s.title:SetPoint("CENTER", s, "TOP", 0, -(top + HEAD / 2))
+			s.title:SetPoint("CENTER", s, "TOP", 0, -(top + HEAD() / 2))
 		end
-		top = top + HEAD
+		top = top + HEAD()
 	end
 	if name ~= app.start and not isTab(app, name) and def.back ~= false then
 		local round = P.IsGlass() and not def.transparent
-		s.back = P.UI.IconButton(s, { glyph = "back", size = round and 36 or 40, glyphSize = round and 17 or 20, color = def.transparent and "white" or round and "text" or "accent", background = round and "raised" or nil, onClick = function() app:Back() end })
-		s.back:SetPoint("LEFT", s, "TOPLEFT", side + (P.IsGlass() and 16 or 8), -(P.STATUS + HEAD / 2))
+		s.back = P.UI.IconButton(s, { glyph = "back", size = round and 38 or 40, glyphSize = round and 17 or 20, color = def.transparent and "white" or round and "text" or "accent", background = round and "raised" or nil, onClick = function() app:Back() end })
+		s.back:SetPoint("LEFT", s, "TOPLEFT", side + (P.IsGlass() and 16 or 8), -(P.STATUS + HEAD() / 2))
 	end
 	if app.tabs then bottom = bottom + TABS end -- (the bar stays on deeper pages too)
 	if def.transparent then top, bottom = 0, 0 end -- the whole glass
@@ -242,10 +249,12 @@ local function shown(app, s, arg)
 	if P.Phone.growing ~= app then app.root.bg:SetShown(not s.def.transparent) end
 	P.Phone.Transparent(s.def.transparent)
 	for n, b in pairs(app.root.tabs or {}) do
-		local c = n == s.name and "accent" or "sub"
+		local from = app.stack[1] and app.stack[1][1] -- on a deeper page: the tab it was reached from
+		local on = n == s.name or not app.root.tabs[s.name] and n == from
+		local c = on and "accent" or P.IsGlass() and "text" or "sub"
 		P.Paint(b.g, "SetVertexColor", c)
 		P.Paint(b.l, "SetTextColor", c)
-		if c == "accent" and app.root.bar then
+		if on and app.root.bar then
 			local bar = app.root.bar
 			if bar.k and bar:IsVisible() then P.Move(bar, "k", b.x, .3, bar.dropAt, nil, "swift") else bar.k = b.x bar.dropAt(b.x) end
 		end

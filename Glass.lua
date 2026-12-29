@@ -32,13 +32,22 @@ function P.Rim(panel, host, kind, radius, layer, anchor)
 	panel.rim = P.Nine(host, "glass\\" .. kind, .375, radius * panel.edge, layer or "BACKGROUND", 5, 0, anchor)
 	return panel
 end
--- a shadow whose corners are as round as what throws it
-local function shadow(host, at, out, radius, alpha) P.Nine(host, "shadow", .45, out + radius * .9, "BACKGROUND", -8, out, at):SetColor("black", alpha) end
+-- The soft shadow beside a piece of glass; none of it lies under the piece. kind -> how large its corners were drawn, and for which radius; it went 16 out
+local SHADE = { card = { 36, 20 }, pill = { 36, 22 }, small = { 28, 14 }, dock = { 46, 30 } }
+function P.Shade(host, kind, radius, anchor)
+	local e = SHADE[kind]
+	if e then return P.Nine(host, "glass\\shade_" .. kind, .375, radius * e[1] / e[2], "BACKGROUND", -8, 16 * radius / e[2], anchor) end
+	-- "round" and "tile": one picture, for a square piece. radius: how large it is
+	local t, o = P.Exact(P.Tex(host, "glass\\shade_" .. kind, "BACKGROUND", -8)), radius * (kind == "tile" and 16 / 58 or 16 / 40)
+	t:SetPoint("TOPLEFT", anchor or host, "TOPLEFT", -o, o)
+	t:SetPoint("BOTTOMRIGHT", anchor or host, "BOTTOMRIGHT", o, -o)
+	return t
+end
 -- A control. kind: "clear", "lit" (the main colour), "danger", or "well" (a groove: what is typed or moved in). layer: BACKGROUND
 local FILL = { clear = "clear", lit = "accent", danger = "danger", well = "well" }
 function P.Piece(host, kind, height, layer, flat)
 	local r = height / 2
-	if (kind == "lit" or kind == "danger") and not flat then shadow(host, host, 6, r, .28) end -- (under a clear one it would show through)
+	if kind ~= "well" and not flat then P.Shade(host, height < 36 and "small" or "pill", r) end
 	local p = P.Nine(host, "round", .375, r, layer or "BACKGROUND", 1)
 	p:SetColor(FILL[kind], (kind == "lit" or kind == "danger") and .9 or nil)
 	return P.Rim(p, host, kind == "well" and (height < 38 and "groove" or "well") or height < 36 and "small" or "pill", r, layer)
@@ -55,24 +64,25 @@ end
 -- Behind a page: the wallpaper, much softer. It fills host between top and bottom (from the screen's top; the whole screen when left out).
 local pages, panes = {}, {}
 function P.ForgetPanes() pages, panes = {}, {} end
-function P.PagePicture(host, top, bottom, maskTo)
+function P.PagePicture(host, top, bottom)
 	local t = host:CreateTexture(nil, "BACKGROUND", nil, -6)
 	t:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -(top or 0))
 	t:SetPoint("BOTTOMRIGHT", host, "TOPLEFT", P.W, -(bottom or P.H))
 	pages[#pages + 1] = { t, (top or 0) / P.H, (bottom or P.H) / P.H }
-	if not top then P.WallMask(host, t, maskTo) end
+	if not top then P.WallMask(host, t) end
 	P.PaintPages()
 	return t
 end
 -- which part of the picture is under a piece
 local shown = {}
 local function follow(p, all)
+	all = all or not p.x
 	local s = ph.screen
 	local x0, y0, k0 = s and s:GetLeft(), s and s:GetTop(), s and s:GetEffectiveScale()
 	if not x0 or not shown.across then return end
 	local k = p.host:GetEffectiveScale() / k0
 	local x, y = p.at:GetLeft(), p.at:GetTop()
-	if not x or not (all or x * k - x0 ~= p.x or y * k - y0 ~= p.y or p.at:GetWidth() ~= p.w or p.at:GetHeight() ~= p.h) then return end
+	if not x or not (all or math.abs(x * k - x0 - p.x) > .02 or math.abs(y * k - y0 - p.y) > .02 or p.at:GetWidth() ~= p.w or p.at:GetHeight() ~= p.h) then return end
 	p.x, p.y, p.w, p.h = x * k - x0, y * k - y0, p.at:GetWidth(), p.at:GetHeight()
 	for _, t in ipairs(p) do
 		local l, r, top, b = t:GetLeft(), t:GetRight(), t:GetTop(), t:GetBottom()
@@ -80,6 +90,8 @@ local function follow(p, all)
 			shown.top + (y0 - top * k) / P.H * shown.down, shown.top + (y0 - b * k) / P.H * shown.down) end
 	end
 end
+-- all at once: for what moves them, so that glass and frame are never a moment apart
+function P.Follow() for _, p in ipairs(panes) do if p.host:IsVisible() then follow(p) end end end
 local function picture(p)
 	for _, t in ipairs(p) do t:SetTexture(p.page and shown.page or shown.file) local v = p.page and shown.pageV or shown.v t:SetVertexColor(v, v, v) end
 end
@@ -93,7 +105,7 @@ local function watch(p)
 	return p
 end
 local function face(host, mask)
-	local t = host:CreateTexture(nil, "BACKGROUND", nil, 1)
+	local t = P.Exact(host:CreateTexture(nil, "BACKGROUND", nil, 1))
 	if mask and host.CreateMaskTexture then
 		local m = host:CreateMaskTexture()
 		m:SetTexture(P.MEDIA .. "glass\\" .. mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
@@ -107,12 +119,14 @@ end
 function P.GlassBox(host, edge, radius, px, page)
 	local r, pane = radius, { host = host, at = host, page = page }
 	local mid, left, right = face(host), face(host), face(host)
-	mid:SetPoint("TOPLEFT", host, "TOPLEFT", r, 0)
-	mid:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -r, 0)
-	left:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -r)
-	left:SetPoint("BOTTOMRIGHT", host, "BOTTOMLEFT", r, r)
-	right:SetPoint("TOPLEFT", host, "TOPRIGHT", -r, -r)
-	right:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, r)
+	-- they lie over each other a little, or the background would shine through where they meet
+	local o = r - 1
+	mid:SetPoint("TOPLEFT", host, "TOPLEFT", o, 0)
+	mid:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -o, 0)
+	left:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -o)
+	left:SetPoint("BOTTOMRIGHT", host, "BOTTOMLEFT", r, o)
+	right:SetPoint("TOPLEFT", host, "TOPRIGHT", -r, -o)
+	right:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, o)
 	for i, t in ipairs({ mid, left, right }) do pane[i] = t end
 	for k, where in pairs({ tl = "TOPLEFT", tr = "TOPRIGHT", bl = "BOTTOMLEFT", br = "BOTTOMRIGHT" }) do
 		local t = face(host, "corner_" .. k)
@@ -120,7 +134,7 @@ function P.GlassBox(host, edge, radius, px, page)
 		t:SetPoint(where, host, where, 0, 0)
 		pane[#pane + 1] = t
 	end
-	shadow(host, host, 9, radius, .34)
+	P.Shade(host, edge, radius)
 	P.Nine(host, "glass\\" .. edge, .375, px, "BORDER")
 	return watch(pane)
 end
@@ -128,12 +142,45 @@ end
 function P.GlassTile(host, at)
 	local t = face(host, "tile_mask")
 	t:SetAllPoints(at)
-	shadow(host, at, 7, 16, .32)
-	local edge = P.Tex(host, "glass\\tile", "ARTWORK", 3)
+	P.Shade(host, "tile", 58, at)
+	local edge = P.Exact(P.Tex(host, "glass\\tile", "ARTWORK", 3))
 	edge:SetAllPoints(at)
 	watch({ t, host = host, at = at })
 end
 
+-- What an app opens in. It is there from the first moment and has the shape of the opening, so the picture, its round corners and the
+-- light on its edge grow with it as one thing. ph.back: the picture. ph.edge: the light.
+function P.BuildOpening()
+	local f = CreateFrame("Frame", nil, Phone.host)
+	f:SetAllPoints(Phone.host)
+	f:SetFrameLevel(Phone.host:GetFrameLevel())
+	f:SetAlpha(0) -- until an app opens, or it would lie over the home screen
+	local t = P.Exact(f:CreateTexture(nil, "BACKGROUND", nil, -6))
+	t:SetAllPoints(f)
+	pages[#pages + 1] = { t, 0, 1 }
+	if f.CreateMaskTexture then f.shape = f:CreateMaskTexture() t:AddMaskTexture(f.shape) end
+	ph.back, ph.backing = t, f
+	local edge = CreateFrame("Frame", nil, ph.screen)
+	edge:SetFrameLevel(Phone.host:GetFrameLevel() + 90)
+	edge:SetAllPoints(Phone.host)
+	edge.rim = P.Nine(edge, "glass\\card", .375, 23, "OVERLAY")
+	edge:Hide()
+	ph.edge = edge
+	P.PaintPages()
+	P.ShapeOpening(1)
+end
+-- square corners are round while it is small, and move out of sight as it fills the screen
+function P.ShapeOpening(k)
+	local m = ph.backing and ph.backing.shape
+	if not m then return end
+	local shape, square = P.ScreenShape()
+	local o = square and 90 * k * k or 0
+	local file = square and P.MEDIA .. "model\\halo_mask" or shape
+	if m.wmFile ~= file then m.wmFile = file m:SetTexture(file, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
+	m:ClearAllPoints()
+	m:SetPoint("TOPLEFT", ph.back, "TOPLEFT", -o, o * 2)
+	m:SetPoint("BOTTOMRIGHT", ph.back, "BOTTOMRIGHT", o, -o * 2)
+end
 -- a new wallpaper, or another part of it: file, the part that shows and how dark the player made it
 function P.PaintGlass(left, across, top, down, dim)
 	shown.left, shown.across, shown.top, shown.down = left, across, top, down

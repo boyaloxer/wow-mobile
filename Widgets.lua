@@ -55,7 +55,7 @@ P.Press = press
 -- UI.Button(parent, { text, style = "primary" | "soft" | "danger" | "plain", width, height, onClick })
 function UI.Button(parent, o)
 	local b = CreateFrame("Button", nil, parent)
-	local h = o.height or 44
+	local h = o.height or P.IsGlass() and 48 or 44
 	b:SetSize(o.width or UI.Wide(parent), h)
 	local look = ({ primary = { "accent", "white" }, danger = { "danger", "white" }, soft = { "raised", "text" }, plain = { nil, "accent" } })[o.style or "primary"]
 	local glass = P.IsGlass() and look[1]
@@ -79,9 +79,16 @@ function UI.IconButton(parent, o)
 	if o.background and P.IsGlass() then
 		b.rim = P.Tex(b, "glass\\round", "BORDER")
 		b.rim:SetAllPoints(b)
+		b.shade = P.Shade(b, "round", s)
 		P.Glow(b, s / 2)
 	end
-	function b:SetBack(on) if self.bg then self.bg:SetShown(on) end if self.rim then self.rim:SetShown(on) end end -- the circle behind it
+	-- on: it shines in the main colour, with its picture in the ink for that
+	function b:Lit(on)
+		self.lit = on
+		if self.bg then P.Paint(self.bg, "SetVertexColor", on and "accent" or P.IsGlass() and "clear" or o.background) end
+		P.Paint(self.glyph, "SetVertexColor", on and "on" or o.color or "text")
+	end
+	function b:SetBack(on) if self.bg then self.bg:SetShown(on) end if self.rim then self.rim:SetShown(on) self.shade:SetShown(on) end end -- the circle behind it
 	b.glyph = P.Glyph(b, o.glyph, o.glyphSize or s * .55, o.color == "white" and o.background == "accent" and "on" or o.color or "text")
 	b.glyph:SetPoint("CENTER", b, "CENTER", 0, 0)
 	function b:SetGlyph(name) P.SetGlyph(self.glyph, name) end
@@ -91,12 +98,16 @@ end
 -- UI.Toggle(parent, { get, set }) : get() -> bool, set(bool)
 function UI.Toggle(parent, o)
 	local b = CreateFrame("Button", nil, parent)
-	b:SetSize(46, 28)
-	if P.IsGlass() then b.off, b.on = P.Piece(b, "well", 28), P.Rim(P.Round(b, 14, "accent", nil, "BORDER"), b, "groove", 14, "BORDER")
+	b:SetSize(P.IsGlass() and 50 or 46, P.IsGlass() and 30 or 28)
+	if P.IsGlass() then b.off, b.on = P.Piece(b, "well", 30), P.Rim(P.Round(b, 15, "accent", nil, "BORDER"), b, "groove", 15, "BORDER")
 	else b.off, b.on = P.Round(b, 14, "faint", .55, "BACKGROUND"), P.Round(b, 14, "accent", nil, "BORDER") end
-	b.knob = P.Circle(b, 22, "white", "OVERLAY")
+	b.knob = P.Circle(b, P.IsGlass() and 24 or 22, "white", "OVERLAY")
+	if P.IsGlass() then
+		local edge = P.Tex(b, "glass\\round", "OVERLAY", 2)
+		edge:SetAllPoints(b.knob)
+	end
 	local function place(k)
-		b.knob:SetPoint("LEFT", b, "LEFT", 3 + 18 * k, 0)
+		b.knob:SetPoint("LEFT", b, "LEFT", 3 + (P.IsGlass() and 20 or 18) * k, 0)
 		b.on:SetAlpha(k)
 	end
 	function b:Refresh(animate)
@@ -176,7 +187,7 @@ function UI.Input(parent, o)
 	local e = CreateFrame("EditBox", nil, parent)
 	e:SetSize(o.width or UI.Wide(parent), 44)
 	local pad = 14
-	if P.IsGlass() then pad = 18 P.Piece(e, "well", 44) else P.Round(e, 14, "raised") end
+	if P.IsGlass() then pad = 18 e:SetHeight(46) P.Piece(e, "well", 46) else P.Round(e, 14, "raised") end
 	P.SetFont(e, 15)
 	P.Paint(e, "SetTextColor", "text")
 	e:SetTextInsets(pad, o.clear and 42 or pad, 0, 0)
@@ -214,17 +225,19 @@ end
 function UI.Segment(parent, o)
 	local f = CreateFrame("Frame", nil, parent)
 	local n, w = #o.options, o.width or 296
-	f:SetSize(w, 34)
-	if P.IsGlass() then P.Piece(f, "well", 34) else P.Round(f, 11, "raised") end
+	local h = o.height or P.IsGlass() and 40 or 34
+	f:SetSize(w, h)
+	if P.IsGlass() then P.Piece(f, "well", h) else P.Round(f, 11, "raised") end
 	local mark = CreateFrame("Frame", nil, f)
-	mark:SetSize((w - 6) / n, 28)
-	if P.IsGlass() then P.Piece(mark, "lit", 28, nil, true) else P.Round(mark, 9, "accent") end
-	local labels = {}
+	mark:SetSize((w - 6) / n, h - 6)
+	if P.IsGlass() then P.Piece(mark, "lit", h - 6) else P.Round(mark, 9, "accent") end
+	local labels, gaps = {}, {}
 	function f:Refresh(animate)
 		local _, v = run(self, "segment", o.get)
+		for i, g in pairs(gaps) do g:SetShown(o.options[i][1] ~= v and o.options[i - 1][1] ~= v) end
 		for i, opt in ipairs(o.options) do
 			local on = opt[1] == v
-			P.Paint(labels[i], "SetTextColor", on and "on" or "sub")
+			P.Paint(labels[i], "SetTextColor", on and "on" or P.IsGlass() and "text" or "sub")
 			if on then
 				local to, from = 3 + (i - 1) * (w - 6) / n, self.x
 				self.x = to
@@ -235,7 +248,12 @@ function UI.Segment(parent, o)
 	for i, opt in ipairs(o.options) do
 		local b = CreateFrame("Button", nil, f)
 		b:SetFrameLevel(mark:GetFrameLevel() + 1)
-		b:SetSize((w - 6) / n, 28)
+		b:SetSize((w - 6) / n, h - 6)
+		if P.IsGlass() and i > 1 then -- a hairline between two that are not chosen
+			gaps[i] = P.Fill(f, "ink", .2, "ARTWORK")
+			gaps[i]:SetSize(1, 14)
+			gaps[i]:SetPoint("CENTER", f, "LEFT", 3 + (i - 1) * (w - 6) / n, 0)
+		end
 		b:SetPoint("LEFT", f, "LEFT", 3 + (i - 1) * (w - 6) / n, 0)
 		labels[i] = P.Text(b, opt[2], { size = 13, weight = "medium", justify = "CENTER" })
 		labels[i]:SetPoint("CENTER")
@@ -364,7 +382,7 @@ function UI.Group(parent, width)
 	function g:Row(o)
 		local r = CreateFrame(o.onClick and "Button" or "Frame", nil, self)
 		local w = self:GetWidth()
-		r:SetSize(w, o.height or (o.sub and 58 or 50))
+		r:SetSize(w, P.IsGlass() and (o.height and o.height + 4 or o.sub and 62 or 54) or o.height or (o.sub and 58 or 50))
 		r.line = P.Fill(r, "line", nil, "BORDER")
 		r.line:SetHeight(1)
 		local x = 16
@@ -417,6 +435,11 @@ function UI.Group(parent, width)
 	return g
 end
 
+-- An app's mark for a place of this size: "mark", or the "_s" and "_xs" beside it (64 and 32 dots) that an app of the phone's kind may have
+function P.MarkFile(app, size)
+	local dots = size * P.Dots()
+	return app.mark .. (app.marks and (dots < 30 and "_xs" or dots < 60 and "_s") or "")
+end
 -- An app's icon with round corners, whatever picture the developer gives (128 x 128 looks best)
 -- With the Glass look its mark lies on clear glass, as on the home screen (which passes own and does that itself).
 function P.AppIcon(parent, size, kind, name, own)
@@ -448,7 +471,7 @@ function P.AppIcon(parent, size, kind, name, own)
 		if self.under then
 			for _, t in ipairs({ self.under, self.edge, self.mark }) do t:SetShown(app.mark ~= nil) end
 			self.tex:SetShown(app.mark == nil)
-			if app.mark then return self.mark:SetTexture(app.mark) end
+			if app.mark then return self.mark:SetTexture(P.MarkFile(app, self:GetWidth() * .62)) end
 		end
 		self.tex:SetTexture(app.icon or (P.MEDIA .. "app\\generic"))
 		-- the game's own icons have a baked border: cut it off

@@ -40,7 +40,7 @@ local function makeIcon(parent, app)
 		if app.mark then
 			b.tex:SetAlpha(0)
 			b.mark = b:CreateTexture(nil, "ARTWORK", nil, 2)
-			b.mark:SetTexture(app.mark)
+			b.mark:SetTexture(P.MarkFile(app, ICON - 22))
 			b.mark:SetPoint("TOPLEFT", b.tex, "TOPLEFT", 11, -11)
 			b.mark:SetPoint("BOTTOMRIGHT", b.tex, "BOTTOMRIGHT", -11, 11)
 		end
@@ -106,7 +106,7 @@ local function toPage(n)
 	local h = ph.homeScreen
 	page = n
 	for i, d in ipairs(h.dots) do d:SetAlpha(i == n and 1 or .35) end
-	P.Move(h, "x", -(n - 1) * P.W, .38, function(x) h.grid:SetPoint("TOPLEFT", h, "TOPLEFT", x, 0) end, nil, "swift")
+	P.Move(h, "x", -(n - 1) * P.W, .38, function(x) h.grid:SetPoint("TOPLEFT", h, "TOPLEFT", x, 0) P.Follow() end, nil, "swift")
 end
 
 -- The order: what the player made of it, then what is new, by name. An app that is off or not installed keeps its place.

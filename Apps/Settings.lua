@@ -1,7 +1,7 @@
 -- Settings: built with the same kit as any other app (it only reaches into P for the phone's own switches)
 local _, P = ...
 local UI = P.UI
-local app = P.API:RegisterApp({ id = "settings", name = "Settings", icon = P.MEDIA .. "app\\settings", mark = P.MEDIA .. "app\\settings_mark", color = { .298, .333, .376 }, version = P.VERSION, system = true })
+local app = P.API:RegisterApp({ id = "settings", name = "Settings", icon = P.MEDIA .. "app\\settings", mark = P.MEDIA .. "app\\settings_mark", marks = true, color = { .298, .333, .376 }, version = P.VERSION, system = true })
 
 local function wide() return P.W - 32 end -- a page of this size of screen
 local function bool(key) return { get = function() return P.db[key] end, set = function(v) P.Set(key, v) end } end
