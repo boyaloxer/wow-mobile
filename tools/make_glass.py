@@ -5,7 +5,7 @@ The game can't read a picture's pixels or bend light, so it is worked out here, 
 - Media/glass/page_<wallpaper>: the same, much softer, behind the pages of apps
 - Media/glass/card, box, pill, well and so on: the light and the dark on the edges, laid over that. They fit any colour.
 - WallLooks.lua: the colours that go with each wallpaper
-- Media/wall/brass, slate, sand: three wallpapers made for it"""
+- Media/wall/brass, slate, sand: three wallpapers made for it. chrome, bloom, midnight and print are made by tools/make_walls.py."""
 import os, sys
 import numpy as np
 from PIL import Image
@@ -34,7 +34,9 @@ def folds(stops, seed, angle):
 NEW = {"brass": folds([(0, "#17141C"), (.35, "#2B262B"), (.62, "#4D3E38"), (.85, "#7E6345"), (1, "#A18458")], 5, -.75), "slate": folds([(0, "#333B4B"), (.35, "#475165"), (.65, "#65718A"), (1, "#8490A6")], 3, -.5),
        "sand": folds([(0, "#A89A92"), (.3, "#C4B8B0"), (.6, "#D9D3CD"), (.82, "#E6D9C3"), (1, "#D39C70")], 8, -.9)}
 # for these the colours were chosen by eye
-CHOSEN = {"brass": dict(ink="#FAF5EC", acc="#D8AE6C", on="#231A10", hi="#F0CD92", cover="#0A0710"), "slate": dict(ink="#FFFFFF", acc="#2F6BA3", on="#FFFFFF", hi="#C4E0FF", cover="#121826"),
+CHOSEN = {"chrome": dict(ink="#F7F5FF", acc="#C7B5FF", on="#17122B", hi="#DDD2FF", cover="#0D0B18"), "bloom": dict(ink="#FAF6FB", acc="#F39BEA", on="#2A0D28", hi="#F9BDF3", cover="#0C0A0D"),
+          "midnight": dict(ink="#F4F6FF", acc="#FF9C33", on="#231203", hi="#FFBE78", cover="#050A20"), "print": dict(ink="#1A1214", acc="#D81414", on="#FFFFFF", hi="#A80B0B", cover="#F4F2F1"),
+          "brass": dict(ink="#FAF5EC", acc="#D8AE6C", on="#231A10", hi="#F0CD92", cover="#0A0710"), "slate": dict(ink="#FFFFFF", acc="#2F6BA3", on="#FFFFFF", hi="#C4E0FF", cover="#121826"),
           "sand": dict(ink="#2A1F1B", acc="#9C4A26", on="#FFFFFF", hi="#7E3717", cover="#F8F4EF")}
 
 # ---------------------------------------------------------------- colours from a picture (in OKLab, where equal steps look equal)
@@ -158,7 +160,7 @@ if __name__ == "__main__":
     shade("shade_round", 40, 40, 20, None, .75, 128); shade("shade_tile", 58, 58, 16, None, .85, 128)
     corners(); marks(); rows = []
     for n in ("glyphs", "round", "round_line", "circle", "squircle"): half(n)
-    for n in ("dusk", "aurora", "tide", "graphite", "brass", "slate", "sand"):
+    for n in ("chrome", "bloom", "midnight", "print", "dusk", "aurora", "tide", "graphite", "brass", "slate", "sand"):
         o = look(n, np.asarray(Image.open(f"{OUT}/wall/{n}.tga").convert("RGB")).astype(float) / 255)
         rows.append(f"\t{n} = {{ " + ", ".join(f"{k} = {{ " + ", ".join(f"{v:.3f}" for v in o[k]) + " }" for k in ("ink", "head", "acc", "on", "hi", "mark", "cover", "back")) + f", shade = {o['shade']:.2f} }},")
     open(f"{ROOT}/WallLooks.lua", "w").write("-- The colours that go with each wallpaper. Made by tools/make_glass.py from the pictures; change them there.\nlocal _, P = ...\nP.WALL_LOOKS = {\n" + "\n".join(rows) + "\n}\n")
