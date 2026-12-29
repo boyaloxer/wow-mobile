@@ -14,6 +14,7 @@ local function run(f, where, fn, ...) if fn then return P.Guard(P.OwnerOf(f), wh
 P.Run = run
 
 UI.Text, UI.Paint = P.Text, P.Paint
+function UI.IsGlass() return P.IsGlass() end -- which of the two styles the player has
 -- how wide a thing is that fills the page it is on, with the usual 16 at each side
 function UI.Wide(parent) return P.PageWidth(P.OwnerOf(parent)) - 32 end
 function UI.Color(name, alpha) return P.Rgba(name, alpha) end
@@ -33,7 +34,110 @@ function UI.Icon(parent, size)
 	return P.GlassPicture(parent, t, size)
 end
 -- a line around something: what is chosen
-function UI.Ring(parent, radius, colour, alpha) return P.Outline(parent, radius or 14, colour or "accent", alpha) end
+function UI.Ring(parent, radius, colour, alpha) return P.Outline(parent, radius or 14, colour or P.IsGlass() and "print" or "accent", alpha) end
+-- The mark on what is chosen among pictures: a small round check. It hides and shows with :SetShown
+function UI.Chosen(parent, size)
+	local d = CreateFrame("Frame", nil, parent)
+	size = size or 26
+	d:SetSize(size, size)
+	P.Circle(d, size, "accent", "ARTWORK"):SetPoint("CENTER")
+	if P.IsGlass() then
+		P.Tex(d, "glass\\round", "ARTWORK", 2):SetAllPoints(d)
+		P.Shade(d, "round", size)
+	end
+	P.Glyph(d, "check", size * .58, "on"):SetPoint("CENTER")
+	return d
+end
+-- UI.WallTile(parent, width, height): a background in the shape of a phone's screen. tile:SetWall(id), tile:Choose(on)
+function UI.WallTile(parent, w, h)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetSize(w, h)
+	local r = w / 8 -- how round halo_mask is at this size
+	local pic = f:CreateTexture(nil, "ARTWORK")
+	pic:SetAllPoints(f)
+	if f.CreateMaskTexture then
+		local m = f:CreateMaskTexture()
+		m:SetTexture(P.MEDIA .. "model\\halo_mask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		m:SetAllPoints(pic)
+		pic:AddMaskTexture(m)
+	end
+	if P.IsGlass() then
+		P.Shade(f, "small", r)
+		P.Rim(P.Nine(f, "round", .375, r, "BACKGROUND", -7), f, "box", r, "OVERLAY"):SetColor("back")
+	end
+	local over = CreateFrame("Frame", nil, f)
+	over:SetPoint("TOPLEFT", -3, 3)
+	over:SetPoint("BOTTOMRIGHT", 3, -3)
+	local ring, check = UI.Ring(over, r + 3), UI.Chosen(over)
+	check:SetPoint("BOTTOM", f, "BOTTOM", 0, 10)
+	function f:SetWall(id) P.PaintWall(pic, id, w, h) end
+	function f:Choose(on) ring:SetShown(on) check:SetShown(on) end
+	f:Choose(false)
+	return f
+end
+-- UI.Window(name, width, height): the phone lying on its side, for what needs more room than a page. It has the player's finish and wallpaper,
+-- can be dragged by its edge, and Escape closes it. -> window, window.screen (what to build on), window.wide and window.high (its size)
+function UI.Window(name, w, h)
+	local f = CreateFrame("Frame", name, UIParent)
+	f:SetFrameStrata("HIGH")
+	f:SetSize(w, h)
+	f:SetPoint("CENTER")
+	f:EnableMouse(true)
+	f:SetMovable(true)
+	f:SetClampedToScreen(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", f.StartMoving)
+	f:SetScript("OnDragStop", f.StopMovingOrSizing)
+	if UISpecialFrames then table.insert(UISpecialFrames, name) end
+	P.Shadow(f, 26, .5)
+	local metal = P.Round(f, 46, P.Finish(P.db.finish))
+	local black = CreateFrame("Frame", nil, f)
+	black:SetPoint("TOPLEFT", 3, -3)
+	black:SetPoint("BOTTOMRIGHT", -3, 3)
+	P.Round(black, 43, "black")
+	local s = CreateFrame("Frame", nil, f)
+	s:SetPoint("TOPLEFT", 12, -12)
+	s:SetSize(w - 24, h - 24)
+	f.screen, f.wide, f.high = s, w - 24, h - 24
+	if P.IsGlass() then P.PageBox(s, 34, f.wide, f.high) else P.Round(s, 34, "bg") end
+	f:HookScript("OnShow", function() metal:SetColor(P.Finish(P.db.finish)) end)
+	f:Hide()
+	return f
+end
+-- UI.Model(parent, width, height): a picture of a phone or tablet with the player's own wallpaper on its screen. picture:SetModel(id)
+local SMALL = 250 / 930 -- the pictures in Media/model are drawn at this size, 256 high
+function UI.Model(parent, boxW, boxH)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetSize(boxW, boxH)
+	local wall, pic = f:CreateTexture(nil, "ARTWORK", nil, 0), f:CreateTexture(nil, "ARTWORK", nil, 1)
+	pic:SetPoint("CENTER")
+	local mask = f.CreateMaskTexture and f:CreateMaskTexture()
+	if mask then mask:SetAllPoints(wall) wall:AddMaskTexture(mask) end
+	function f:SetModel(id)
+		local m = P.MODELS[id]
+		local i, k = m.inset -- k: how large one unit of the real thing is here
+		local w, h = m.w or 360, m.h or 760
+		if m.own then
+			local wide = math.min(boxW, boxH * m.ratio)
+			pic:SetSize(wide, wide / m.ratio)
+			k = wide / (w + i[1] + i[3])
+		else
+			local file = m.tablet and 256 or 128
+			local high = math.min(boxH * 256 / 250, boxW / ((w + i[1] + i[3]) * SMALL) * 256)
+			pic:SetSize(high * file / 256, high)
+			k = SMALL * high / 256
+		end
+		pic:SetTexture(m.file or P.MEDIA .. "model\\" .. id .. "_small")
+		wall:SetSize(w * k, h * k)
+		wall:SetPoint("CENTER", pic, "CENTER", (i[1] - i[3]) / 2 * k, (i[4] - i[2]) / 2 * k)
+		P.PaintWall(wall, P.db.wallpaper, w * k, h * k)
+		if mask then
+			local shape = m.mask or id == "halo" and P.MEDIA .. "model\\halo_mask"
+			mask:SetTexture(shape or "Interface\\Buttons\\WHITE8X8", shape and "CLAMPTOBLACKADDITIVE" or "CLAMP", shape and "CLAMPTOBLACKADDITIVE" or "CLAMP")
+		end
+	end
+	return f
+end
 
 -- a button that dims while it is pressed
 local function press(b, onClick)
@@ -65,8 +169,9 @@ function UI.Button(parent, o)
 	b:SetSize(o.width or UI.Wide(parent), h)
 	local look = ({ primary = { "accent", "white" }, danger = { "danger", "white" }, soft = { "raised", "text" }, plain = { nil, "accent" } })[o.style or "primary"]
 	local glass = P.IsGlass() and look[1]
+	if glass and look[1] == "danger" then look = { "danger", "danger" } end -- clear glass with red words: it warns, and doesn't shout
 	if glass then
-		b.bg = P.Piece(b, ({ accent = "lit", danger = "danger" })[look[1]] or "clear", math.min(h, 52))
+		b.bg = P.Piece(b, look[1] == "accent" and "lit" or "clear", math.min(h, 52))
 		P.Glow(b, math.min(h, 52) / 2)
 	elseif look[1] then b.bg = P.Round(b, math.min(14, h / 2), look[1]) end
 	b.label = P.Text(b, o.text, { size = o.size or 15, weight = "medium", color = look[1] == "accent" and "on" or look[2], justify = "CENTER" })
@@ -136,6 +241,32 @@ function UI.Toggle(parent, o)
 	return b
 end
 
+-- UI.Check(parent, { size, get, set }): a round box to tick, the same size on and off
+function UI.Check(parent, o)
+	local b = CreateFrame("Button", nil, parent)
+	local s = o.size or 26
+	b:SetSize(s, s)
+	if P.IsGlass() then 
+		b.off, b.on = P.Piece(b, "well", s), P.Piece(b, "lit", s, "BORDER", true)
+		P.Outline(b, s / 2, "sub", .6, "BACKGROUND", 6) -- so that an empty one is seen too
+	else b.off, b.on = P.Outline(b, s / 2, "faint", nil, "BACKGROUND"), P.Round(b, s / 2, "accent", nil, "BORDER") end
+	b.mark = P.Glyph(b, "check", s * .6, "on")
+	b.mark:SetPoint("CENTER")
+	function b:Refresh()
+		local ok, v = run(self, "check", o.get)
+		v = ok and v and true or false
+		self.on:SetShown(v)
+		self.mark:SetShown(v)
+	end
+	press(b, function(self)
+		local _, v = run(self, "check", o.get)
+		run(self, "check", o.set, not v)
+		self:Refresh()
+	end)
+	b:Refresh()
+	return b
+end
+
 -- UI.Slider(parent, { min, max, step, width, get, set })
 function UI.Slider(parent, o)
 	local s = CreateFrame("Frame", nil, parent)
@@ -151,7 +282,7 @@ function UI.Slider(parent, o)
 	local fill = CreateFrame("Frame", nil, s)
 	fill:SetPoint("LEFT", rail, "LEFT", 0, 0)
 	fill:SetSize(6, 6)
-	P.Round(fill, 3, "accent")
+	P.Round(fill, 3, glass and "print" or "accent")
 	local knob = CreateFrame("Frame", nil, s)
 	knob:SetSize(kn, glass and 26 or 22)
 	if glass then P.Piece(knob, "clear", 26) -- a clear drop: the bar shows through it
@@ -352,7 +483,7 @@ function UI.Scroll(parent)
 		for _, it in ipairs(self.items) do
 			local w = it.w
 			if w:IsShown() then
-				y = y + it.gap
+				y = y + (y == 0 and math.min(it.gap, 10) or it.gap) -- every page begins at the same height
 				w:ClearAllPoints()
 				w:SetPoint("TOPLEFT", body, "TOPLEFT", it.left, -y)
 				y = y + (w.GetStringHeight and w:GetStringHeight() or w:GetHeight())
@@ -485,7 +616,7 @@ function P.AppIcon(parent, size, kind, name, own)
 			self.tex:SetShown(app.mark == nil)
 			if app.mark then return self.mark:SetTexture(P.MarkFile(app, self:GetWidth() * .62)) end
 		end
-		self.tex:SetTexture(app.icon or (P.MEDIA .. "app\\generic"))
+		self.tex:SetTexture(app.icon)
 		-- the game's own icons have a baked border: cut it off
 		if type(app.icon) == "number" or tostring(app.icon):lower():find("^interface\\icons\\") then self.tex:SetTexCoord(.08, .92, .08, .92) else self.tex:SetTexCoord(0, 1, 0, 1) end
 	end

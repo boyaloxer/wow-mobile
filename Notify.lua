@@ -186,8 +186,8 @@ function P.BuildCenter()
 		c.tiles[i] = b
 	end
 	P.Text(inner, "Notifications", { size = 18, weight = "bold", color = "ink" }):SetPoint("TOPLEFT", inner, "TOPLEFT", 20, -156)
-	c.clear = P.UI.Button(inner, { text = "Clear", style = "plain", width = 60, height = 30, size = 14, onClick = function() wipe(notes) P.Emit("NOTES") end })
-	c.clear:SetPoint("TOPRIGHT", inner, "TOPRIGHT", -14, -152)
+	c.clear = P.UI.Button(inner, { text = "Clear", style = P.IsGlass() and "soft" or "plain", width = 62, height = 30, size = 13, onClick = function() wipe(notes) P.Emit("NOTES") end })
+	c.clear:SetPoint("TOPRIGHT", inner, "TOPRIGHT", -16, -151)
 	c.none = P.Text(inner, "No new notifications.", { size = 14, color = "ink", alpha = .55 })
 	c.none:SetPoint("TOPLEFT", inner, "TOPLEFT", 20, -192)
 	local area = CreateFrame("Frame", nil, inner)

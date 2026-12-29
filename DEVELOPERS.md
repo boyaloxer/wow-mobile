@@ -174,6 +174,11 @@ Create it out of combat: in combat `SecureButton` returns nil and `"combat"`.
 | `Segment(parent, { options = { { value, label } }, width, get, set })` | |
 | `Input(parent, { hint, width, max, search, onEnter, onChange })` | `search = true`: the player can type as soon as the page opens. Make it on the page's `body` |
 | `Scroll(parent)` | `:Add(widget, gap, left)`, `:Heading(text)`, `:Paragraph(text)`, `:Layout()`. Make widgets children of `scroll.body`. |
+| `Check(parent, { size, get, set })` | A round box to tick, the same size on and off. `:Refresh()` |
+| `WallTile(parent, width, height)` | A background in the shape of a screen. `:SetWall(id)`, `:Choose(on)` marks it as the chosen one |
+| `Model(parent, width, height)` | A phone or tablet with the player's wallpaper on it. `:SetModel(id)` |
+| `Chosen(parent, size)` | The round mark on what is chosen among pictures. `:SetShown(on)` |
+| `Window(name, width, height)` | The phone lying on its side, for what needs more room. Build on `window.screen`, which is `window.wide` by `window.high`. Dragging and Escape work by themselves |
 | `Group(parent, width)` | A card of rows. `:Row({ glyph, title, sub, value, toggle, chevron, onClick })`, `row:Set({ title, sub, value })`, `:Layout()` |
 | `Glyph(parent, name, size, color)`, `Box(parent, radius, color)` | |
 | `Icon(parent, size)` | a texture for one of the game's icons, with round corners and a glass edge |
@@ -186,8 +191,11 @@ are glass by themselves. An app made with the kit and named colors needs nothing
 
 - Words on something in `accent` are `on`, not `white`: the main color can be a light one. Something that rises or falls is `up` or `down`.
 - What lies over a page and has to hide it, like a bar at the bottom: `UI.Box(frame, 14, "sheet")`.
+- Lists and tables lie on one card (`UI.Box(frame, 20, "surface")`, or a `Group`) with a fine line between the rows, 16 from the sides of the page.
+- What deletes something: `style = "danger"`. On glass that is clear glass with red words.
+- `UI.IsGlass()` says which style the player has, for the rare case that needs to know.
 - What is chosen: `UI.Ring(frame, radius)`, a line around it. A box in `accent` behind a card would show through.
-Glyphs: `back chevron close check plus gear camera bell moon sun flip timer palette image sound trash info grid lock signal battery phone share circle coin bag shield star list text`.
+Glyphs: `back chevron close check plus gear camera bell moon sun flip timer palette image sound trash info grid lock signal battery phone share circle coin bag shield star list text person minus`.
 
 ## When your app breaks
 

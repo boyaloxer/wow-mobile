@@ -73,6 +73,7 @@ end
 
 -- Behind a page: the wallpaper, much softer. It fills host between top and bottom (from the screen's top; the whole screen when left out).
 local pages, panes = {}, {}
+local boxes = {} -- the same in windows of their own, which stay when the phone is built anew
 function P.ForgetPanes() pages, panes = {}, {} end
 function P.PagePicture(host, top, bottom)
 	local t = host:CreateTexture(nil, "BACKGROUND", nil, -6)
@@ -236,8 +237,29 @@ function P.PaintGlass(left, across, top, down, dim)
 	for _, p in ipairs(panes) do picture(p) follow(p, true) end
 	P.PaintPages()
 end
+-- the soft wallpaper with round corners, for a window beside the phone. w, h: how large it is
+function P.PageBox(host, radius, w, h)
+	local r, b = radius, {}
+	local function part(x0, y0, x1, y1, mask)
+		local t = face(host, mask)
+		t:SetPoint("TOPLEFT", host, "TOPLEFT", x0, -y0)
+		t:SetPoint("BOTTOMRIGHT", host, "TOPLEFT", x1, -y1)
+		b[#b + 1] = { t, x0 / w, x1 / w, y0 / h, y1 / h }
+	end
+	part(r - 1, 0, w - r + 1, h) part(0, r - 1, r, h - r + 1) part(w - r, r - 1, w, h - r + 1) -- (over each other a little, as above)
+	part(0, 0, r, r, "corner_tl") part(w - r, 0, w, r, "corner_tr") part(0, h - r, r, h, "corner_bl") part(w - r, h - r, w, h, "corner_br")
+	boxes[#boxes + 1] = b
+	P.PaintPages()
+end
 function P.PaintPages()
 	if not shown.page then return end
+	for _, b in ipairs(boxes) do
+		for _, p in ipairs(b) do
+			p[1]:SetTexture(shown.page)
+			p[1]:SetVertexColor(shown.pageV, shown.pageV, shown.pageV)
+			p[1]:SetTexCoord(shown.left + p[2] * shown.across, shown.left + p[3] * shown.across, shown.top + (.15 + p[4] * .6) * shown.down, shown.top + (.15 + p[5] * .6) * shown.down)
+		end
+	end
 	for _, p in ipairs(pages) do
 		p[1]:SetTexture(shown.page)
 		p[1]:SetVertexColor(shown.pageV, shown.pageV, shown.pageV)

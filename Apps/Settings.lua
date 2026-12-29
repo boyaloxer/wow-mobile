@@ -65,29 +65,19 @@ app:AddScreen("look", { title = "Look", build = function(body)
 	end
 	s:Heading("Wallpaper")
 	local walls, picks = CreateFrame("Frame", nil, s.body), {}
-	local across = math.floor((wide() + 10.6) / 84.6)
-	walls:SetSize(wide(), math.ceil(#P.wallOrder / across) * 168 - 10)
-	local function pick() for k, p in pairs(picks) do p:SetShown(P.db.wallpaper == k) end end
+	local across = math.floor((wide() + 10) / 82)
+	local step = (wide() + 10) / across -- from one to the next: they fill the page from side to side
+	local high = math.floor((step - 10) * 2.1)
+	walls:SetSize(wide(), math.ceil(#P.wallOrder / across) * (high + 12) - 12)
+	local function pick() for k, p in pairs(picks) do p:Choose(P.db.wallpaper == k) end end
 	body.pick = pick
 	for i, k in ipairs(P.wallOrder) do
 		local b = CreateFrame("Button", nil, walls)
-		b:SetSize(74, 156)
-		b:SetPoint("TOPLEFT", walls, "TOPLEFT", (i - 1) % across * 84.6, -math.floor((i - 1) / across) * 168)
-		local pic = b:CreateTexture(nil, "ARTWORK")
-		P.PaintWall(pic, k, 74, 156)
-		pic:SetAllPoints(b)
-		if b.CreateMaskTexture then
-			local m = b:CreateMaskTexture()
-			m:SetTexture(P.MEDIA .. "model\\halo_mask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-			m:SetAllPoints(pic)
-			pic:AddMaskTexture(m)
-		end
-		local dot = CreateFrame("Frame", nil, b)
-		dot:SetSize(26, 26)
-		dot:SetPoint("BOTTOM", b, "BOTTOM", 0, 10)
-		P.Circle(dot, 26, "accent"):SetPoint("CENTER")
-		P.Glyph(dot, "check", 15, "on"):SetPoint("CENTER")
-		picks[k] = dot
+		b:SetSize(step - 10, high)
+		b:SetPoint("TOPLEFT", walls, "TOPLEFT", (i - 1) % across * step, -math.floor((i - 1) / across) * (high + 12))
+		picks[k] = UI.WallTile(b, step - 10, high)
+		picks[k]:SetPoint("TOPLEFT")
+		picks[k]:SetWall(k)
 		P.Press(b, function() P.Set("wallpaper", k) pick() end)
 	end
 	pick()
@@ -110,25 +100,27 @@ app:AddScreen("model", { title = "Phone or tablet", build = function(body)
 		end
 		for id, d in pairs(dots) do d:SetShown(P.db.finish == id) end
 	end
-	local function shelf(tablets, w, step, own)
+	local pics = {}
+	body.pics = pics
+	local function shelf(tablets, across, own) -- side by side, over the whole width
+		local gap = 6
+		local w = (wide() - gap * (across - 1)) / across
 		local row, n = CreateFrame("Frame", nil, s.body), 0
 		row:SetSize(wide(), 164)
 		for _, id in ipairs(own or P.MODEL_ORDER) do
 			if own or (P.MODELS[id].tablet or false) == tablets then
 				local b = CreateFrame("Button", nil, row)
 				b:SetSize(w, 164)
-				local across = math.max(1, math.floor((wide() + step - w) / step))
-				b:SetPoint("TOPLEFT", row, "TOPLEFT", n % across * step, -math.floor(n / across) * 170)
-				row:SetHeight(math.floor(n / across) * 170 + 164)
+				b:SetPoint("TOPLEFT", row, "TOPLEFT", n % across * (w + gap), -math.floor(n / across) * 172)
+				row:SetHeight(math.floor(n / across) * 172 + 164)
 				n = n + 1
 				P.Round(b, 14, "surface")
-				b.on = P.Outline(b, 14, "accent")
-				b.on.middle:Hide()
-				local pic, m = b:CreateTexture(nil, "ARTWORK"), P.MODELS[id]
-				pic:SetTexture(own and m.file or P.MEDIA .. "model\\" .. id .. "_small")
-				if own then local k = math.min(w - 12, 116 * m.ratio) pic:SetSize(k, k / m.ratio) else pic:SetSize(tablets and 124 or 62, 124) end
-				pic:SetPoint("TOP", b, "TOP", 0, -8)
-				b.name = P.Text(b, m.name, { size = 12, weight = "medium", justify = "CENTER", width = w - 8 })
+				b.on = UI.Ring(b, 14)
+				local pic = UI.Model(b, w - 10, own and 116 or 122)
+				pic:SetPoint("TOP", b, "TOP", 0, -9)
+				pic:SetModel(id)
+				pics[id] = pic
+				b.name = P.Text(b, P.MODELS[id].name, { size = 12, weight = "medium", justify = "CENTER", width = w - 4 })
 				b.name:SetPoint("BOTTOM", b, "BOTTOM", 0, 11)
 				P.Press(b, function() P.Set("model", id) mark() end)
 				picks[id] = b
@@ -137,12 +129,12 @@ app:AddScreen("model", { title = "Phone or tablet", build = function(body)
 		return row
 	end
 	s:Heading("Phones")
-	s:Add(shelf(false, 63, 66.25), 8)
+	s:Add(shelf(false, 5), 8)
 	s:Heading("Tablets")
-	s:Add(shelf(true, 129, 132.5), 8)
+	s:Add(shelf(true, 2), 8)
 	if #P.ownModels > 0 then
 		s:Heading("Your own")
-		s:Add(shelf(true, 104, 112, P.ownModels), 8)
+		s:Add(shelf(true, P.IsTablet() and 5 or 3, P.ownModels), 8)
 	end
 	s:Paragraph("A tablet shows more at once. An app that was made for phones only keeps its width there.")
 	s:Heading("Finish")
@@ -152,8 +144,16 @@ app:AddScreen("model", { title = "Phone or tablet", build = function(body)
 		local b = CreateFrame("Button", nil, swatches)
 		b:SetSize(37, 40)
 		b:SetPoint("LEFT", swatches, "LEFT", (i - 1) * 41.5, 0)
-		P.Circle(b, 35, "faint", "BACKGROUND"):SetPoint("CENTER")
-		P.Circle(b, 32, P.Finish(id)):SetPoint("CENTER")
+		if P.IsGlass() then
+			P.Shade(b, "round", 35)
+			P.Circle(b, 35, P.Finish(id), "ARTWORK", 0):SetPoint("CENTER")
+			local edge = P.Tex(b, "glass\\round", "ARTWORK", 2)
+			edge:SetSize(35, 35)
+			edge:SetPoint("CENTER")
+		else
+			P.Circle(b, 35, "faint", "BACKGROUND"):SetPoint("CENTER")
+			P.Circle(b, 32, P.Finish(id)):SetPoint("CENTER")
+		end
 		dots[id] = P.Glyph(b, "check", 18, { .08, .08, .1 })
 		dots[id]:SetPoint("CENTER")
 		P.Press(b, function() P.Set("finish", id) mark() end)
@@ -162,7 +162,11 @@ app:AddScreen("model", { title = "Phone or tablet", build = function(body)
 	s:Paragraph("The last one is your class color.")
 	body.mark = mark
 	mark()
-end, onShow = function(body) body.mark() end })
+	P.Watch("SETTING", function(k) if (k == "model" or k == "finish") and body:IsVisible() then mark() end end)
+end, onShow = function(body)
+	for id, p in pairs(body.pics) do p:SetModel(id) end -- (the wallpaper may be another now)
+	body.mark()
+end })
 
 app:AddScreen("notify", { title = "Notifications",
 	build = function(body)

@@ -152,8 +152,15 @@ local function handles()
 		f:SetPoint("TOPLEFT", at, "TOPLEFT", -8, 8)
 		f:SetPoint("BOTTOMRIGHT", at, "BOTTOMRIGHT", 8, -8)
 		f:EnableMouse(true)
-		P.Round(f, 10, "accent", .35)
-		P.Outline(f, 10, "accent")
+		if k == "home" then -- round, like the button
+			local t = P.Tex(f, "circle", "BACKGROUND")
+			t:SetAllPoints(f)
+			P.Paint(t, "SetVertexColor", "accent", .45)
+			P.Tex(f, "glass\\round", "BORDER"):SetAllPoints(f)
+		else
+			P.Round(f, 10, "accent", .35)
+			P.UI.Ring(f, 10)
+		end
 		P.Tip(f, k == "side" and "Side button" or "Home button", "Drag it to where you want it.")
 		local dx, dy
 		local function follow()

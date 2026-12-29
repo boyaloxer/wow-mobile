@@ -114,7 +114,7 @@ local function buildStatus()
 	-- signal: the connection to the game. battery: the wear on your gear.
 	ph.signal, ph.battery = P.Glyph(bar, "signal", 17, "text"), P.Glyph(bar, "battery", 25, "text")
 	ph.battery:SetPoint("RIGHT", bar, "RIGHT", -30, -3)
-	ph.signal:SetPoint("RIGHT", ph.battery, "LEFT", -5, 1)
+	ph.signal:SetPoint("RIGHT", ph.battery, "LEFT", -5, 0)
 	-- the charge: a rounded bar with the same gap to the shell on every side when it is full
 	local charge = CreateFrame("Frame", nil, bar)
 	charge:SetPoint("LEFT", ph.battery, "LEFT", 4.75, 0)
@@ -287,10 +287,10 @@ local masks, shape = {}
 local SQUARE = "Interface\\Buttons\\WHITE8X8"
 local function wrap() return shape == SQUARE and "CLAMP" or "CLAMPTOBLACKADDITIVE" end
 function P.ScreenShape() return shape or SQUARE, (shape or SQUARE) == SQUARE end
-function P.WallMask(host, tex)
+function P.WallMask(host, tex, at) -- at: what has the shape, when that is not the picture itself
 	if not host.CreateMaskTexture then return end
 	local m = host:CreateMaskTexture()
-	m:SetAllPoints(tex)
+	m:SetAllPoints(at or tex)
 	tex:AddMaskTexture(m)
 	masks[#masks + 1] = m
 	if shape then m:SetTexture(shape, wrap(), wrap()) end
@@ -444,7 +444,7 @@ function Phone.PaintPill()
 	pill.lens:SetShown(l == nil)
 	pill.lens:SetPoint("RIGHT", pill, "RIGHT", pill.rest == 92 and -9 or -8.5, 0)
 	pill:SetShown(l ~= nil or not pill.none)
-	if l then P.Paint(pill.dot, "SetVertexColor", l.color or "accent") end
+	if l then P.Paint(pill.dot, "SetVertexColor", l.color or P.IsGlass() and P.OverLook().hi or "accent") end
 	local to = l and math.min(178, 23 + pill.left:GetStringWidth() + 14 + pill.right:GetStringWidth() + 12) or pill.rest
 	local from = pill:GetWidth()
 	if math.abs(to - from) < 3 then return end

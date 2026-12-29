@@ -22,7 +22,7 @@ function API:RegisterApp(o)
 	if type(o.id) ~= "string" or not o.id:match("^[%w_]+$") or #o.id > 20 then error("RegisterApp: id must be 1 to 20 letters, digits or _", 2) end
 	if type(o.name) ~= "string" or o.name == "" then error("RegisterApp: name is missing", 2) end
 	if P.apps[o.id] then error("RegisterApp: an app with the id '" .. o.id .. "' is already installed", 2) end
-	local app = setmetatable({ id = o.id, name = o.name, icon = o.icon, mark = o.mark, marks = o.marks, color = type(o.color) == "table" and o.color or { .3, .36, .46 },
+	local app = setmetatable({ id = o.id, name = o.name, icon = o.icon or P.MEDIA .. "app\\generic", mark = o.mark or not o.icon and P.MEDIA .. "app\\generic_mark" or nil, marks = o.marks or not o.icon and not o.mark, color = type(o.color) == "table" and o.color or { .3, .36, .46 },
 		version = tostring(o.version or "1.0"), author = o.author, start = o.start or "main", immersive = o.immersive, system = o.system, tablet = o.tablet or o.system,
 		launch = o.launch, onStop = o.onStop, onInit = o.onInit, onOpen = o.onOpen, onClose = o.onClose,
 		defs = {}, screens = {}, stack = {}, events = {}, handlers = {}, faults = {}, epoch = 0, badge = 0 }, App)
@@ -139,7 +139,7 @@ local function buildRoot(app)
 		bar:SetPoint("BOTTOM", P.IsGlass() and P.Phone.host or root, "BOTTOM", 0, 0) -- (it rides on the opening's lower edge)
 		bar:SetHeight(TABS + P.HOME)
 		bar:EnableMouse(true)
-		root.tabs = {}
+		root.tabs, root.order = {}, {}
 		local w, x, y = P.W / #app.tabs, 0, 0
 		if P.IsGlass() then -- a bar of its own that floats over the page, and a drop on it for the tab that is open
 			local long = math.min(P.W - 28, 118 * #app.tabs + 12)
@@ -153,7 +153,12 @@ local function buildRoot(app)
 			local drop = CreateFrame("Frame", nil, float)
 			drop:SetSize(w, TABS - 10)
 			P.Piece(drop, "clear", TABS - 10, nil, true)
-			bar.drop, bar.dropAt = drop, function(k) drop:SetPoint("LEFT", float, "LEFT", k, 0) end
+			bar.drop, bar.dropAt = drop, function(k) -- k: at which tab, also between two
+				local n = math.max(1, math.min(#app.tabs, math.floor(k)))
+				local a, b = root.order[n], root.order[math.min(#app.tabs, n + 1)]
+				drop:SetPoint("LEFT", float, "LEFT", P.Lerp(a.x, b.x, k - n), 0)
+				drop:SetWidth(P.Lerp(a.w, b.w, k - n))
+			end
 			root.bar = bar
 			root.pages = CreateFrame("Frame", nil, root) -- pages end where the bar begins, also while the app opens
 			root.pages:SetPoint("TOPLEFT", root, "TOPLEFT", 0, 0)
@@ -172,13 +177,28 @@ local function buildRoot(app)
 			b:SetSize(w, TABS)
 			b:SetPoint("TOPLEFT", bar, "TOPLEFT", x + (i - 1) * w, y)
 			b:SetFrameLevel(bar:GetFrameLevel() + 6)
-			b.x = 6 + (i - 1) * w
+			b.n, b.x, b.w = i, 6 + (i - 1) * w, w
 			b.g = P.Glyph(b, t.glyph or "grid", 22, "sub")
 			b.g:SetPoint("TOP", b, "TOP", 0, -9)
 			b.l = P.Text(b, t.label, { size = 11, weight = "medium", color = "sub", justify = "CENTER" })
 			b.l:SetPoint("TOP", b, "TOP", 0, -34)
 			P.Press(b, function() app:Open(t.screen) end)
-			root.tabs[t.screen] = b
+			root.tabs[t.screen], root.order[i] = b, b
+		end
+		if P.IsGlass() then -- a long word gets more room than a short one
+			local all, tight = 0, false
+			for _, b in ipairs(root.order) do
+				b.need = b.l:GetStringWidth() + 18
+				all, tight = all + b.need, tight or b.need > w
+			end
+			local at = 0
+			for _, b in ipairs(tight and root.order or {}) do
+				b.w = b.need + (w * #app.tabs - all) / #app.tabs
+				b.x = 6 + at
+				b:SetWidth(b.w)
+				b:SetPoint("TOPLEFT", bar, "TOPLEFT", x + at, y)
+				at = at + b.w
+			end
 		end
 	end
 	if P.IsGlass() then
@@ -213,7 +233,9 @@ local function ensure(app, name)
 	if not def.transparent then
 		-- only between the status bar and the home strip: a square page may not reach the glass's round corners
 		local high, low = math.max(P.STATUS, P.Corner() * .8), math.max(P.HOME, P.Corner() * .5)
-		if P.IsGlass() then s.fill = P.PagePicture(s, high, P.H - low)
+		if P.IsGlass() then
+			s.fill = P.PagePicture(s, high, P.H)
+			P.WallMask(s, s.fill, P.Phone.parts.screen)
 		else
 			s.fill = P.Fill(s, "bg")
 			s.fill:SetPoint("TOPLEFT", s, "TOPLEFT", 0, -high)
@@ -269,7 +291,7 @@ local function shown(app, s, arg)
 		P.Paint(b.l, "SetTextColor", c)
 		if on and app.root.bar then
 			local bar = app.root.bar
-			if bar.k and bar:IsVisible() then P.Move(bar, "k", b.x, .3, bar.dropAt, nil, "swift") else bar.k = b.x bar.dropAt(b.x) end
+			if bar.k and bar:IsVisible() then P.Move(bar, "k", b.n, .3, bar.dropAt, nil, "swift") else bar.k = b.n bar.dropAt(b.n) end
 		end
 	end
 	P.Emit("MOVED")
@@ -281,11 +303,13 @@ local function depth(s)
 	s.veil = CreateFrame("Frame", nil, s)
 	s.veil:SetFrameLevel(s:GetFrameLevel() + 18)
 	s.veil:SetPoint("TOPLEFT", s, "TOPLEFT", 0, -P.STATUS)
-	s.veil:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, P.HOME)
-	P.Fill(s.veil, "black"):SetAllPoints(s.veil)
+	s.veil:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, P.IsGlass() and 0 or P.HOME)
+	local dark = P.Fill(s.veil, "black")
+	dark:SetAllPoints(s.veil)
+	if P.IsGlass() then P.WallMask(s.veil, dark, P.Phone.parts.screen) end
 	s.side = CreateFrame("Frame", nil, s)
 	s.side:SetPoint("TOPRIGHT", s, "TOPLEFT", 0, -P.STATUS)
-	s.side:SetPoint("BOTTOMRIGHT", s, "BOTTOMLEFT", 0, P.HOME)
+	s.side:SetPoint("BOTTOMRIGHT", s, "BOTTOMLEFT", 0, P.IsGlass() and 0 or P.HOME)
 	s.side:SetWidth(26)
 	local shade = P.Tex(s.side, "side", "BACKGROUND")
 	shade:SetAllPoints(s.side)

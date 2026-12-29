@@ -8,7 +8,7 @@ local app = WoWMobile:RegisterApp({
 	icon = "Interface\\AddOns\\WoWMobile_Errands\\icon",
 	mark = "Interface\\AddOns\\WoWMobile_Errands\\mark", marks = true, -- the drawing on it alone, white on nothing: for the Glass look
 	color = { .4, .455, .184 },   -- the card your app opens from
-	version = "1.5",
+	version = "1.6",
 	author = "WoW Mobile",
 	tablet = true,                -- its pages ask body:GetWidth(), so a tablet may give them more
 	onInit = function(app)        -- once per session, when your saved data is ready
@@ -55,15 +55,15 @@ app:AddScreen("main", {
 			if text ~= "" then app:Add(text) end
 			body.input:SetText("")
 		end })
-		input:SetPoint("TOP", body, "TOP", 0, -6)
+		input:SetPoint("TOP", body, "TOP", 0, -4)
 		body.input = input
 
 		local area = CreateFrame("Frame", nil, body)
-		area:SetPoint("TOPLEFT", 0, -60)
-		area:SetSize(body:GetWidth(), body:GetHeight() - 60)
+		area:SetPoint("TOPLEFT", 0, -52)
+		area:SetSize(body:GetWidth(), body:GetHeight() - 52)
 		local scroll = UI.Scroll(area)
 		local empty = scroll:Paragraph("Nothing to do. Type something above and press Enter.")
-		local group = scroll:Add(UI.Group(scroll.body), 6)
+		local group = scroll:Add(UI.Group(scroll.body), 10)
 		local rows = {}
 
 		function app.Redraw()
@@ -74,8 +74,8 @@ app:AddScreen("main", {
 					row = group:Row({ title = "", chevron = true, onClick = function(self) app:Open("detail", self.item) end })
 					row.title:SetPoint("LEFT", row, "LEFT", 52, 0)
 					row.title:SetWidth(group:GetWidth() - 92)
-					local check = UI.IconButton(row, { glyph = "check", size = 26, glyphSize = 20, color = "white", background = "accent", onClick = function()
-						row.item.done = not row.item.done
+					local check = UI.Check(row, { get = function() return row.item and row.item.done end, set = function(on)
+						row.item.done = on
 						app:Changed()
 					end })
 					check:SetPoint("LEFT", row, "LEFT", 14, 0)
@@ -87,9 +87,7 @@ app:AddScreen("main", {
 				if item then
 					row:Set({ title = item.text })
 					UI.Paint(row.title, "SetTextColor", item.done and "faint" or "text")
-					row.check:SetBack(item.done)
-					row.check:SetGlyph(item.done and "check" or "circle")
-					UI.Paint(row.check.glyph, "SetVertexColor", item.done and "on" or "sub")
+					row.check:Refresh()
 				end
 			end
 			empty:SetShown(#list == 0)
@@ -116,9 +114,9 @@ app:AddScreen("detail", {
 			local ok = app:Send("share", body.item.text, IsInRaid() and "RAID" or "PARTY")
 			app:Notify({ title = ok and "Shared" or "Not shared", text = ok and body.item.text or "Try again in a moment.", silent = true })
 		end }), 10)
-		scroll:Add(UI.Button(scroll.body, { text = "Delete", style = "plain", onClick = function()
+		scroll:Add(UI.Button(scroll.body, { text = "Delete", style = "danger", onClick = function()
 			app:Alert({ title = "Delete this errand?", text = body.item.text, buttons = { { "Cancel" }, { "Delete", function() app:Remove(body.item) app:Back() end, danger = true } } })
-		end }), 6)
+		end }), 10)
 	end,
 	onShow = function(body, item)
 		body.item = item or body.item
