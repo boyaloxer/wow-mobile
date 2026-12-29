@@ -16,7 +16,7 @@ cam.FILTERS = {
 	{ id = "none", name = "Original", m = { 1, 1, 1 }, a = { 0, 0, 0 } },
 	{ id = "bluehour", name = "Blue Hour", m = { .66, .82, 1 }, a = { .016, .036, .1 }, sky = { .2, .36, .68, .28 }, band = { 1, .77, .62, .27, .66 }, ground = { .02, .07, .25, .48 }, lights = { { .14, .1, .04, .5, .46, 1 } }, vignette = .4, contrast = -8 },
 	{ id = "evergreen", name = "Evergreen", m = { .74, 1, .84 }, a = { 0, .012, .012 }, sky = { .02, .3, .24, .22 }, ground = { 0, .08, .07, .42 }, lights = { { .86, .95, .66, .02, 1.02, .85 }, { .1, .17, .11, .1, .92, 1.9 }, { .13, .09, .04, .5, .44, .7 } }, vignette = .4, contrast = 16 },
-	{ id = "indie", name = "Dark Indie", m = { .92, .89, .63 }, a = { .02, .027, .012 }, sky = { .3, .39, .52, .15 }, ground = { .13, .15, .09, .2 }, contrast = -8, grain = .1 },
+	{ id = "indie", name = "Dark Indie", m = { .92, .89, .68 }, a = { .018, .025, .012 }, sky = { .27, .4, .62, .28 }, ground = { .13, .15, .08, .22 }, contrast = -6, grain = .1 },
 	{ id = "flash", name = "Flash Film", m = { .92, 1, .95 }, a = { 0, .028, .026 }, sky = { .1, .48, .58, .4 }, ground = { .03, .13, .08, .34 }, lights = { { .22, .195, .15, .5, .45, .62 } }, vignette = .62, grain = .6 },
 	{ id = "golden", name = "Golden", m = { 1, .92, .74 }, a = { .035, .018, 0 }, sky = { 1, .72, .36, .2 }, sun = { .16, .075, 0 }, ground = { .3, .1, .08, .16 }, vignette = .25 },
 	{ id = "ember", name = "Ember", m = { 1, .8, .64 }, a = { .03, .008, .012 }, sky = { .62, .12, .1, .26 }, sun = { .12, .02, 0 }, ground = { .1, .03, .12, .3 }, vignette = .4 },
@@ -72,8 +72,6 @@ function cam.BuildLook()
 	w.sky, w.ground, w.sun, w.deep = part(true, 3), part(false, 3), part(true, 4, "ADD"), part(false, 4, "ADD")
 	w.up, w.down = sheet(w, "ramp", "BACKGROUND", 3), sheet(w, "ramp", "BACKGROUND", 3) -- the horizon: strongest in the middle, fading both ways
 	w.down:SetTexCoord(0, 1, 1, 0)
-	w.lamps = {}
-	for i = 1, 3 do w.lamps[i] = sheet(w, "leak", "BACKGROUND", 5, "ADD") end
 
 	-- light: everything hangs on one point the player can drag
 	local l = CreateFrame("Frame", nil, w)
@@ -100,11 +98,13 @@ function cam.BuildLook()
 	w.haze = sheet(o, "ramp", "BACKGROUND", 0)
 	w.haze:SetVertexColor(.84, .88, .93, 1)
 	w.vignette = sheet(o, "vignette", "BACKGROUND", 1)
-	w.grain = o:CreateTexture(nil, "BACKGROUND", nil, 2)
+	w.lamps = {} -- over the vignette, or a light in a corner would burn out to grey and not to white
+	for i = 1, 3 do w.lamps[i] = sheet(o, "leak", "BACKGROUND", 2, "ADD") end
+	w.grain = o:CreateTexture(nil, "BACKGROUND", nil, 3)
 	w.grain:SetTexture(P.MEDIA .. "cam\\grain", "REPEAT", "REPEAT")
 	w.grain:SetAllPoints(w)
 	w.bars = {}
-	for i = 1, 2 do w.bars[i] = sheet(o, "white", "BACKGROUND", 3) w.bars[i]:SetVertexColor(0, 0, 0, 1) end
+	for i = 1, 2 do w.bars[i] = sheet(o, "white", "BACKGROUND", 4) w.bars[i]:SetVertexColor(0, 0, 0, 1) end
 
 	local fr = CreateFrame("Frame", nil, w)
 	fr:SetFrameLevel(w:GetFrameLevel() + 3)

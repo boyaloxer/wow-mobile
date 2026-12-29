@@ -235,8 +235,9 @@ def camera_layers():
         for t, g in ((f.sky, up), (f.ground, dn)): im = im if t is None else im*(1-g*t[4])+arr(t)*g*t[4]
         if f.band: h = (1-q-f.band[5])[:, None, None]; g = np.where(h > 0, sm(1-h/.36), sm(1+h/.28))*f.band[4]; im = im*(1-g)+arr(f.band)*g
         for t, g in ((f.sun, up), (f.deep, dn)): im = im if t is None else np.clip(im+arr(t)*g, 0, 1)
+        im = im*(1-vig*(f.vignette or 0))
         for l in (f.lights.values() if f.lights else ()): e = np.hypot(q[None]-l[4], 1-q[:, None]-l[5])*2/l[6]; im = np.clip(im+arr(l)*np.clip(np.exp(-(e*2.1)**2)-.012, 0, 1)[..., None], 0, 1)
-        im = Image.fromarray((im*(1-vig*(f.vignette or 0))*255).astype(np.uint8), "RGB").convert("RGBA"); im.putalpha(mask); save(im, "cam/f_"+f.id)
+        im = Image.fromarray((im*255).astype(np.uint8), "RGB").convert("RGBA"); im.putalpha(mask); save(im, "cam/f_"+f.id)
 
 # --- glyphs: 24-unit line icons, 64 px cells in one 512 sheet ----------------------------------
 def glyphs():
