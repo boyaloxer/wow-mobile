@@ -1,3 +1,5 @@
+# Copyright (C) 2026 boyaloxer
+# SPDX-License-Identifier: GPL-2.0-only
 """Checks of the phone and the kit. python3 tools/sim/test.py [folder]: with a folder, screenshots are written there too."""
 import sys
 from sim import Sim, disk

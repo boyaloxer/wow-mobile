@@ -50,4 +50,9 @@ Apps go in the same `AddOns` folder, **next to** `WoWMobile` and not inside it. 
 
 ## License
 
-[GPL-2.0-only](LICENSE)
+Copyright (C) 2026 boyaloxer. Free software under the [GPL-2.0-only](LICENSE).
+
+Forks are welcome. The license asks you to keep the copyright notices, say what you changed, and share your version's source under the same license.
+Please also link back here and give your version a name and an icon of its own, so nobody mistakes it for this one.
+
+The font in `Media/fonts` is Inter, under its own [license](Media/fonts/OFL.txt). Not affiliated with Blizzard Entertainment.

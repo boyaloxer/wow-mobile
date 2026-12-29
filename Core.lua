@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Core: errors, events, timers, saved data and the animation clock. Nothing here draws.
 -- P is private to the phone. WoWMobile is the one public global: the developer kit (DEVELOPERS.md).
 local ADDON, P = ...

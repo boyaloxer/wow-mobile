@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Settings: built with the same kit as any other app (it only reaches into P for the phone's own switches)
 local _, P = ...
 local UI = P.UI

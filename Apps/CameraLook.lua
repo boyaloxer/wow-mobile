@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- CameraLook: what lies over the world in a picture. Camera.lua has the controls and takes the picture.
 -- WoW lets no addon read or change the picture itself, so a look is made of see-through layers, which a screenshot does record:
 -- multiply (tints and darkens), add (lifts and warms), tints that fade in from the top or the bottom, light and frames.

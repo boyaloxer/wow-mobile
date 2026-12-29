@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- The colours that go with each wallpaper. Made by tools/make_glass.py from the pictures; change them there.
 local _, P = ...
 P.WALL_LOOKS = {

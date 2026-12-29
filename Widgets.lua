@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Widgets: what apps build their screens from (WoWMobile.UI, documented in DEVELOPERS.md).
 -- A widget's callback runs under P.Guard and is charged to the app whose screen it sits on.
 local _, P = ...

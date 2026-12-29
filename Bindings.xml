@@ -1,3 +1,4 @@
+<!-- Copyright (C) 2026 boyaloxer. SPDX-License-Identifier: GPL-2.0-only -->
 <Bindings>
 	<Binding name="WOWMOBILE_TOGGLE" header="WOWMOBILE" category="ADDONS">
 		WoWMobile:Toggle()

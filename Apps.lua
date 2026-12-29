@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Apps: the registry and what an app may do. An app is a table made by WoWMobile:RegisterApp; its methods are below.
 -- Everything an app gives us (screens, events, timers, messages) runs under P.Guard and is charged to it: an app that breaks
 -- is closed by itself, and the phone and the other apps carry on.

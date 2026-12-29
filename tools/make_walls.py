@@ -1,3 +1,5 @@
+# Copyright (C) 2026 boyaloxer
+# SPDX-License-Identifier: GPL-2.0-only
 """Draws the backgrounds water, chrome, midnight, bloom and print: python3 tools/make_walls.py, then tools/make_glass.py  (needs pillow, numpy, scipy, cairocffi)"""
 import numpy as np, math, random
 from PIL import Image

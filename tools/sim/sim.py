@@ -1,3 +1,5 @@
+# Copyright (C) 2026 boyaloxer
+# SPDX-License-Identifier: GPL-2.0-only
 """Runs the addons in a simulated WoW client. python3 tools/sim/sim.py [folder for screenshots]"""
 import os, sys, functools, numpy as np
 from lupa import lua51

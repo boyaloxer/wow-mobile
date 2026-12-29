@@ -1,3 +1,5 @@
+# Copyright (C) 2026 boyaloxer
+# SPDX-License-Identifier: GPL-2.0-only
 """Draws every WoW Mobile texture from scratch. Run: python3 tools/make_art.py  (needs pillow, numpy, cairocffi)"""
 import math, os
 import numpy as np, cairocffi as cairo

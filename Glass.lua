@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Glass: a look in which the whole phone is made of clear pieces. The game can't blur or bend what is behind something, so each
 -- wallpaper comes with a second picture of itself, out of focus (tools/make_glass.py). A piece shows the part of that picture that
 -- lies exactly under it, wherever it is moved, with light on its edges.

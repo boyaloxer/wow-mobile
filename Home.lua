@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Home: the home screen, the lock screen and the recent apps
 local _, P = ...
 local Phone = P.Phone

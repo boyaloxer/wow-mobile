@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Phone: the handset, its status bar and live pill, opening and closing it, and moving between home and apps.
 local _, P = ...
 local Phone = {}

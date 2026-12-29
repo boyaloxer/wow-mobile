@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Looks: pictures behind the screen, frames made by others, and where the frame's two buttons are.
 -- Any addon can add pictures and frames (DEVELOPERS.md); the Custom Art app does it with the player's own.
 local _, P = ...

@@ -1,3 +1,5 @@
+# Copyright (C) 2026 boyaloxer
+# SPDX-License-Identifier: GPL-2.0-only
 """Makes what the Glass look needs. Run: python3 tools/make_glass.py, or with a picture of your own behind it  (needs pillow, numpy, scipy, playwright for the app marks)
 
 The game can't read a picture's pixels or bend light, so it is worked out here, once for each wallpaper:
@@ -171,4 +173,4 @@ if __name__ == "__main__":
     for n in ("water", "chrome", "bloom", "midnight", "print", "dusk", "aurora", "tide", "graphite", "brass", "slate", "sand"):
         o = look(n, np.asarray(Image.open(f"{OUT}/wall/{n}.tga").convert("RGB")).astype(float) / 255)
         rows.append(f"\t{n} = {{ " + ", ".join(f"{k} = {{ " + ", ".join(f"{v:.3f}" for v in o[k]) + " }" for k in ("ink", "head", "acc", "on", "hi", "mark", "cover", "back")) + f", shade = {o['shade']:.2f} }},")
-    open(f"{ROOT}/WallLooks.lua", "w").write("-- The colours that go with each wallpaper. Made by tools/make_glass.py from the pictures; change them there.\nlocal _, P = ...\nP.WALL_LOOKS = {\n" + "\n".join(rows) + "\n}\n")
+    open(f"{ROOT}/WallLooks.lua", "w").write("-- Copyright (C) 2026 boyaloxer\n-- SPDX-License-Identifier: GPL-2.0-only\n-- The colours that go with each wallpaper. Made by tools/make_glass.py from the pictures; change them there.\nlocal _, P = ...\nP.WALL_LOOKS = {\n" + "\n".join(rows) + "\n}\n")

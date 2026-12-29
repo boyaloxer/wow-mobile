@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Launcher: the ways to open the phone outside it: /phone, a key, the minimap button and the addon menu by the minimap
 local _, P = ...
 BINDING_HEADER_WOWMOBILE = "WoW Mobile"

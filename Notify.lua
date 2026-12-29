@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Notify: notifications (banner in the phone, card on the game screen while it is away, list) and the panel under the status bar
 local _, P = ...
 local Phone = P.Phone

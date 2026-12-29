@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Net: addon messages for apps. All apps share one game prefix, told apart by app id, and one queue that keeps to the game's limits.
 --   app:Send("kind", "text", "PARTY")   app:Send("kind", "text", "WHISPER", "Name")   app:OnMessage("kind", function(text, sender, channel) end)
 -- An app that must keep talking to an older addon uses that addon's own prefix instead:

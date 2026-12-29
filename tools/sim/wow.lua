@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- A small stand-in for the WoW client: frames, anchors, scripts, timers, combat lockdown. measure(text, size, weight) comes from Python.
 local measure = ...
 SIM = { t = 1000, combat = false, errors = {}, sent = {}, printed = {}, timers = {}, all = {}, seq = 0, cursor = { 0, 0 }, sounds = 0, events = {} }

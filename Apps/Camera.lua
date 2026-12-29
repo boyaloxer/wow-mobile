@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Camera: a full-screen camera. The phone and the whole interface go away (as Alt-Z does), a slim bar with the shutter and what a picture
 -- can have on it (CameraLook.lua) stays at the bottom, and that goes too for the moment the picture is taken. Only the world and the chosen look are in it.
 --

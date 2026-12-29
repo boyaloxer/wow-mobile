@@ -1,3 +1,5 @@
+# Copyright (C) 2026 boyaloxer
+# SPDX-License-Identifier: GPL-2.0-only
 """Makes the small print: python3 tools/make_text_font.py  (needs fonttools)
 
 The game puts every letter on a whole dot and rounds its width UP. In small print that adds about half a dot after each letter, so words

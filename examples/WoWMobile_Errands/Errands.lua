@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Errands: a small, complete WoW Mobile app. Copy it to start your own.
 -- It uses only the public kit: WoWMobile:RegisterApp and WoWMobile.UI (DEVELOPERS.md).
 local UI = WoWMobile.UI

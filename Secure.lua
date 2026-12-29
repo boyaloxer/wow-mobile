@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Secure: buttons that cast, target or run a macro. The game lets no addon show, move or hide such a button in combat, and one inside
 -- the phone would freeze the whole phone in a fight. So the real button lies loose on UIParent, exactly over the app's own button,
 -- and is put there only while that button is on screen, still, and out of combat.

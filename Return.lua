@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Return: after a /reload the phone is out again if it was out, on the page it was on. It works for any reload and any app.
 -- A page that was opened with a number or a word comes back by itself. One that was opened with a table says how to find it again:
 --   keep(arg, body) -> what to write down, extra      (numbers, words, or tables of them)

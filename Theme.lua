@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Theme: colours, type and the drawing pieces. Anything painted with a named colour follows theme changes by itself.
 local _, P = ...
 
