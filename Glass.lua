@@ -9,10 +9,20 @@ function P.IsGlass() return P.db.style == "glass" end
 -- The colours that go with a wallpaper. ink: words. head: words at the top of the bare picture. acc, on: the main colour, and words on it.
 -- hi: the main colour as print. cover: what is laid under words. A picture nobody measured gets dark glass with white words.
 local PLAIN = { ink = { 1, 1, 1 }, head = { 1, 1, 1 }, acc = { .9, .91, .94 }, on = { .09, .09, .11 }, hi = { .9, .92, .97 }, cover = { .04, .04, .06 }, back = { .11, .11, .13 }, shade = .3, plain = true }
+local dark = {}
+function P.Darkened(look) -- white words, and still its own main colour
+	if not dark[look] then
+		local d = {}
+		for k, v in pairs(PLAIN) do d[k] = v end
+		d.acc, d.on = look.acc, look.on
+		dark[look] = d
+	end
+	return dark[look]
+end
 function P.WallLook(id)
 	id = id or P.db.wallpaper
 	local look, fit = P.WALL_LOOKS[id], P.db.fit[id]
-	if look and look.ink[1] < .5 and fit and (fit.dim or 0) > .3 then return PLAIN end -- a light picture the player made dark
+	if look and look.ink[1] < .5 and fit and (fit.dim or 0) > .3 then return P.Darkened(look) end -- a light picture the player made dark
 	return look or PLAIN
 end
 
@@ -219,9 +229,10 @@ end
 function P.PaintGlass(left, across, top, down, dim)
 	shown.left, shown.across, shown.top, shown.down = left, across, top, down
 	local id = P.walls[P.db.wallpaper] and P.db.wallpaper or "dusk"
-	local own, bright = P.WallLook(id).plain, 1 - dim
-	shown.file, shown.v = own and P.walls[id].file or P.MEDIA .. "glass\\" .. id, bright * (own and .42 or 1)
-	shown.page, shown.pageV = own and P.walls[id].file or P.MEDIA .. "glass\\page_" .. id, bright * (own and .3 or 1)
+	-- without softer copies of its own a picture is shown as it is, but darker
+	local w, plain, bright = P.walls[id], P.WallLook(id).plain, 1 - dim
+	shown.file, shown.v = w.glass or w.file, bright * (plain and .42 or 1)
+	shown.page, shown.pageV = w.page or w.file, bright * (plain and .3 or 1)
 	for _, p in ipairs(panes) do picture(p) follow(p, true) end
 	P.PaintPages()
 end

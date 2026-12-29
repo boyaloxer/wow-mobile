@@ -8,11 +8,11 @@ local ph = Phone.parts
 -- Wallpapers. file: the whole path. w, h: the shape it is meant to have, whatever the file's own.
 ---------------------------------------------------------------------------
 P.walls, P.wallOrder = {}, {}
-local function addWall(id, name, file, w, h, own)
+local function addWall(id, name, file, w, h, own, glass, page)
 	if not P.walls[id] then P.wallOrder[#P.wallOrder + 1] = id end
-	P.walls[id] = { id = id, name = name, file = file, w = w, h = h, own = own }
+	P.walls[id] = { id = id, name = name, file = file, w = w, h = h, own = own, glass = glass, page = page }
 end
-for _, id in ipairs(P.WALLPAPERS) do addWall(id, (id:gsub("^%l", string.upper)), P.MEDIA .. "wall\\" .. id, 360, 760) end
+for _, id in ipairs(P.WALLPAPERS) do addWall(id, (id:gsub("^%l", string.upper)), P.MEDIA .. "wall\\" .. id, 360, 760, nil, P.MEDIA .. "glass\\" .. id, P.MEDIA .. "glass\\page_" .. id) end
 
 -- how the player wants a picture: x, y (0 to 1, which part stays when it is cut), zoom (from 1), dim (0 to .8)
 local function fit(id)
@@ -46,11 +46,29 @@ local function need(o, what, ...)
 	if type(o.file) ~= "string" then error(what .. ": file is missing", 3) end
 	for _, k in ipairs({ ... }) do if type(o[k]) ~= "number" or o[k] <= 0 then error(what .. ": " .. k .. " must be a number above 0", 3) end end
 end
--- WoWMobile:RegisterWallpaper({ id, name, file, width, height })
+-- glass, page: two softer copies of the picture, and look: the colours that go with it (all from the Charging Dock, or tools/make_glass.py).
+-- Any part of it that is wrong counts as none: then the picture gets plain dark glass.
+local function colours(l)
+	if type(l) ~= "table" or type(l.shade) ~= "number" then return nil end
+	local o = { shade = math.max(0, math.min(1, l.shade)) }
+	for _, k in ipairs({ "ink", "head", "acc", "on", "hi", "mark", "cover", "back" }) do
+		local c = l[k]
+		if type(c) ~= "table" then return nil end
+		o[k] = {}
+		for i = 1, 3 do
+			if type(c[i]) ~= "number" or not (c[i] >= 0 and c[i] <= 1) then return nil end
+			o[k][i] = c[i]
+		end
+	end
+	return o
+end
+-- WoWMobile:RegisterWallpaper({ id, name, file, width, height, glass, page, look })
 function API:RegisterWallpaper(o)
 	need(o, "RegisterWallpaper", "width", "height")
 	if P.walls[o.id] and not P.walls[o.id].own then error("RegisterWallpaper: '" .. o.id .. "' is one of the phone's own", 2) end
-	addWall(o.id, tostring(o.name or o.id), o.file, o.width, o.height, true)
+	local look = type(o.glass) == "string" and type(o.page) == "string" and colours(o.look) or nil
+	addWall(o.id, tostring(o.name or o.id), o.file, o.width, o.height, true, look and o.glass, look and o.page)
+	P.WALL_LOOKS[o.id] = look
 	if P.db and (P.db.wallpaper == o.id or P.db.lockWall == o.id) then P.PaintWalls() end
 end
 

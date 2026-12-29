@@ -1,4 +1,4 @@
-"""Makes what the Glass look needs. Run: python3 tools/make_glass.py  (needs pillow, numpy, scipy, playwright for the app marks)
+"""Makes what the Glass look needs. Run: python3 tools/make_glass.py, or with a picture of your own behind it  (needs pillow, numpy, scipy, playwright for the app marks)
 
 The game can't read a picture's pixels or bend light, so it is worked out here, once for each wallpaper:
 - Media/glass/<wallpaper>: the wallpaper as it looks through the glass, out of focus and covered just enough to read on
@@ -31,7 +31,7 @@ def folds(stops, seed, angle):
     c = np.array([hexc(q) for _, q in stops]); a = np.stack([gaussian_filter(np.interp(v, [p for p, _ in stops], c[:, i]), .012 * h, mode="nearest") for i in range(3)], -1)
     yy, xx = np.mgrid[0:H, 0:W]; a = np.stack([map_coordinates(a[..., i], [yy * h / H, xx * w / W], order=1, mode="nearest") for i in range(3)], -1)
     return np.clip(a + r.normal(0, .006, a.shape[:2])[..., None], 0, 1)
-NEW = {"brass": folds([(0, "#17141C"), (.35, "#2B262B"), (.62, "#4D3E38"), (.85, "#7E6345"), (1, "#A18458")], 5, -.75), "slate": folds([(0, "#333B4B"), (.35, "#475165"), (.65, "#65718A"), (1, "#8490A6")], 3, -.5),
+NEW = {} if len(sys.argv) > 1 else {"brass": folds([(0, "#17141C"), (.35, "#2B262B"), (.62, "#4D3E38"), (.85, "#7E6345"), (1, "#A18458")], 5, -.75), "slate": folds([(0, "#333B4B"), (.35, "#475165"), (.65, "#65718A"), (1, "#8490A6")], 3, -.5),
        "sand": folds([(0, "#A89A92"), (.3, "#C4B8B0"), (.6, "#D9D3CD"), (.82, "#E6D9C3"), (1, "#D39C70")], 8, -.9)}
 # for these the colours were chosen by eye
 CHOSEN = {"chrome": dict(ink="#F7F5FF", acc="#C7B5FF", on="#17122B", hi="#DDD2FF", cover="#0D0B18"), "bloom": dict(ink="#FAF6FB", acc="#F39BEA", on="#2A0D28", hi="#F9BDF3", cover="#0C0A0D"),
@@ -140,6 +140,14 @@ def marks(): # the drawing on an app's icon by itself, white
             a = np.asarray(Image.open("/tmp/mark.png").convert("RGBA").resize((128, 128), Image.LANCZOS))[..., 3] / 255; Image.fromarray(np.dstack([np.full((128, 128, 3), 255, np.uint8), (a * 255).round().astype(np.uint8)]), "RGBA").save(f + ".tga")
             for n2, k in ((64, "_s"), (32, "_xs")): z = a.reshape(n2, 128 // n2, n2, 128 // n2).mean((1, 3)); Image.fromarray(np.dstack([np.full((n2, n2, 3), 255, np.uint8), (z * 255).round().astype(np.uint8)]), "RGBA").save(f + k + ".tga")
 
+def one(f): # somebody's own picture: the copies go beside it
+    global OUT
+    n = os.path.splitext(os.path.basename(f))[0]; OUT = os.path.dirname(os.path.abspath(f)); i = Image.open(f).convert("RGB"); w, h = i.size
+    k = max(360 / w, 760 / h); x, y = 360 / k, 760 / k; i = i.crop((round((w - x) / 2), round((h - y) / 2), round((w + x) / 2), round((h + y) / 2))).resize((W, H), Image.LANCZOS); a = np.asarray(i).astype(float) / 255 # as much of it as a phone shows
+    o = look(n, a); save(a, n); at = "Interface\\\\AddOns\\\\MyAddon\\\\"
+    print(f'WoWMobile:RegisterWallpaper({{ id = "myaddon-{n}", name = "{n}", file = "{at}{n}", width = 360, height = 760, glass = "{at}glass\\\\{n}", page = "{at}glass\\\\page_{n}",\n\tlook = {{ ' + ", ".join(f"{k} = {{ " + ", ".join(f"{v:.3f}" for v in o[k]) + " }" for k in ("ink", "head", "acc", "on", "hi", "mark", "cover", "back")) + f", shade = {o['shade']:.2f} }} }})")
+
+if __name__ == "__main__" and len(sys.argv) > 1: one(sys.argv[1]); sys.exit()
 if __name__ == "__main__":
     for n, a in NEW.items(): save(a, "wall/" + n)
     for size, s in ((256, ""), (128, "_s")):

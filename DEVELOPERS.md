@@ -104,6 +104,9 @@ WoWMobile:RegisterModel({ id = "myaddon-wood", name = "Wood", file = "Interface\
 - A frame is one picture with a hole in it. It lies over the screen, so the hole may have any shape. `screen` is the box around the hole in the
   picture's pixels: left, top, right, bottom. The phone's screen takes that shape, slim or wide. `corner` is how round the hole's corners are.
   `mask`, if you give one, is a picture of the hole's shape, stretched over the screen, for holes whose corners reach past the frame.
+- The game can't blur a picture or read its colors, so a background may bring that along: `glass` and `page`, two softer copies of it, and `look`, the
+  colors that go with it. `python3 tools/make_glass.py my-picture.png` makes all three and prints the line to paste. Needs `WoWMobile:Supports(3)`.
+  Without them the glass over your background is plain and dark, with white words. Pictures added in the Charging Dock get them by themselves.
 - `width` and `height` are the picture's true shape. The file itself can be stretched to sizes the game likes, such as 1024 x 1024.
 
 | | |
