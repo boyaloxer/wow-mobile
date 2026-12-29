@@ -34,8 +34,8 @@ Start with [DEVELOPERS.md](DEVELOPERS.md), or copy [Errands](examples/WoWMobile_
 | **[Custom Art](https://github.com/boyaloxer/wow-mobile-custom-art)** | Your own backgrounds, frames, fonts and buttons |
 
 Real prices, logs and your own pictures come through the
-[Charging Dock (WoW Mobile Companion App)](https://github.com/boyaloxer/wow-mobile-charging-dock), a small program for Windows and Mac. It has no
-download yet.
+[Charging Dock (WoW Mobile Companion App)](https://github.com/boyaloxer/wow-mobile-charging-dock), a small program for Windows and Mac.
+[Download the latest release](https://github.com/boyaloxer/wow-mobile-charging-dock/releases/latest) (the Mac build has not been tried on a real Mac).
 
 Made an app? Open an issue and it can go on this list.
 
