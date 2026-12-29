@@ -9,7 +9,7 @@ P.THEMES = {
 }
 P.ACCENTS = { violet = { .487, .425, 1 }, blue = { .2, .5, 1 }, teal = { .08, .66, .6 }, coral = { .96, .38, .31 }, gold = { .8, .55, .09 } }
 P.ACCENT_ORDER = { "violet", "blue", "teal", "coral", "gold" }
-P.WALLPAPERS = { "chrome", "midnight", "bloom", "print", "dusk", "aurora", "tide", "graphite", "brass", "slate", "sand" }
+P.WALLPAPERS = { "water", "chrome", "midnight", "bloom", "print", "dusk", "aurora", "tide", "graphite", "brass", "slate", "sand" }
 local FIXED = { white = { 1, 1, 1 }, black = { 0, 0, 0 }, danger = { .97, .33, .31 }, good = { .16, .74, .46 }, warn = { .96, .68, .2 }, on = { 1, 1, 1 }, ink = { 1, 1, 1 }, up = { .16, .74, .46 }, down = { .97, .33, .31 }, glass = { .06, .06, .09, .55 } }
 
 -- With the Glass look the same names mean the colours of the wallpaper (WallLooks.lua). Two or three, and no more: what rises, is good

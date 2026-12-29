@@ -160,7 +160,7 @@ if __name__ == "__main__":
     shade("shade_round", 40, 40, 20, None, .75, 128); shade("shade_tile", 58, 58, 16, None, .85, 128)
     corners(); marks(); rows = []
     for n in ("glyphs", "round", "round_line", "circle", "squircle"): half(n)
-    for n in ("chrome", "bloom", "midnight", "print", "dusk", "aurora", "tide", "graphite", "brass", "slate", "sand"):
+    for n in ("water", "chrome", "bloom", "midnight", "print", "dusk", "aurora", "tide", "graphite", "brass", "slate", "sand"):
         o = look(n, np.asarray(Image.open(f"{OUT}/wall/{n}.tga").convert("RGB")).astype(float) / 255)
         rows.append(f"\t{n} = {{ " + ", ".join(f"{k} = {{ " + ", ".join(f"{v:.3f}" for v in o[k]) + " }" for k in ("ink", "head", "acc", "on", "hi", "mark", "cover", "back")) + f", shade = {o['shade']:.2f} }},")
     open(f"{ROOT}/WallLooks.lua", "w").write("-- The colours that go with each wallpaper. Made by tools/make_glass.py from the pictures; change them there.\nlocal _, P = ...\nP.WALL_LOOKS = {\n" + "\n".join(rows) + "\n}\n")

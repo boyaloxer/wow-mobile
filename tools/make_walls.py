@@ -1,4 +1,4 @@
-"""Draws the backgrounds chrome, midnight, bloom and print: python3 tools/make_walls.py, then tools/make_glass.py  (needs pillow, numpy, scipy, cairocffi)"""
+"""Draws the backgrounds water, chrome, midnight, bloom and print: python3 tools/make_walls.py, then tools/make_glass.py  (needs pillow, numpy, scipy, cairocffi)"""
 import numpy as np, math, random
 from PIL import Image
 from scipy.ndimage import gaussian_filter as gf, map_coordinates as mc
@@ -90,6 +90,23 @@ def dots(W,H,unit,seed=6,calm=False): # ink on grey paper: black brushwork, and 
     c=1/46; sk=.34; X=x+.030+y*sk*0; Y=y-.018; iy=np.floor(Y/c); xs=X/c+Y/c*sk; ix=np.floor(xs); cx=(ix+.5-(iy+.5)*sk)*c; cy=(iy+.5)*c; F=ff(cx,cy); e=1e-2; G=ff(cx+e,cy)-F; G2=ff(cx,cy+e)-F; w2=.10+.55*np.clip(np.cos(np.arctan2(G2,G)-.6),0,1)**2; on=(np.minimum(np.abs(F+.55),np.abs(F-.55))-w2*.42-.10)<0; fr=((np.minimum(np.abs(F+.55),np.abs(F-.55))-w2*.42-.10)<.10)&~on&((ix+iy)%3==0)
     u=xs-ix-.5; v=Y/c-iy-.5; k=c*unit; rr=lambda a,b,r:np.hypot(np.maximum(np.abs(u)-a+r,0),np.maximum(np.abs(v)-b+r,0))-r; m=ss(1/k,-1/k,rr(.40,.40,.20))*on+ss(1/k,-1/k,rr(.13,.42,.10))*fr
     return np.clip(im*(1-m[...,None])+np.array([.93,.05,.05])*m[...,None],0,1)
-if __name__=="__main__": # the four backgrounds of the phone
+def net(x,y,t=.0,n=5): # light on the floor of a pool: many bent waves, and where they meet it is bright
+    px,py=np.mod(x*2*np.pi,2*np.pi)-250.,np.mod(y*2*np.pi,2*np.pi)-250.; ix,iy=px.copy(),py.copy(); c=np.ones_like(px)
+    for k in range(n):
+        q=t*(1-3.5/(k+1)); ix,iy=px+np.cos(q-ix)+np.sin(q+iy),py+np.sin(q-iy)+np.cos(q+ix); c+=1/np.hypot(px/(np.sin(ix+q)/.005),py/(np.cos(iy+q)/.005))
+    return np.clip(np.abs(1.17-(c/n)**1.4),0,None)**8
+def pool(W,H,unit,seed=3,view=.0,pal="sea",scale=1.0,t=23.4,soft=1.0):
+    """view: 0 seen from right above, up to 1: it runs away to the back"""
+    Y,X=np.mgrid[0:H,0:W].astype(np.float32); x,y=(X-W/2)/unit,(Y-H/2)/unit; h=H/unit
+    u,v=x*(1+view*(1-(y/h+.5))*1.5),(y/h+.5)**(1-.45*view)*h*(1+.9*view)
+    a=[field(400+seed+i) for i in range(5)]; w0,w1=a[0](u*.9,v*1.2),a[1](u*.9+4,v*1.2+7); u2,v2=(u+.050*w0+.016*a[2](u*3,v*4))*scale,(v+.050*w1+.016*a[3](u*3+5,v*4))*scale
+    c1=np.clip(net(u2*.62,v2*.62,t),0,1.6); c2=np.clip(net(u2*.98+.37,v2*.98+.11,t*1.3+5),0,1.6); f=gf(c1,unit*.0022*soft)*.85+gf(c2,unit*.004*soft)*.32; g=gf(f,unit*.03)*.8+gf(f,unit*.10)*.7
+    swell=.5+.5*np.clip(a[4](u*.8,v*1.1)*.5+.25*w0,-1,1); v0=np.clip(.16+.30*swell+.30*g+.62*f,0,1.35)
+    P=dict(sea=[(0,(.10,.33,.45)),(.25,(.20,.50,.60)),(.5,(.45,.72,.77)),(.78,(.80,.92,.92)),(1.1,(1,1,.985))],
+           iris=[(0,(.32,.30,.56)),(.25,(.46,.45,.70)),(.5,(.67,.67,.85)),(.78,(.89,.89,.96)),(1.1,(1,1,1))])[pal]
+    return np.stack([np.interp(v0,[p for p,_ in P],[q[i] for _,q in P]) for i in range(3)],-1)
+def deep(W,H,unit): # for the phone: darker where the words are
+    a=pool(W,H,unit,3,0,"sea",1.55,soft=1.5); t=np.linspace(0,1,H)[:,None,None]; k=.62*ss(.62,.05,t)+.20; return a*(1-k)+np.array([.035,.20,.29])*k
+if __name__=="__main__": # the five backgrounds of the phone
     import os; W,H,U=1080,2280,1080; to=os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","Media","wall")
-    for n,a in (("chrome",chrome(W,H,U,5,-.9,zoom=1.45,calm=True)),("bloom",bloom(W,H,U,12,low=.33)),("midnight",midnight(W,H,U)),("print",dots(W,H,U,calm=True))): Image.fromarray((a*255).round().astype(np.uint8)).resize((512,1024),Image.LANCZOS).save(f"{to}/{n}.tga")
+    for n,a in (("water",deep(W,H,U)),("chrome",chrome(W,H,U,5,-.9,zoom=1.45,calm=True)),("bloom",bloom(W,H,U,12,low=.33)),("midnight",midnight(W,H,U)),("print",dots(W,H,U,calm=True))): Image.fromarray((a*255).round().astype(np.uint8)).resize((512,1024),Image.LANCZOS).save(f"{to}/{n}.tga")
