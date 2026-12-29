@@ -72,7 +72,7 @@ local function build()
 		end)
 	end)
 	b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
-	P.Tip(b, "WoW Mobile", "Click to take out your phone. Drag to move this button.")
+	P.Tip(b, "WoW Mobile")
 	place()
 end
 local function dress()
