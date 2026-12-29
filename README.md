@@ -3,9 +3,9 @@
 **Your addons, in the interface everyone already knows.**
 
 WoW Mobile is an addon and a framework for World of Warcraft: Forever. It gives players and developers a shared interface that needs no
-explaining, because we all use it every day: a phone. Your addons are apps. You tap one, it opens. You go back, or home. That's it.
+explaining, because we all use it every day: a phone.
 
-![The Errands example, the home screen and the Market app](docs/wow-mobile.jpg)
+![Market, the home screen and Logs](docs/wow-mobile.jpg)
 
 ## For players
 
@@ -13,10 +13,10 @@ Keep it as light as you want, or pack it with every app you can find. It starts 
 
 ![The same phone with no apps, and full of them](docs/light-or-full.jpg)
 
-- **One place for everything.** Your apps are on one home screen, look alike and work alike. Their notifications come to one list.
-- **Yours to change.** The whole phone is glass and takes its colors from your wallpaper; or choose the classic look, light or dark. Size and the phone itself, or a tablet if you want more room. Hold an app to move it.
-  Turn off what you don't need.
-- **Out of the way.** Open it from the minimap or with a key, click beside it and it's gone.
+- **One place for everything.** Your apps share one home screen, one look and one list of notifications.
+- **Yours to change.** The phone is glass and takes its colors from your wallpaper. Change the size, switch to a tablet, move your apps, turn off what you
+  don't need.
+- **Out of the way.** Open it from the minimap or with a key. Click beside it and it's gone.
 
 ## For developers
 
@@ -25,30 +25,30 @@ other app. An app is an ordinary addon, so you publish it wherever you like, und
 
 ![A small app in code, next to the Errands example](docs/for-developers.jpg)
 
-Start with [DEVELOPERS.md](DEVELOPERS.md), or copy [examples/WoWMobile_Errands](examples/WoWMobile_Errands), a small, complete app.
-`python3 tools/sim/test.py` runs the phone in a simulated game.
+Start with [DEVELOPERS.md](DEVELOPERS.md), or copy [Errands](examples/WoWMobile_Errands), a small, complete app.
 
 ## Apps
 
-| | | |
-|---|---|---|
-| **[Custom Art](https://github.com/boyaloxer/wow-mobile-custom-art)** | Your own background, your own frame, and its buttons where you want them | Pictures are added in the [Charging Dock](https://github.com/boyaloxer/wow-mobile-market/tree/main/dock) |
-| **[Market](https://github.com/boyaloxer/wow-mobile-market)** | Auction house prices, charts and top movers | For real prices it needs the [Charging Dock (WoW Mobile Companion App)](https://github.com/boyaloxer/wow-mobile-market/tree/main/dock), a small program for Windows and Mac |
-| **Settings, Camera** | Your phone's looks, and pictures without the interface | Built in |
+| | |
+|---|---|
+| **[Market](https://github.com/boyaloxer/wow-mobile-market)** | Auction house prices, charts and a watchlist |
+| **[Logs](https://github.com/boyaloxer/wow-mobile-logs)** | Warcraft Logs: rankings, parses and every fight |
+| **[Custom Art](https://github.com/boyaloxer/wow-mobile-custom-art)** | Your own backgrounds, frames, fonts and buttons |
 
-Made one? Open an issue and it can go on this list.
+Real prices, logs and your own pictures come through the
+[Charging Dock (WoW Mobile Companion App)](https://github.com/boyaloxer/wow-mobile-market/tree/main/dock), a small program for Windows and Mac. It has no
+download yet.
 
-Every app is an addon of its own and needs WoW Mobile. Put it in the AddOns folder **next to** `WoWMobile`, not inside it, and its icon
-appears on the phone.
+Made an app? Open an issue and it can go on this list.
 
 ## Install
 
-1. Put this folder in `World of Warcraft/_forever_/Interface/AddOns` and name it `WoWMobile`. The game only finds it under exactly
-   that name, so a folder called `wow-mobile-main` has to be renamed.
+1. Press **Code**, then **Download ZIP**. Put the folder from it in `World of Warcraft/_forever_/Interface/AddOns` and rename it to `WoWMobile`. The game only
+   finds it under exactly that name.
 2. Restart the game.
-3. Click the phone button on the minimap, or type `/phone`. You can also set a key for it in the game's key bindings.
+3. Click the phone button on the minimap, or type `/phone`. You can also set a key in the game's key bindings.
 
-To put the phone away, click beside it or press Escape. `/phone reset` brings it back if you lost it.
+Apps go in the same `AddOns` folder, **next to** `WoWMobile` and not inside it. `/phone reset` brings the phone back if you lost it.
 
 ## License
 

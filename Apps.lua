@@ -186,6 +186,10 @@ local function buildRoot(app)
 		root.fade:SetFrameLevel(root:GetFrameLevel() + 33) -- over what a page holds, under what floats on it
 		root.fade:SetAllPoints(root)
 		P.Fade(root.fade, root.ends)
+		root.fade:SetScript("OnUpdate", function(self) -- only as long as there is more below
+			local s = app.shown and app.shown.body.scrolls
+			self:SetAlpha(s and s:IsVisible() and math.max(0, math.min(1, (s.total - s:GetHeight() - s.at) / 24)) or 0)
+		end)
 	end
 end
 
@@ -240,7 +244,7 @@ local function ensure(app, name)
 	local body = CreateFrame("Frame", nil, s)
 	body:SetSize(wide, P.H - top - bottom)
 	body:SetPoint("TOPLEFT", s, "TOPLEFT", side, -top)
-	body.app, body.name, s.body = app, name, body
+	body.app, body.name, body.wmPage, s.body = app, name, true, body
 	function body:SetTitle(t) if s.title then s.title:SetText(t) end end
 	if s.back then s.back:SetFrameLevel(body:GetFrameLevel() + 20) end
 	app.screens[name] = s
@@ -256,7 +260,7 @@ local function shown(app, s, arg)
 	P.Guard(app, "onShow", s.def.onShow or function() end, s.body, arg)
 	if P.Phone.growing ~= app then app.root.bg:SetShown(not s.def.transparent) end
 	P.Phone.Transparent(s.def.transparent)
-	if app.root.fade then app.root.fade:SetShown(not s.def.transparent) end
+	if app.root.fade then app.root.fade:SetShown(s.body.scrolls ~= nil) end
 	for n, b in pairs(app.root.tabs or {}) do
 		local from = app.stack[1] and app.stack[1][1] -- on a deeper page: the tab it was reached from
 		local on = n == s.name or not app.root.tabs[s.name] and n == from

@@ -4,7 +4,7 @@ local ADDON, P = ...
 
 WoWMobile = { API_VERSION = 2, UI = {} }
 P.API, P.UI = WoWMobile, WoWMobile.UI
-P.VERSION = "3.0.0-alpha28"
+P.VERSION = "3.0.0-alpha29"
 P.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 
 ---------------------------------------------------------------------------
@@ -165,7 +165,7 @@ end
 function P.CharKey()
 	return (P.FullName() or "?") .. "-" .. (P.Readable(GetRealmName()) or "?")
 end
--- until alpha14 the key had the first name only: "Black Forces" and "Black Prayge" shared one. Each gets a copy of that.
+-- until alpha14 the key had the first name only: two characters called "Black" shared one. Each gets a copy of that.
 local function copy(t) if type(t) ~= "table" then return t end local o = {} for k, v in pairs(t) do o[k] = copy(v) end return o end
 function P.SplitChar()
 	local name = P.Readable((UnitName("player")))

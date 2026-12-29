@@ -282,6 +282,11 @@ function UI.Scroll(parent)
 	body:SetSize(math.max(1, parent:GetWidth()), 1)
 	body:SetPoint("TOPLEFT", s, "TOPLEFT", 0, 0)
 	s.body, s.items, s.at, s.total, s.isScroll = body, {}, 0, 0, true
+	do -- its page ends softly (Apps.lua)
+		local p = parent
+		while p and not p.wmPage do p = p:GetParent() end
+		if p and not p.scrolls then p.scrolls = s end
+	end
 	local function range() return math.max(0, s.total - s:GetHeight()) end
 	local function put(y)
 		s.at = y
