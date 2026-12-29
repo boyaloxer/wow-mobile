@@ -350,22 +350,16 @@ function P.BuildHome()
 	h.back:SetScript("OnClick", function() if not held then P.EndEdit() end end)
 	h.back:Hide()
 	h.done = P.UI.Button(h, { text = "Done", width = 70, height = 32, size = 14, onClick = function() P.EndEdit() end })
-	h.done:SetPoint("TOPRIGHT", h, "TOPRIGHT", -30, -65)
+	h.done:SetPoint("TOPRIGHT", h, "TOPRIGHT", -16, -50)
 	h.done:SetFrameLevel(h:GetFrameLevel() + 8)
 	h.done:Hide()
-	-- where you are, and at the right which day it is
-	h.top = CreateFrame("Frame", nil, h)
-	h.top:SetSize(P.W - 32, 62)
-	h.top:SetPoint("TOPLEFT", h, "TOPLEFT", 16, -50)
-	if P.IsGlass() then P.GlassBox(h.top, "card", 20, 23) else P.Round(h.top, 18, { .05, .05, .09 }, .42) end
-	h.zone = P.Text(h.top, "", { size = 18, weight = "bold", color = "white" })
-	h.zone:SetPoint("LEFT", h.top, "LEFT", 18, 9)
-	h.server = P.Text(h.top, "", { size = 11, color = "white", alpha = .75 })
-	h.server:SetPoint("LEFT", h.top, "LEFT", 18, -12)
-	h.day = P.Text(h.top, "", { size = 14, weight = "medium", color = "white", justify = "RIGHT" })
-	h.day:SetPoint("RIGHT", h.top, "RIGHT", -18, 9)
-	h.date = P.Text(h.top, "", { size = 11, color = "white", alpha = .75, justify = "RIGHT" })
-	h.date:SetPoint("RIGHT", h.top, "RIGHT", -18, -12)
+	h.day = P.Text(h, "", { size = 23, weight = "bold", color = "white" })
+	h.day:SetPoint("TOPLEFT", h, "TOPLEFT", 20, -52)
+	h.zone = P.Text(h, "", { size = 14, color = "white", alpha = .8, width = 320 })
+	h.zone:SetPoint("TOPLEFT", h, "TOPLEFT", 20, -81)
+	h.server = P.Text(h, "", { size = 12, weight = "medium", color = "white", alpha = .7, width = 320 })
+	h.server:SetPoint("TOPLEFT", h, "TOPLEFT", 20, -100)
+	for _, t in ipairs({ h.day, h.zone, h.server }) do t:SetShadowOffset(0, -1) t:SetShadowColor(0, 0, 0, .35) end
 	h.widgets = CreateFrame("Frame", nil, h)
 	h.widgets:SetSize(P.W - 32, 134)
 	h.widgets:SetPoint("TOPLEFT", h, "TOPLEFT", 16, -122)
@@ -441,12 +435,15 @@ function P.PaintHome()
 	local h, l = ph.homeScreen, ph.lock
 	if not h then return end
 	local look = P.WallLook()
-	local ink = look.ink
+	local head, ink, c, dark = look.head, look.ink, look.cover, look.head[1] < .5
+	for t, a in pairs({ [h.day] = 1, [h.zone] = .85, [h.server] = .8 }) do
+		P.Paint(t, "SetTextColor", head, a)
+		t:SetShadowColor(dark and 1 or 0, dark and 1 or 0, dark and 1 or 0, dark and .25 or .35)
+	end
 	P.Paint(h.empty, "SetTextColor", ink, .8)
 	for _, d in ipairs(h.dots) do P.Paint(d, "SetVertexColor", ink) end
 	for _, b in pairs(icons) do b:Dress() end
 	if P.IsGlass() then
-		for t, a in pairs({ [h.zone] = 1, [h.day] = 1, [h.server] = .88, [h.date] = .88 }) do P.Paint(t, "SetTextColor", ink, a) end
 		for _, card in pairs(h.cards) do
 			P.Paint(card.glyph, "SetVertexColor", look.mark or look.hi)
 			P.Paint(card.value, "SetTextColor", ink)
@@ -464,18 +461,9 @@ function words()
 	local zone, sub = P.Readable(GetZoneText()) or "", P.Readable(GetSubZoneText()) or ""
 	local day = date("%A, %B %d"):gsub(" 0", " ")
 	if P.db.widgets then fillWidgets(h.cards) end
-	h.day:SetText(edit and "" or date("%A"))
-	h.date:SetText(edit and "" or (date("%B %d"):gsub(" 0", " ")))
-	-- the spot you are in, and under it what is around it: the zone, if there is one, and the server, if there is room for it
-	local room = P.W - 32 - 36 - (edit and 84 or math.max(h.day:GetStringWidth(), h.date:GetStringWidth()) + 14)
-	local spot = sub ~= "" and sub ~= zone
-	local server = P.Server().text
-	h.zone:SetWidth(room)
-	h.server:SetWidth(0)
-	h.zone:SetText(edit and "Move your apps" or spot and sub or zone)
-	h.server:SetText(edit and "Drag them where you want them" or not spot and server or server == "" and zone or zone .. " \194\183 " .. server)
-	if not edit and spot and h.server:GetStringWidth() > room - 12 then h.server:SetText(zone) end
-	h.server:SetWidth(room)
+	h.day:SetText(edit and "Move your apps" or day)
+	h.zone:SetText(sub ~= "" and sub ~= zone and (sub .. ", " .. zone) or zone)
+	h.server:SetText(P.Server().text)
 	l.time:SetText(P.Clock())
 	l.day:SetText(day)
 end
