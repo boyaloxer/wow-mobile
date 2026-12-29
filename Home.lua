@@ -25,7 +25,7 @@ function P.Editing() return edit end
 function P.ForgetHome() icons, page, pages, held, edit = {}, 1, 1, nil, false end
 
 local function makeIcon(parent, app)
-	local b = P.AppIcon(parent, ICON, "Button")
+	local b = P.AppIcon(parent, ICON, "Button", nil, true)
 	b:SetApp(app)
 	b.app = app
 	b.label = P.Text(b, app.name, { size = 11, weight = "medium", color = "white", justify = "CENTER", width = 78 })
@@ -321,7 +321,6 @@ end
 function P.BuildHome()
 	local h = Phone.Layer("home")
 	ph.homeScreen, h.dots = h, {}
-	P.GlassWatch(h)
 	h:EnableMouseWheel(true)
 	h:SetScript("OnMouseWheel", function(_, d) toPage(page - d) end)
 	h.back = CreateFrame("Button", nil, h) -- while apps are being moved: a click beside them ends it
@@ -428,8 +427,6 @@ function P.PaintHome()
 	for _, d in ipairs(h.dots) do P.Paint(d, "SetVertexColor", ink) end
 	for _, b in pairs(icons) do b:Dress() end
 	if P.IsGlass() then
-		h.done.bg:SetColor(look.acc)
-		P.Paint(h.done.label, "SetTextColor", look.on)
 		for _, card in pairs(h.cards) do
 			P.Paint(card.glyph, "SetVertexColor", look.hi)
 			P.Paint(card.value, "SetTextColor", ink)
@@ -558,13 +555,13 @@ function P.BuildRecent()
 	local r = Phone.Layer("recent")
 	ph.recent, r.cards = r, {}
 	r:EnableMouse(true)
-	r.back = P.Glass(r, { .045, .045, .065 })
+	r.back = P.IsGlass() and P.PagePicture(r) or P.Glass(r, { .045, .045, .065 })
 	r.inner = CreateFrame("Frame", nil, r)
 	r.inner:SetSize(P.W, P.H)
 	r.inner:SetPoint("TOPLEFT")
-	local title = P.Text(r.inner, "Recent apps", { size = 24, weight = "bold", color = "white" })
+	local title = P.Text(r.inner, "Recent apps", { size = 24, weight = "bold", color = "ink" })
 	title:SetPoint("TOPLEFT", r, "TOPLEFT", 22, -58)
-	r.none = P.Text(r.inner, "Nothing is open.", { size = 14, color = "white", alpha = .6 })
+	r.none = P.Text(r.inner, "Nothing is open.", { size = 14, color = "ink", alpha = .6 })
 	r.none:SetPoint("TOPLEFT", r, "TOPLEFT", 22, -100)
 	r:SetScript("OnMouseUp", function() P.ToggleRecent(false) end)
 	r:Hide()
@@ -578,15 +575,15 @@ local function fillRecent()
 			c = CreateFrame("Button", nil, r.inner)
 			c:SetSize(P.W - 32, 84)
 			c:SetPoint("TOPLEFT", r, "TOPLEFT", 16, -104 - (i - 1) * 94)
-			c.bg = P.Round(c, 20, "white", .12)
+			c.bg = P.IsGlass() and P.Round(c, 20, "surface") or P.Round(c, 20, "white", .12)
 			c.icon = P.AppIcon(c, 54)
 			c.icon:SetPoint("LEFT", c, "LEFT", 15, 0)
-			c.name = P.Text(c, "", { size = 16, weight = "medium", color = "white", width = P.W - 180 })
+			c.name = P.Text(c, "", { size = 16, weight = "medium", color = "ink", width = P.W - 180 })
 			c.name:SetPoint("LEFT", c, "LEFT", 84, 9)
-			c.sub = P.Text(c, "", { size = 12, color = "white", alpha = .6, width = P.W - 180 })
+			c.sub = P.Text(c, "", { size = 12, color = "ink", alpha = .75, width = P.W - 180 })
 			c.sub:SetPoint("LEFT", c, "LEFT", 84, -11)
 			P.Press(c, function() P.ToggleRecent(false) Phone.OpenApp(c.app.id) end)
-			local x = P.UI.IconButton(c, { glyph = "close", size = 34, glyphSize = 14, color = "white", background = "white", backgroundAlpha = .14, onClick = function()
+			local x = P.UI.IconButton(c, { glyph = "close", size = 34, glyphSize = 14, color = "ink", background = P.IsGlass() and "raised" or "white", backgroundAlpha = not P.IsGlass() and .14 or nil, onClick = function()
 				P.Recent(c.app, true)
 				if Phone.current == c.app then Phone.GoHome() end
 				fillRecent()

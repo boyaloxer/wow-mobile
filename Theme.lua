@@ -10,12 +10,44 @@ P.THEMES = {
 P.ACCENTS = { violet = { .487, .425, 1 }, blue = { .2, .5, 1 }, teal = { .08, .66, .6 }, coral = { .96, .38, .31 }, gold = { .8, .55, .09 } }
 P.ACCENT_ORDER = { "violet", "blue", "teal", "coral", "gold" }
 P.WALLPAPERS = { "dusk", "aurora", "tide", "graphite", "brass", "slate", "sand" }
-local FIXED = { white = { 1, 1, 1 }, black = { 0, 0, 0 }, danger = { .97, .33, .31 }, good = { .16, .74, .46 }, warn = { .96, .68, .2 }, glass = { .06, .06, .09, .55 } }
+local FIXED = { white = { 1, 1, 1 }, black = { 0, 0, 0 }, danger = { .97, .33, .31 }, good = { .16, .74, .46 }, warn = { .96, .68, .2 }, on = { 1, 1, 1 }, ink = { 1, 1, 1 }, up = { .16, .74, .46 }, down = { .97, .33, .31 }, glass = { .06, .06, .09, .55 } }
+
+-- With the Glass look the same names mean the colours of the wallpaper (WallLooks.lua). Two or three, and no more: what rises, is good
+-- or needs a look is the main colour. What falls is a soft red, the one exception: a loss has to be seen. surface and raised are glass: they let the page through.
+local named = {}
+local function mix(a, b, k) return { P.Lerp(a[1], b[1], k), P.Lerp(a[2], b[2], k), P.Lerp(a[3], b[3], k) } end
+local function glassNames(look)
+	local n = named[look]
+	if n then return n end
+	local ink, back, cover = look.ink, look.back, look.cover
+	local light = ink[1] < .5 -- a light wallpaper with dark words
+	local function thin(c, a) return { c[1], c[2], c[3], a } end
+	n = { text = ink, ink = ink, sub = mix(ink, back, .2), faint = mix(ink, back, .42), line = thin(ink, .13), bg = cover, back = back,
+		down = light and { .68, .05, .16 } or { 1, .6, .56 },
+		surface = light and { 1, 1, 1, .3 } or thin(cover, .3), raised = light and thin(ink, .07) or thin(ink, .09), clear = light and { 1, 1, 1, .36 } or thin(ink, .09), well = light and thin(ink, .07) or thin(cover, .34),
+		accent = look.acc, on = look.on, print = look.hi, good = look.hi, warn = look.hi, up = look.hi, danger = { .72, .2, .19 }, alarm = light and { .62, .1, .08 } or { 1, .64, .59 } }
+	named[look] = n
+	return n
+end
+P.dress = nil -- a function that gives the look for what is made meanwhile, when it isn't the home screen's wallpaper's
+function P.Dressed(look, fn, ...)
+	local was = P.dress
+	P.dress = look
+	local r = fn(...)
+	P.dress = was
+	return r
+end
 
 -- P.Rgba("text", alpha) or P.Rgba({ r, g, b, a }, alpha) -> r, g, b, a
-function P.Rgba(c, alpha)
+function P.Rgba(c, alpha, dress)
 	if type(c) ~= "table" then
 		local db = P.db or P.ACCOUNT_KEYS
+		if P.db and P.IsGlass() then
+			dress = dress or P.dress
+			c = glassNames(dress and dress() or P.WallLook())[c] or c
+			if type(c) == "table" then return c[1], c[2], c[3], alpha or c[4] or 1 end
+		end
+		if c == "print" then c = "accent" elseif c == "alarm" then c = "danger" elseif c == "well" or c == "clear" then c = "raised" elseif c == "back" then c = "bg" end
 		if c == "accent" then c = P.ACCENTS[db.accent] or P.ACCENTS.violet
 		else c = FIXED[c] or (P.THEMES[db.theme] or P.THEMES.dark)[c] or FIXED.white end
 	end
@@ -24,13 +56,19 @@ end
 
 local painted = setmetatable({}, { __mode = "k" })
 function P.Paint(obj, method, colour, alpha)
-	painted[obj] = { method, colour, alpha }
-	obj[method](obj, P.Rgba(colour, alpha))
+	-- as print, the main colour and red have a shade of their own: one that can be read
+	if method == "SetTextColor" or obj.wmGlyph then colour = colour == "accent" and "print" or colour == "danger" and "alarm" or colour end
+	local dress = P.dress or painted[obj] and painted[obj][4]
+	painted[obj] = { method, colour, alpha, dress }
+	obj[method](obj, P.Rgba(colour, alpha, dress))
+end
+function P.Repaint()
+	for obj, p in pairs(painted) do obj[p[1]](obj, P.Rgba(p[2], p[3], p[4])) end
+	P.Emit("THEME")
 end
 P.Watch("SETTING", function(key)
 	if key ~= "theme" and key ~= "accent" then return end
-	for obj, p in pairs(painted) do obj[p[1]](obj, P.Rgba(p[2], p[3])) end
-	P.Emit("THEME")
+	P.Repaint()
 end)
 
 ---------------------------------------------------------------------------
@@ -62,6 +100,7 @@ end
 function P.Glyph(parent, name, size, colour, layer, alpha)
 	local t = P.Tex(parent, "glyphs", layer or "OVERLAY")
 	t:SetSize(size, size)
+	t.wmGlyph = true
 	P.SetGlyph(t, name)
 	P.Paint(t, "SetVertexColor", colour or "text", alpha)
 	return t
@@ -99,12 +138,14 @@ function Panel:SetRadius(px)
 		pin(cell, "TOPLEFT", self.anchor, column, row, px, self.out)
 		pin(cell, "BOTTOMRIGHT", self.anchor, column + 1, row + 1, px, self.out)
 	end
+	if self.rim and self.edge then self.rim:SetRadius(px * self.edge) end
 end
 function Panel:Each(method, ...) for _, cell in ipairs(self) do cell[method](cell, ...) end end
-function Panel:SetAlpha(a) self:Each("SetAlpha", a) end
+function Panel:SetAlpha(a) self:Each("SetAlpha", a) if self.rim then self.rim:SetAlpha(a) end end
 function Panel:SetShown(on)
 	self:Each("SetShown", on)
 	if self.hollow then self.middle:Hide() end
+	if self.rim then self.rim:SetShown(on) end
 end
 function Panel:SetColor(colour, alpha) for _, cell in ipairs(self) do P.Paint(cell, "SetVertexColor", colour, alpha) end end
 
@@ -139,6 +180,8 @@ function P.ForgetGlass() glasses = {} end
 function P.Round(frame, radius, colour, alpha, layer, sub, anchor, out)
 	local s = P.Nine(frame, "round", .375, radius, layer, sub, out, anchor)
 	s:SetColor(colour, alpha)
+	-- glass has light on its edges
+	if colour == "surface" and radius >= 10 and P.db and P.IsGlass() then P.Rim(s, frame, radius > 16 and "panel" or "box", radius, layer, anchor) end
 	return s
 end
 function P.Outline(frame, radius, colour, alpha, layer, sub)

@@ -29,6 +29,8 @@ class Sim:
         if addon == "WoWMobile": self.lua.globals().P = ns
         for f in toc:
             if f.endswith(".lua"): run(open(f"{PLACES[addon]}/{f}", encoding="utf8").read(), f"@{addon}/{f}", addon, ns)
+        if addon == "WoWMobile" and os.environ.get("STYLE"): self.lua.execute(f"P.ACCOUNT_KEYS.style='{os.environ['STYLE']}'") # what a new player gets
+        if addon == "WoWMobile" and os.environ.get("WALL"): self.lua.execute(f"P.ACCOUNT_KEYS.wallpaper='{os.environ['WALL']}'")
         self.lua.execute(f"SIM.fire('ADDON_LOADED', '{addon}')")
     def reload(self, *addons, login=False): # logs out, writes the saved data and starts the game anew with it
         self.lua.execute("SIM.fire('PLAYER_LOGOUT')")

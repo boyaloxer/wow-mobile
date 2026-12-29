@@ -175,7 +175,14 @@ Create it out of combat: in combat `SecureButton` returns nil and `"combat"`.
 | `Glyph(parent, name, size, color)`, `Box(parent, radius, color)` | |
 | `Paint(object, method, color, alpha)`, `Color(name)` | |
 
-Colors by name follow the player's theme: `bg surface raised line text sub faint accent white black danger good warn`. `{ r, g, b, a }` works too but doesn't change.
+Colors by name follow the player's theme: `bg surface raised line text sub faint accent on white black danger good warn up down`. `{ r, g, b, a }` works too but doesn't change.
+
+The phone's own look is Glass: every color comes from the player's wallpaper, `surface` and `raised` let the page show through, and buttons, fields, switches, cards and pages
+are glass by themselves. An app made with the kit and named colors needs nothing for it. Three things help:
+
+- Words on something in `accent` are `on`, not `white`: the main color can be a light one. Something that rises or falls is `up` or `down`.
+- What lies over a page and has to hide it, like a bar at the bottom: `UI.Box(frame, 14, "sheet")`.
+- What is chosen: `UI.Ring(frame, radius)`, a line around it. A box in `accent` behind a card would show through.
 Glyphs: `back chevron close check plus gear camera bell moon sun flip timer palette image sound trash info grid lock signal battery phone share circle coin bag shield star list text`.
 
 ## When your app breaks

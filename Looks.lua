@@ -35,6 +35,7 @@ function P.LockWall() return P.walls[P.db.lockWall] and P.db.lockWall or P.db.wa
 function P.PaintWalls()
 	if not ph.wall then return end
 	P.PaintGlass(P.PaintWall(ph.wall, P.db.wallpaper, P.W, P.H))
+	if P.IsGlass() then P.Repaint() end
 	P.PaintHome()
 	if ph.lock then P.PaintWall(ph.lock.wall, P.LockWall(), P.W, P.H) end
 end

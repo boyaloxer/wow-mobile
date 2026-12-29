@@ -8,7 +8,7 @@ local app = WoWMobile:RegisterApp({
 	icon = "Interface\\AddOns\\WoWMobile_Errands\\icon",
 	mark = "Interface\\AddOns\\WoWMobile_Errands\\mark", -- the drawing on it alone, white on nothing: for the Glass look
 	color = { .4, .455, .184 },   -- the card your app opens from
-	version = "1.3",
+	version = "1.4",
 	author = "WoW Mobile",
 	tablet = true,                -- its pages ask body:GetWidth(), so a tablet may give them more
 	onInit = function(app)        -- once per session, when your saved data is ready
@@ -87,9 +87,9 @@ app:AddScreen("main", {
 				if item then
 					row:Set({ title = item.text })
 					UI.Paint(row.title, "SetTextColor", item.done and "faint" or "text")
-					row.check.bg:SetShown(item.done)
+					row.check:SetBack(item.done)
 					row.check:SetGlyph(item.done and "check" or "circle")
-					UI.Paint(row.check.glyph, "SetVertexColor", item.done and "white" or "sub")
+					UI.Paint(row.check.glyph, "SetVertexColor", item.done and "on" or "sub")
 				end
 			end
 			empty:SetShown(#list == 0)

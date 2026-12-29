@@ -14,14 +14,18 @@ local function noteCard(parent, dark, wide)
 	local c = CreateFrame("Button", nil, parent)
 	wide = wide or 328
 	c:SetSize(wide, 66)
-	if dark then P.Round(c, 20, { .1, .1, .14 }) else P.Round(c, 20, "white", .14) end
+	if P.IsGlass() then
+		if parent == UIParent then P.Rim(P.Round(c, 20, "back", .97), c, "card", 20) -- over the game: nothing of the phone's is behind it
+		elseif dark then P.GlassBox(c, "card", 20, 23, true)
+		else P.Round(c, 20, "surface") end
+	elseif dark then P.Round(c, 20, { .1, .1, .14 }) else P.Round(c, 20, "white", .14) end
 	c.icon = P.AppIcon(c, 40)
 	c.icon:SetPoint("LEFT", c, "LEFT", 13, 0)
-	c.title = P.Text(c, "", { size = 14, weight = "medium", color = "white", width = wide - 123 })
+	c.title = P.Text(c, "", { size = 14, weight = "medium", color = "ink", width = wide - 123 })
 	c.title:SetPoint("TOPLEFT", c, "TOPLEFT", 64, -11)
-	c.text = P.Text(c, "", { size = 12, color = "white", alpha = .75, width = wide - 78, lines = 2 })
+	c.text = P.Text(c, "", { size = 12, color = "ink", alpha = .8, width = wide - 78, lines = 2 })
 	c.text:SetPoint("TOPLEFT", c, "TOPLEFT", 64, -29)
-	c.at = P.Text(c, "", { size = 11, color = "white", alpha = .5, justify = "RIGHT" })
+	c.at = P.Text(c, "", { size = 11, color = "ink", alpha = .6, justify = "RIGHT" })
 	c.at:SetPoint("TOPRIGHT", c, "TOPRIGHT", -14, -13)
 	function c:SetNote(n)
 		self.note = n
@@ -109,7 +113,7 @@ function P.FillLock()
 	for i = 1, 4 do
 		local n = notes[i]
 		if n and not l.cards[i] then
-			l.cards[i] = noteCard(l.notes, false, P.W - 32)
+			l.cards[i] = P.Dressed(P.IsGlass() and P.LockLook or nil, noteCard, l.notes, false, P.W - 32)
 			l.cards[i]:SetPoint("TOPLEFT", l.notes, "TOPLEFT", 0, -(i - 1) * 74)
 		end
 		if l.cards[i] then
@@ -148,11 +152,17 @@ function P.BuildCenter()
 	inner:SetSize(P.W, P.H)
 	inner:SetPoint("TOPLEFT")
 	c.inner = inner
-	P.Glass(c, { .05, .05, .08 })
+	if P.IsGlass() then
+		local back = CreateFrame("Frame", nil, c) -- (a frame of its own, or the lower edge wouldn't cut it)
+		back:SetFrameLevel(c:GetFrameLevel())
+		back:SetAllPoints(ph.screen)
+		P.PagePicture(back)
+	else P.Glass(c, { .05, .05, .08 }) end
 	local tiles = {
 		{ "moon", "Quiet", function() return P.db.dnd end, function() P.Set("dnd", not P.db.dnd) end },
 		{ "sound", "Sound", function() return P.db.sound end, function() P.Set("sound", not P.db.sound) end },
-		{ "sun", "Light", function() return P.db.theme == "light" end, function() P.Set("theme", P.db.theme == "light" and "dark" or "light") end },
+		P.IsGlass() and { "palette", "Look", function() return false end, function() Phone.OpenApp("settings", "look") end }
+			or { "sun", "Light", function() return P.db.theme == "light" end, function() P.Set("theme", P.db.theme == "light" and "dark" or "light") end },
 		{ "gear", "Settings", function() return false end, function() Phone.OpenApp("settings") end },
 	}
 	c.tiles = {}
@@ -161,17 +171,24 @@ function P.BuildCenter()
 		local b = CreateFrame("Button", nil, inner)
 		b:SetSize(step - 8, 76)
 		b:SetPoint("TOPLEFT", inner, "TOPLEFT", 16 + (i - 1) * step, -58)
-		b.off, b.on = P.Round(b, 20, "white", .13), P.Round(b, 20, "accent", nil, "BORDER")
-		P.Glyph(b, t[1], 26, "white"):SetPoint("TOP", b, "TOP", 0, -14)
-		P.Text(b, t[2], { size = 11, weight = "medium", color = "white" }):SetPoint("BOTTOM", b, "BOTTOM", 0, 11)
-		function b:Refresh() self.on:SetShown(t[3]()) end
+		b.off, b.on = P.IsGlass() and P.Round(b, 20, "surface") or P.Round(b, 20, "white", .13), P.Round(b, 20, "accent", nil, "BORDER")
+		if P.IsGlass() then P.Rim(b.on, b, "card", 20, "BORDER") end
+		local pic, word = P.Glyph(b, t[1], 26, "ink"), P.Text(b, t[2], { size = 11, weight = "medium", color = "ink" })
+		pic:SetPoint("TOP", b, "TOP", 0, -14)
+		word:SetPoint("BOTTOM", b, "BOTTOM", 0, 11)
+		function b:Refresh()
+			local on = t[3]()
+			self.on:SetShown(on)
+			P.Paint(pic, "SetVertexColor", on and "on" or "ink")
+			P.Paint(word, "SetTextColor", on and "on" or "ink")
+		end
 		P.Press(b, function() t[4]() for _, x in ipairs(c.tiles) do x:Refresh() end end)
 		c.tiles[i] = b
 	end
-	P.Text(inner, "Notifications", { size = 18, weight = "bold", color = "white" }):SetPoint("TOPLEFT", inner, "TOPLEFT", 20, -156)
+	P.Text(inner, "Notifications", { size = 18, weight = "bold", color = "ink" }):SetPoint("TOPLEFT", inner, "TOPLEFT", 20, -156)
 	c.clear = P.UI.Button(inner, { text = "Clear", style = "plain", width = 60, height = 30, size = 14, onClick = function() wipe(notes) P.Emit("NOTES") end })
 	c.clear:SetPoint("TOPRIGHT", inner, "TOPRIGHT", -14, -152)
-	c.none = P.Text(inner, "No new notifications.", { size = 14, color = "white", alpha = .55 })
+	c.none = P.Text(inner, "No new notifications.", { size = 14, color = "ink", alpha = .55 })
 	c.none:SetPoint("TOPLEFT", inner, "TOPLEFT", 20, -192)
 	local area = CreateFrame("Frame", nil, inner)
 	area:SetSize(P.W, P.H - 190 - P.HOME)

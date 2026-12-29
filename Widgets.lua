@@ -18,7 +18,16 @@ UI.Text, UI.Paint = P.Text, P.Paint
 function UI.Wide(parent) return P.PageWidth(P.OwnerOf(parent)) - 32 end
 function UI.Color(name, alpha) return P.Rgba(name, alpha) end
 function UI.Glyph(parent, name, size, colour) return P.Glyph(parent, name, size or 20, colour) end
-function UI.Box(parent, radius, colour, alpha) return P.Round(parent, radius or 14, colour or "surface", alpha) end
+-- "sheet": for what lies over a page and has to hide it
+function UI.Box(parent, radius, colour, alpha)
+	if colour == "sheet" then
+		if P.IsGlass() then return P.GlassBox(parent, "card", 20, 23, true) end
+		colour = "raised"
+	end
+	return P.Round(parent, radius or 14, colour or "surface", alpha)
+end
+-- a line around something: what is chosen
+function UI.Ring(parent, radius, colour, alpha) return P.Outline(parent, radius or 14, colour or "accent", alpha) end
 
 -- a button that dims while it is pressed
 local function press(b, onClick)
@@ -49,8 +58,12 @@ function UI.Button(parent, o)
 	local h = o.height or 44
 	b:SetSize(o.width or UI.Wide(parent), h)
 	local look = ({ primary = { "accent", "white" }, danger = { "danger", "white" }, soft = { "raised", "text" }, plain = { nil, "accent" } })[o.style or "primary"]
-	if look[1] then b.bg = P.Round(b, math.min(14, h / 2), look[1]) end
-	b.label = P.Text(b, o.text, { size = o.size or 15, weight = "medium", color = look[2], justify = "CENTER" })
+	local glass = P.IsGlass() and look[1]
+	if glass then
+		b.bg = P.Piece(b, ({ accent = "lit", danger = "danger" })[look[1]] or "clear", math.min(h, 52))
+		P.Glow(b, math.min(h, 52) / 2)
+	elseif look[1] then b.bg = P.Round(b, math.min(14, h / 2), look[1]) end
+	b.label = P.Text(b, o.text, { size = o.size or 15, weight = "medium", color = look[1] == "accent" and "on" or look[2], justify = "CENTER" })
 	b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
 	press(b, o.onClick)
 	function b:SetText(t) self.label:SetText(t) end
@@ -62,8 +75,14 @@ function UI.IconButton(parent, o)
 	local b = CreateFrame("Button", nil, parent)
 	local s = o.size or 36
 	b:SetSize(s, s)
-	if o.background then b.bg = P.Circle(b, s, o.background, "BACKGROUND", 0, o.backgroundAlpha) b.bg:SetPoint("CENTER") end
-	b.glyph = P.Glyph(b, o.glyph, o.glyphSize or s * .55, o.color or "text")
+	if o.background then b.bg = P.Circle(b, s, o.background == "raised" and "clear" or o.background, "BACKGROUND", 0, o.backgroundAlpha) b.bg:SetPoint("CENTER") end
+	if o.background and P.IsGlass() then
+		b.rim = P.Tex(b, "glass\\round", "BORDER")
+		b.rim:SetAllPoints(b)
+		P.Glow(b, s / 2)
+	end
+	function b:SetBack(on) if self.bg then self.bg:SetShown(on) end if self.rim then self.rim:SetShown(on) end end -- the circle behind it
+	b.glyph = P.Glyph(b, o.glyph, o.glyphSize or s * .55, o.color == "white" and o.background == "accent" and "on" or o.color or "text")
 	b.glyph:SetPoint("CENTER", b, "CENTER", 0, 0)
 	function b:SetGlyph(name) P.SetGlyph(self.glyph, name) end
 	return press(b, o.onClick)
@@ -73,7 +92,8 @@ end
 function UI.Toggle(parent, o)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetSize(46, 28)
-	b.off, b.on = P.Round(b, 14, "faint", .55, "BACKGROUND"), P.Round(b, 14, "accent", nil, "BORDER")
+	if P.IsGlass() then b.off, b.on = P.Piece(b, "well", 28), P.Rim(P.Round(b, 14, "accent", nil, "BORDER"), b, "groove", 14, "BORDER")
+	else b.off, b.on = P.Round(b, 14, "faint", .55, "BACKGROUND"), P.Round(b, 14, "accent", nil, "BORDER") end
 	b.knob = P.Circle(b, 22, "white", "OVERLAY")
 	local function place(k)
 		b.knob:SetPoint("LEFT", b, "LEFT", 3 + 18 * k, 0)
@@ -105,29 +125,34 @@ function UI.Slider(parent, o)
 	local w, lo, hi = o.width or 296, o.min or 0, o.max or 1
 	s:SetSize(w, 28)
 	s:EnableMouse(true)
+	local glass = P.IsGlass()
+	local kn = glass and 38 or 22 -- how wide the knob is
 	local rail = CreateFrame("Frame", nil, s)
 	rail:SetPoint("LEFT", s, "LEFT", 0, 0)
 	rail:SetSize(w, 6)
-	P.Round(rail, 3, "faint", .45)
+	P.Round(rail, 3, glass and "ink" or "faint", glass and .2 or .45)
 	local fill = CreateFrame("Frame", nil, s)
 	fill:SetPoint("LEFT", rail, "LEFT", 0, 0)
 	fill:SetSize(6, 6)
 	P.Round(fill, 3, "accent")
 	local knob = CreateFrame("Frame", nil, s)
-	knob:SetSize(22, 22)
-	P.Shadow(knob, 5, .4)
-	P.Circle(knob, 22, "white"):SetPoint("CENTER")
+	knob:SetSize(kn, glass and 26 or 22)
+	if glass then P.Piece(knob, "clear", 26) -- a clear drop: the bar shows through it
+	else
+		P.Shadow(knob, 5, .4)
+		P.Circle(knob, 22, "white"):SetPoint("CENTER")
+	end
 	function s:Refresh(v)
 		if v == nil then local _, got = run(self, "slider", o.get) v = got end
 		v = math.max(lo, math.min(hi, tonumber(v) or lo))
 		self.value = v
-		local x = (v - lo) / (hi - lo) * (w - 22)
+		local x = (v - lo) / (hi - lo) * (w - kn)
 		knob:SetPoint("LEFT", s, "LEFT", x, 0)
-		fill:SetWidth(math.max(6, x + 11))
+		fill:SetWidth(math.max(6, x + kn / 2))
 	end
 	local function follow(self)
-		local x = GetCursorPosition() / self:GetEffectiveScale() - self:GetLeft() - 11
-		local v = lo + math.max(0, math.min(1, x / (w - 22))) * (hi - lo)
+		local x = GetCursorPosition() / self:GetEffectiveScale() - self:GetLeft() - kn / 2
+		local v = lo + math.max(0, math.min(1, x / (w - kn))) * (hi - lo)
 		if o.step then v = lo + math.floor((v - lo) / o.step + .5) * o.step end
 		if v ~= self.value then
 			self:Refresh(v)
@@ -150,10 +175,11 @@ end
 function UI.Input(parent, o)
 	local e = CreateFrame("EditBox", nil, parent)
 	e:SetSize(o.width or UI.Wide(parent), 44)
-	P.Round(e, 14, "raised")
+	local pad = 14
+	if P.IsGlass() then pad = 18 P.Piece(e, "well", 44) else P.Round(e, 14, "raised") end
 	P.SetFont(e, 15)
 	P.Paint(e, "SetTextColor", "text")
-	e:SetTextInsets(14, o.clear and 42 or 14, 0, 0)
+	e:SetTextInsets(pad, o.clear and 42 or pad, 0, 0)
 	if o.clear then -- a dark circle with a cross in the color of the field: there for who looks for it
 		local c = CreateFrame("Button", nil, e)
 		c:SetSize(34, 44)
@@ -161,8 +187,8 @@ function UI.Input(parent, o)
 		local dot = P.Tex(c, "circle", "ARTWORK")
 		dot:SetSize(20, 20)
 		dot:SetPoint("CENTER")
-		P.Paint(dot, "SetVertexColor", "bg")
-		P.Glyph(c, "close", 12, "raised"):SetPoint("CENTER")
+		P.Paint(dot, "SetVertexColor", P.IsGlass() and "sub" or "bg")
+		P.Glyph(c, "close", 12, P.IsGlass() and "back" or "raised"):SetPoint("CENTER")
 		press(c, function() e:SetText("") e:SetFocus() end)
 		c:Hide()
 		e.clear = c
@@ -170,7 +196,7 @@ function UI.Input(parent, o)
 	e:SetAutoFocus(false)
 	if o.max then e:SetMaxLetters(o.max) end
 	e.hint = P.Text(e, o.hint, { size = 15, color = "sub" })
-	e.hint:SetPoint("LEFT", e, "LEFT", 14, 0)
+	e.hint:SetPoint("LEFT", e, "LEFT", pad, 0)
 	e:SetScript("OnEscapePressed", e.ClearFocus)
 	e:SetScript("OnHide", e.ClearFocus)
 	e:SetScript("OnTextChanged", function(self)
@@ -189,16 +215,16 @@ function UI.Segment(parent, o)
 	local f = CreateFrame("Frame", nil, parent)
 	local n, w = #o.options, o.width or 296
 	f:SetSize(w, 34)
-	P.Round(f, 11, "raised")
+	if P.IsGlass() then P.Piece(f, "well", 34) else P.Round(f, 11, "raised") end
 	local mark = CreateFrame("Frame", nil, f)
 	mark:SetSize((w - 6) / n, 28)
-	P.Round(mark, 9, "accent")
+	if P.IsGlass() then P.Piece(mark, "lit", 28, nil, true) else P.Round(mark, 9, "accent") end
 	local labels = {}
 	function f:Refresh(animate)
 		local _, v = run(self, "segment", o.get)
 		for i, opt in ipairs(o.options) do
 			local on = opt[1] == v
-			P.Paint(labels[i], "SetTextColor", on and "white" or "sub")
+			P.Paint(labels[i], "SetTextColor", on and "on" or "sub")
 			if on then
 				local to, from = 3 + (i - 1) * (w - 6) / n, self.x
 				self.x = to
@@ -322,7 +348,7 @@ end
 function UI.Group(parent, width)
 	local g = CreateFrame("Frame", nil, parent)
 	g:SetSize(width or UI.Wide(parent), 1)
-	g.bg, g.rows = P.Round(g, 14, "surface"), {}
+	g.bg, g.rows = P.Round(g, P.IsGlass() and 20 or 14, "surface"), {}
 	function g:Layout()
 		local y, last = 0
 		for _, r in ipairs(self.rows) do
@@ -351,12 +377,12 @@ function UI.Group(parent, width)
 			local tile = CreateFrame("Frame", nil, r)
 			tile:SetSize(30, 30)
 			tile:SetPoint("LEFT", r, "LEFT", 12, 0)
-			P.Round(tile, 9, o.glyphColor or "accent")
-			P.Glyph(tile, o.glyph, 18, "white"):SetPoint("CENTER")
+			if P.IsGlass() then P.Round(tile, 9, "raised") else P.Round(tile, 9, o.glyphColor or "accent") end
+			P.Glyph(tile, o.glyph, 18, P.IsGlass() and "accent" or "white"):SetPoint("CENTER")
 			x = 54
 		end
 		r.line:SetPoint("TOPLEFT", r, "TOPLEFT", x, 0)
-		r.line:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
+		r.line:SetPoint("TOPRIGHT", r, "TOPRIGHT", P.IsGlass() and -14 or 0, 0)
 		local right = 14
 		if o.chevron then
 			P.Glyph(r, "chevron", 14, "faint"):SetPoint("RIGHT", r, "RIGHT", -12, 0)
@@ -392,9 +418,23 @@ function UI.Group(parent, width)
 end
 
 -- An app's icon with round corners, whatever picture the developer gives (128 x 128 looks best)
-function P.AppIcon(parent, size, kind, name)
+-- With the Glass look its mark lies on clear glass, as on the home screen (which passes own and does that itself).
+function P.AppIcon(parent, size, kind, name, own)
 	local f = CreateFrame(kind or "Frame", name, parent)
 	f:SetSize(size, size)
+	if P.IsGlass() and not own then
+		f.under, f.edge, f.mark = P.Tex(f, "glass\\tile_mask", "BACKGROUND"), P.Tex(f, "glass\\tile", "BORDER"), f:CreateTexture(nil, "ARTWORK", nil, 1)
+		P.Paint(f.under, "SetVertexColor", "raised")
+		f.under:SetAllPoints(f)
+		f.edge:SetAllPoints(f)
+		f.mark:SetPoint("CENTER")
+		P.Paint(f.mark, "SetVertexColor", "ink")
+	end
+	function f:Fit(s)
+		self:SetSize(s, s)
+		if self.mark and not own then self.mark:SetSize(s * .62, s * .62) end
+	end
+	f:Fit(size)
 	f.tex = f:CreateTexture(nil, "ARTWORK")
 	f.tex:SetAllPoints(f)
 	f.sinks = true
@@ -405,6 +445,11 @@ function P.AppIcon(parent, size, kind, name)
 		f.tex:AddMaskTexture(f.mask)
 	end
 	function f:SetApp(app)
+		if self.under then
+			for _, t in ipairs({ self.under, self.edge, self.mark }) do t:SetShown(app.mark ~= nil) end
+			self.tex:SetShown(app.mark == nil)
+			if app.mark then return self.mark:SetTexture(app.mark) end
+		end
 		self.tex:SetTexture(app.icon or (P.MEDIA .. "app\\generic"))
 		-- the game's own icons have a baked border: cut it off
 		if type(app.icon) == "number" or tostring(app.icon):lower():find("^interface\\icons\\") then self.tex:SetTexCoord(.08, .92, .08, .92) else self.tex:SetTexCoord(0, 1, 0, 1) end

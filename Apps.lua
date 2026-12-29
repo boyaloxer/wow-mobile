@@ -125,7 +125,7 @@ local function buildRoot(app)
 	local root = CreateFrame("Frame", nil, P.Phone.host)
 	root:SetAllPoints(P.Phone.parts.screen) -- not the host: that is the opening the app is seen through while it grows
 	root.wmApp = app
-	root.bg = P.Glass(root, "bg") -- stays put while pages slide over it, so the round corners do too
+	root.bg = P.IsGlass() and P.PagePicture(root, nil, nil, P.Phone.host) or P.Glass(root, "bg") -- stays put while pages slide over it, so the round corners do too
 	root:Hide()
 	app.root = root
 	if app.tabs then
@@ -135,17 +135,35 @@ local function buildRoot(app)
 		bar:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", 0, 0)
 		bar:SetHeight(TABS + P.HOME)
 		bar:EnableMouse(true)
-		P.Glass(bar, "surface")
-		local cover = P.Fill(bar, "surface", nil, "BACKGROUND", 1) -- squares off the round top corners
-		cover:SetPoint("TOPLEFT") cover:SetPoint("TOPRIGHT") cover:SetHeight(42)
-		local line = P.Fill(bar, "line", nil, "BORDER")
-		line:SetPoint("TOPLEFT") line:SetPoint("TOPRIGHT") line:SetHeight(1)
 		root.tabs = {}
-		local w = P.W / #app.tabs
+		local w, x, y = P.W / #app.tabs, 0, 0
+		if P.IsGlass() then -- a bar of its own that floats over the page, and a drop on it for the tab that is open
+			local long = math.min(P.W - 28, 118 * #app.tabs + 12)
+			w, x, y = (long - 12) / #app.tabs, (P.W - long) / 2 + 6, 1
+			local float = CreateFrame("Frame", nil, bar)
+			float:SetSize(long, TABS)
+			float:SetPoint("TOP", bar, "TOP", 0, 0)
+			local p = P.Round(float, TABS / 2, "surface")
+			p.rim:SetAlpha(0)
+			P.Rim(p, float, "pill", TABS / 2)
+			local drop = CreateFrame("Frame", nil, float)
+			drop:SetSize(w, TABS - 10)
+			P.Piece(drop, "clear", TABS - 10, nil, true)
+			bar.drop, bar.dropAt = drop, function(k) drop:SetPoint("LEFT", float, "LEFT", k, 0) end
+			root.bar = bar
+		else
+			P.Glass(bar, "surface")
+			local cover = P.Fill(bar, "surface", nil, "BACKGROUND", 1) -- squares off the round top corners
+			cover:SetPoint("TOPLEFT") cover:SetPoint("TOPRIGHT") cover:SetHeight(42)
+			local line = P.Fill(bar, "line", nil, "BORDER")
+			line:SetPoint("TOPLEFT") line:SetPoint("TOPRIGHT") line:SetHeight(1)
+		end
 		for i, t in ipairs(app.tabs) do
 			local b = CreateFrame("Button", nil, bar)
 			b:SetSize(w, TABS)
-			b:SetPoint("TOPLEFT", bar, "TOPLEFT", (i - 1) * w, 0)
+			b:SetPoint("TOPLEFT", bar, "TOPLEFT", x + (i - 1) * w, y)
+			b:SetFrameLevel(bar:GetFrameLevel() + 6)
+			b.x = 6 + (i - 1) * w
 			b.g = P.Glyph(b, t.glyph or "grid", 22, "sub")
 			b.g:SetPoint("TOP", b, "TOP", 0, -9)
 			b.l = P.Text(b, t.label, { size = 11, weight = "medium", color = "sub", justify = "CENTER" })
@@ -175,10 +193,13 @@ local function ensure(app, name)
 	s.name, s.def = name, def
 	if not def.transparent then
 		-- only between the status bar and the home strip: a square page may not reach the glass's round corners
-		local fill = P.Fill(s, "bg")
-		s.fill = fill
-		fill:SetPoint("TOPLEFT", s, "TOPLEFT", 0, -math.max(P.STATUS, P.Corner() * .8))
-		fill:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, math.max(P.HOME, P.Corner() * .5))
+		local high, low = math.max(P.STATUS, P.Corner() * .8), math.max(P.HOME, P.Corner() * .5)
+		if P.IsGlass() then s.fill = P.PagePicture(s, high, P.H - low)
+		else
+			s.fill = P.Fill(s, "bg")
+			s.fill:SetPoint("TOPLEFT", s, "TOPLEFT", 0, -high)
+			s.fill:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, low)
+		end
 	end
 	local top, bottom = P.STATUS, P.HOME
 	local wide = def.transparent and P.W or P.PageWidth(app)
@@ -195,8 +216,9 @@ local function ensure(app, name)
 		top = top + HEAD
 	end
 	if name ~= app.start and not isTab(app, name) and def.back ~= false then
-		s.back = P.UI.IconButton(s, { glyph = "back", size = 40, glyphSize = 20, color = def.transparent and "white" or "accent", onClick = function() app:Back() end })
-		s.back:SetPoint("LEFT", s, "TOPLEFT", side + 8, -(P.STATUS + HEAD / 2))
+		local round = P.IsGlass() and not def.transparent
+		s.back = P.UI.IconButton(s, { glyph = "back", size = round and 36 or 40, glyphSize = round and 17 or 20, color = def.transparent and "white" or round and "text" or "accent", background = round and "raised" or nil, onClick = function() app:Back() end })
+		s.back:SetPoint("LEFT", s, "TOPLEFT", side + (P.IsGlass() and 16 or 8), -(P.STATUS + HEAD / 2))
 	end
 	if app.tabs then bottom = bottom + TABS end -- (the bar stays on deeper pages too)
 	if def.transparent then top, bottom = 0, 0 end -- the whole glass
@@ -223,6 +245,10 @@ local function shown(app, s, arg)
 		local c = n == s.name and "accent" or "sub"
 		P.Paint(b.g, "SetVertexColor", c)
 		P.Paint(b.l, "SetTextColor", c)
+		if c == "accent" and app.root.bar then
+			local bar = app.root.bar
+			if bar.k and bar:IsVisible() then P.Move(bar, "k", b.x, .3, bar.dropAt, nil, "swift") else bar.k = b.x bar.dropAt(b.x) end
+		end
 	end
 	P.Emit("MOVED")
 end

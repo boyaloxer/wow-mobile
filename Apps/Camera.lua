@@ -152,6 +152,7 @@ end
 local THUMB, STEP = 58, 66
 local TABS = { { "filters", "Filters" }, { "light", "Light" }, { "frames", "Frames" }, { "adjust", "Adjust" }, { "pose", "Pose" } }
 
+P.Watch("SETTING", function(k) if k == "style" and cam.bar and not cam.on then cam.bar = nil end end) -- made anew in the other style
 local function buildBar()
 	local b = CreateFrame("Frame", nil, nil)
 	cam.bar = b
@@ -177,6 +178,12 @@ local function buildBar()
 		local c = CreateFrame("Button", nil, parent)
 		c:SetSize(w, 38)
 		c.off, c.on = P.Round(c, 19, "white", .18), P.Round(c, 19, "accent", nil, "BORDER")
+		if P.IsGlass() then P.Rim(c.off, c, "pill", 19) P.Rim(c.on, c, "pill", 19, "BORDER") end
+		function c:Lit(on, alpha)
+			self.on:SetShown(on)
+			self.on:SetAlpha(alpha or 1)
+			P.Paint(self.label, "SetTextColor", on and (alpha or 1) > .8 and "on" or "white")
+		end
 		c.label = P.Text(c, text, { size = 13, weight = "medium", color = "white", justify = "CENTER" })
 		c.label:SetPoint("CENTER")
 		c.on:SetShown(false)
@@ -368,16 +375,16 @@ function cam.Paint()
 	end
 	-- the filters stay in the middle whatever number of looks follows them
 	b.pages.filters:SetWidth((#cam.FILTERS + #db.looks) * STEP)
-	for id, c in pairs(b.chips.light) do c.on:SetShown(s.light[id] ~= nil) c.on:SetAlpha(cam.lightPick == id and 1 or .55) end
-	for id, c in pairs(b.chips.frames) do c.on:SetShown(s.frame == id) end
-	b.caption.on:SetShown(s.caption)
+	for id, c in pairs(b.chips.light) do c:Lit(s.light[id] ~= nil, cam.lightPick == id and 1 or .55) end
+	for id, c in pairs(b.chips.frames) do c:Lit(s.frame == id) end
+	b.caption:Lit(s.caption)
 	b.caption:SetShown(s.frame ~= "none" and s.frame ~= "border")
 	for name, p in pairs(b.pages) do p:SetShown(cam.tab == name) end
 	for _, sl in pairs(b.sliders) do sl:Refresh() end
-	b.bars.on:SetShown(s.fx.bars or false)
+	b.bars:Lit(s.fx.bars or false)
 	b.scene.label:SetText(({ auto = "Scene: auto", dark = "Scene: dark", bright = "Scene: bright" })[s.scene])
 	b.timer.label:SetText(db.timer == 0 and "Timer off" or "Timer " .. db.timer .. "s")
-	b.timer.on:SetShown(db.timer > 0)
+	b.timer:Lit(db.timer > 0)
 	P.Paint(b.keep.glyph, "SetVertexColor", db.kept and "warn" or "white")
 	local name
 	if cam.tab == "filters" then name = s.filter ~= "none" and "Filter strength"
@@ -414,7 +421,7 @@ end
 
 local function enter()
 	if not cam.look then cam.BuildLook() end
-	if not cam.bar then buildBar() end
+	if not cam.bar then P.Dressed(P.IsGlass() and P.OverLook or nil, buildBar) end
 	local s = UIParent:GetEffectiveScale()
 	for _, f in ipairs({ cam.look, cam.bar, cam.top, cam.handle }) do f:SetScale(s) end
 	-- everything must fit across the screen

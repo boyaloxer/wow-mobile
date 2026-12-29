@@ -2,7 +2,8 @@
 
 The game can't read a picture's pixels or bend light, so it is worked out here, once for each wallpaper:
 - Media/glass/<wallpaper>: the wallpaper as it looks through the glass, out of focus and covered just enough to read on
-- Media/glass/card, dock, tile: the light and the dark on the edges, laid over that. They fit any colour.
+- Media/glass/page_<wallpaper>: the same, much softer, behind the pages of apps
+- Media/glass/card, box, pill, well and so on: the light and the dark on the edges, laid over that. They fit any colour.
 - WallLooks.lua: the colours that go with each wallpaper
 - Media/wall/brass, slate, sand: three wallpapers made for it"""
 import os, sys
@@ -75,11 +76,13 @@ def look(name, img):
     # words that stand on the bare picture: the date may need the other ink; the names of the apps get a shade behind them
     top, mid = (img[int(a * H):int(b * H), int(c * W):int(d * W)][::4, ::4].reshape(-1, 3) for a, b, c, d in ((.015, .17, .04, .96), (.40, .92, .04, .96)))
     k0 = need(top, o["cover"], o["ink"], 4.5); other = hexc("#1B1D22") if lum(o["ink"]) > .5 else hexc("#FBFBFC"); k1 = need(top, 1 - other, other, 4.5)
+    far = blur(img, 18); kp = max(need(far[::6, ::6].reshape(-1, 3), o["cover"], o["ink"], 5.6), .06); page = far[4::8, 4::8] * (1 - kp) + o["cover"] * kp
+    save(page + np.random.default_rng(2).uniform(-.5, .5, page.shape) / 255, "glass/page_" + name); o["back"] = page.mean((0, 1))
     o["head"] = other if k1 < k0 - .12 else o["ink"]; o["shade"] = need(mid, o["cover"], o["ink"], 3.2)
     print(f"{name:9} cover {k:.2f}  names {o['shade']:.2f}  date {min(k0, k1):.2f}"); return o
 
 # ---------------------------------------------------------------- edges: two lamps, a large one up on the left and its light coming through at the lower right
-def rim(w, h, r, bevel, power, gloss, q=8):
+def rim(w, h, r, bevel, power, gloss, q=8, sunk=False):
     Y, X = np.mgrid[0:h * q, 0:w * q]; X = (X + .5) / q - w / 2; Y = (Y + .5) / q - h / 2; qx, qy = np.abs(X) - (w / 2 - r), np.abs(Y) - (h / 2 - r); ox, oy = np.maximum(qx, 0), np.maximum(qy, 0); o = np.hypot(ox, oy)
     d = o + np.minimum(np.maximum(qx, qy), 0) - r; side = qx > qy; gx = np.where(o > 1e-6, ox / np.maximum(o, 1e-6), side * 1.) * np.sign(X); gy = np.where(o > 1e-6, oy / np.maximum(o, 1e-6), (~side) * 1.) * np.sign(Y); t = -d; ux, uy = X / (w / 2), Y / (h / 2)
     a1 = np.clip(-.62 * gx - .78 * gy, 0, 1) ** 2.4 * np.clip(.62 - .5 * ux - .12 * uy, 0, 1) ** 1.3; a2 = np.clip(.55 * gx + .84 * gy, 0, 1) ** 3 * np.clip(.58 + .5 * ux + .1 * uy, 0, 1) ** 1.5
@@ -87,12 +90,14 @@ def rim(w, h, r, bevel, power, gloss, q=8):
     dark = np.clip((bump(t, 1.65, .75) * (.07 + .38 * np.clip(a1 + a2, 0, 1)) + bump(t, 3.2, 1.7) * (.03 + .10 * a2)) * power, 0, .8)
     line = bump(t, .55, .52) * (.05 + 1.0 * a1 + .85 * a2) + bump(t, 2.8, .62) * (.60 * a2 + .12 * a1)
     light = np.clip(line * power + ss(bevel * 1.15, 1.8, t) * ss(1.2, 2.6, t) * a2 * .27 * gloss + ss(1.8, 3, t) * ss(bevel, 2.6, t) * a1 * .17 * gloss + (np.clip(-uy * .5 - ux * .22, 0, 1) * .07 + np.clip(uy - .2, 0, 1) * .035) * gloss, 0, 1)
+    if sunk: # a groove: the shade falls from its upper edge, the light catches its lower one
+        up = np.clip(-gy * .8 - gx * .35, 0, 1); dark = np.clip(bump(t, .6, .7) * (.16 + .34 * up) + ss(7, 0, t) * .24 * np.clip(up + .1, 0, 1), 0, .8) * power; light = np.clip(bump(t, .5, .5) * (.10 + .42 * a2 + .20 * np.clip(gy, 0, 1)), 0, 1) * power
     cov = np.clip(.5 - d * q, 0, 1); A = 1 - (1 - dark) * (1 - light) # both in one picture: what it hides, and how bright it is there
     return np.where(A > 1e-4, light / np.maximum(A, 1e-4), 1), A * cov, q
 def shrink(c, a, w, h): # with the colour weighed by how much of it there is
     im = lambda z: np.asarray(Image.fromarray(z.astype(np.float32)).resize((w, h), Image.BOX)); A = im(a); return np.where(A > 1e-4, im(c * a) / np.maximum(A, 1e-4), 1), A
-def nine(name, w, h, r, px, bevel, power, gloss, size=256): # corners px wide; the sides between them, with their falloff, squeezed into the middle
-    c, a, q = rim(w, h, r, bevel, power, gloss); cut = int(size * .375); mid = size - 2 * cut; p = px * q; C, A = np.zeros((size, size)), np.zeros((size, size))
+def nine(name, w, h, r, px, bevel, power, gloss, size=256, sunk=False): # corners px wide; the sides between them, with their falloff, squeezed into the middle
+    c, a, q = rim(w, h, r, bevel, power, gloss, sunk=sunk); cut = int(size * .375); mid = size - 2 * cut; p = px * q; C, A = np.zeros((size, size)), np.zeros((size, size))
     xs, ys = [(0, p, 0, cut), (p, w * q - p, cut, mid), (w * q - p, w * q, cut + mid, cut)], [(0, p, 0, cut), (p, h * q - p, cut, mid), (h * q - p, h * q, cut + mid, cut)]
     for y0, y1, y, dy in ys:
         for x0, x1, x, dx in xs: C[y:y+dy, x:x+dx], A[y:y+dy, x:x+dx] = shrink(c[y0:y1, x0:x1], a[y0:y1, x0:x1], dx, dy)
@@ -115,10 +120,13 @@ def marks(): # the drawing on an app's icon by itself, white
 if __name__ == "__main__":
     for n, a in NEW.items(): save(a, "wall/" + n)
     nine("card", 159, 62, 20, 23, 10, .85, .7); nine("dock", 196, 84, 30, 32, 12, 1.05, 1)
+    nine("box", 200, 60, 14, 18, 8, .62, .4); nine("panel", 328, 160, 20, 24, 9, .58, .4); nine("pill", 160, 44, 22, 20, 10, 1, 1); nine("small", 90, 28, 14, 13, 8, .95, .9)
+    nine("well", 300, 44, 22, 20, 8, 1, 0, sunk=True); nine("groove", 90, 30, 15, 14, 7, 1, 0, sunk=True)
+    c, a, q = rim(40, 40, 20, 12, 1, 1); c, a = shrink(c, a, 128, 128); save(np.repeat(c[..., None], 3, -1), "glass/round", a)
     c, a, q = rim(58, 58, 16, 12, 1, 1); c, a = shrink(c, a, 256, 256); save(np.repeat(c[..., None], 3, -1), "glass/tile", a)
     q = 8; Y, X = np.mgrid[0:58 * q, 0:58 * q]; X, Y = np.abs((X + .5) / q - 29) - 13, np.abs((Y + .5) / q - 29) - 13; d = np.hypot(np.maximum(X, 0), np.maximum(Y, 0)) + np.minimum(np.maximum(X, Y), 0) - 16; m = np.clip(.5 - d * q, 0, 1); save(np.ones((128, 128, 3)), "glass/tile_mask", shrink(m, m * 0 + 1, 128, 128)[0])
     corners(); marks(); rows = []
     for n in ("dusk", "aurora", "tide", "graphite", "brass", "slate", "sand"):
         o = look(n, np.asarray(Image.open(f"{OUT}/wall/{n}.tga").convert("RGB")).astype(float) / 255)
-        rows.append(f"\t{n} = {{ " + ", ".join(f"{k} = {{ " + ", ".join(f"{v:.3f}" for v in o[k]) + " }" for k in ("ink", "head", "acc", "on", "hi", "cover")) + f", shade = {o['shade']:.2f} }},")
+        rows.append(f"\t{n} = {{ " + ", ".join(f"{k} = {{ " + ", ".join(f"{v:.3f}" for v in o[k]) + " }" for k in ("ink", "head", "acc", "on", "hi", "cover", "back")) + f", shade = {o['shade']:.2f} }},")
     open(f"{ROOT}/WallLooks.lua", "w").write("-- The colours that go with each wallpaper. Made by tools/make_glass.py from the pictures; change them there.\nlocal _, P = ...\nP.WALL_LOOKS = {\n" + "\n".join(rows) + "\n}\n")

@@ -36,31 +36,33 @@ app:AddScreen("main", { title = "Settings",
 
 app:AddScreen("look", { title = "Look", build = function(body)
 	local s = UI.Scroll(body)
-	s:Heading("Home screen")
-	s:Add(UI.Segment(s.body, { width = wide(), options = { { "classic", "Classic" }, { "glass", "Glass" } }, get = function() return P.db.style end, set = function(v)
+	s:Heading("Style")
+	s:Add(UI.Segment(s.body, { width = wide(), options = { { "glass", "Glass" }, { "classic", "Classic" } }, get = function() return P.db.style end, set = function(v)
 		if v == P.db.style then return end
 		P.Set("style", v)
 		P.After(.25, function() P.Phone.Rebuild(true) end) -- (once the switch has moved)
 	end }), 8)
-	s:Heading("Theme")
-	local theme = s:Add(UI.Segment(s.body, { width = wide(), options = { { "dark", "Dark" }, { "light", "Light" } }, get = function() return P.db.theme end, set = function(v) P.Set("theme", v) end }), 8)
-	P.Watch("THEME", function() theme:Refresh() end) -- also changed from the panel under the status bar
-	s:Heading("Accent color")
-	local row = CreateFrame("Frame", nil, s.body)
-	row:SetSize(wide(), 44)
-	local rings = {}
-	local function mark() for k, r in pairs(rings) do r:SetShown(P.db.accent == k) end end
-	for i, k in ipairs(P.ACCENT_ORDER) do
-		local b = CreateFrame("Button", nil, row)
-		b:SetSize(40, 40)
-		b:SetPoint("LEFT", row, "LEFT", 4 + (i - 1) * 56, 0)
-		P.Circle(b, 34, P.ACCENTS[k]):SetPoint("CENTER")
-		rings[k] = P.Glyph(b, "check", 18, "white")
-		rings[k]:SetPoint("CENTER")
-		P.Press(b, function() P.Set("accent", k) mark() end)
+	if P.IsGlass() then s:Paragraph("Everything takes its colors from the wallpaper.") else
+		s:Heading("Theme")
+		local theme = s:Add(UI.Segment(s.body, { width = wide(), options = { { "dark", "Dark" }, { "light", "Light" } }, get = function() return P.db.theme end, set = function(v) P.Set("theme", v) end }), 8)
+		P.Watch("THEME", function() theme:Refresh() end) -- also changed from the panel under the status bar
+		s:Heading("Accent color")
+		local row = CreateFrame("Frame", nil, s.body)
+		row:SetSize(wide(), 44)
+		local rings = {}
+		local function mark() for k, r in pairs(rings) do r:SetShown(P.db.accent == k) end end
+		for i, k in ipairs(P.ACCENT_ORDER) do
+			local b = CreateFrame("Button", nil, row)
+			b:SetSize(40, 40)
+			b:SetPoint("LEFT", row, "LEFT", 4 + (i - 1) * 56, 0)
+			P.Circle(b, 34, P.ACCENTS[k]):SetPoint("CENTER")
+			rings[k] = P.Glyph(b, "check", 18, "on")
+			rings[k]:SetPoint("CENTER")
+			P.Press(b, function() P.Set("accent", k) mark() end)
+		end
+		mark()
+		s:Add(row, 6)
 	end
-	mark()
-	s:Add(row, 6)
 	s:Heading("Wallpaper")
 	local walls, picks = CreateFrame("Frame", nil, s.body), {}
 	local across = math.floor((wide() + 10.6) / 84.6)
@@ -84,7 +86,7 @@ app:AddScreen("look", { title = "Look", build = function(body)
 		dot:SetSize(26, 26)
 		dot:SetPoint("BOTTOM", b, "BOTTOM", 0, 10)
 		P.Circle(dot, 26, "accent"):SetPoint("CENTER")
-		P.Glyph(dot, "check", 15, "white"):SetPoint("CENTER")
+		P.Glyph(dot, "check", 15, "on"):SetPoint("CENTER")
 		picks[k] = dot
 		P.Press(b, function() P.Set("wallpaper", k) pick() end)
 	end

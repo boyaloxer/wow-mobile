@@ -14,7 +14,7 @@ Keep it as light as you want, or pack it with every app you can find. It starts 
 ![The same phone with no apps, and full of them](docs/light-or-full.jpg)
 
 - **One place for everything.** Your apps are on one home screen, look alike and work alike. Their notifications come to one list.
-- **Yours to change.** Colors, light or dark, wallpaper, size and the phone itself, or a tablet if you want more room. Hold an app to move it.
+- **Yours to change.** The whole phone is glass and takes its colors from your wallpaper; or choose the classic look, light or dark. Size and the phone itself, or a tablet if you want more room. Hold an app to move it.
   Turn off what you don't need.
 - **Out of the way.** Open it from the minimap or with a key, click beside it and it's gone.
 

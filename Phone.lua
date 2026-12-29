@@ -207,7 +207,7 @@ local function build()
 	-- what an app's icon grows into while it opens
 	local card = layer("card")
 	card:ClearAllPoints()
-	card.bg = P.Round(card, 13, "surface")
+	card.bg = P.Round(card, 13, "bg")
 	card.icon = P.AppIcon(card, 60)
 	card.icon:SetPoint("CENTER")
 	card:Hide()
@@ -281,13 +281,14 @@ local function build()
 end
 
 -- Puts the player's handset round the screen. Nothing inside it moves.
-local masks = {}
-function P.WallMask(host, tex)
+local masks, shape = {}
+function P.WallMask(host, tex, to) -- to: what the shape is stretched over, when it isn't the picture itself
 	if not host.CreateMaskTexture then return end
 	local m = host:CreateMaskTexture()
-	m:SetAllPoints(tex)
+	m:SetAllPoints(to or tex)
 	tex:AddMaskTexture(m)
 	masks[#masks + 1] = m
+	if shape then m:SetTexture(shape, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
 end
 function Phone.ApplyModel()
 	local id = P.MODELS[P.db.model] and P.db.model or "halo"
@@ -330,7 +331,8 @@ function Phone.ApplyModel()
 	for _, key in ipairs(ph.keys) do P.Paint(key, "SetVertexColor", tint) key:SetShown(not m.own or key == ph.side.tex) end
 	for n, grip in ipairs(ph.grips) do if n % 2 == 1 then grip:SetWidth(math.max(12, i[n])) else grip:SetHeight(math.max(8, i[n])) end end
 	P.SetCorner(m.corner)
-	for _, mask in ipairs(masks) do mask:SetTexture(m.mask or id == "halo" and P.MEDIA .. "model\\halo_mask" or "Interface\\Buttons\\WHITE8X8", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
+	shape = m.mask or id == "halo" and P.MEDIA .. "model\\halo_mask" or "Interface\\Buttons\\WHITE8X8"
+	for _, mask in ipairs(masks) do mask:SetTexture(shape, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
 	ph.button.ear:SetShown(m.button and not m.tablet or false)
 	ph.eye:SetShown(m.tablet and not m.own or false)
 	ph.eye:SetPoint("CENTER", shell, "TOP", 0, -i[2] / 2 - 1)
@@ -400,7 +402,8 @@ end
 function Phone.PaintStatus()
 	local c = (Phone.current and (ph.k or 1) > .6 and not Phone.clear and not Phone.locked and not P.CenterShown() and not P.RecentShown()) and "text" or "white"
 	-- on the bare wallpaper: in the ink that can be read on it
-	if c == "white" and not (Phone.clear or P.CenterShown() or P.RecentShown()) then c = P.WallLook(Phone.locked and P.LockWall() or nil).head end
+	if P.IsGlass() and (P.CenterShown() or P.RecentShown()) then c = "ink"
+	elseif c == "white" and not (Phone.clear or P.CenterShown() or P.RecentShown()) then c = P.WallLook(Phone.locked and P.LockWall() or nil).head end
 	P.Paint(ph.clock, "SetTextColor", c)
 	P.Paint(ph.signal, "SetVertexColor", c)
 	P.Paint(ph.battery, "SetVertexColor", c, .5) -- the shell steps back behind the charge
@@ -562,10 +565,11 @@ local function openAt(app, k)
 	end
 	c.bg:SetRadius(P.Lerp(13, P.Corner() + 4, k))
 	local s, turn, seen = P.Lerp(size, 96, k), P.Part(k, .3, .85), P.Part(k, .5, .92)
-	c.icon:SetSize(s, s)
+	c.icon:Fit(s)
 	c.icon:SetAlpha(1 - P.Part(k, .25, .6))
-	local r, g, b = P.Rgba("bg")
-	c.bg:Each("SetVertexColor", P.Lerp(app.color[1], r, turn), P.Lerp(app.color[2], g, turn), P.Lerp(app.color[3], b, turn), 1)
+	local r, g, b = P.Rgba("back")
+	if P.IsGlass() then c.bg:Each("SetVertexColor", r, g, b, 1)
+	else c.bg:Each("SetVertexColor", P.Lerp(app.color[1], r, turn), P.Lerp(app.color[2], g, turn), P.Lerp(app.color[3], b, turn), 1) end
 	c:SetAlpha(P.Part(k, 0, .06) * (ph.toClear and 1 - seen or 1))
 	if root then root:SetAlpha(seen) end
 	ph.homeScreen:SetAlpha(1 - P.Part(k, .1, .75))
@@ -575,7 +579,7 @@ end
 local function backs(app, on)
 	if not app.root then return end
 	local s = app.shown
-	app.root.bg:SetShown(on and not (s and s.def.transparent))
+	app.root.bg:SetShown((on or P.IsGlass()) and not (s and s.def.transparent)) -- (the picture has the shape of the opening)
 	if s and s.fill then s.fill:SetShown(on) end
 end
 local function grow(app, to, dur)
@@ -675,7 +679,7 @@ function Phone.Alert(o)
 	a:EnableMouse(true)
 	P.Glass(a, "black", .5)
 	local box = CreateFrame("Frame", nil, a)
-	P.Round(box, 22, "surface")
+	if P.IsGlass() then P.GlassBox(box, "card", 24, 27.6, true) else P.Round(box, 22, "surface") end
 	local title = P.Text(box, o.title, { size = 17, weight = "bold", justify = "CENTER", width = 250, lines = 2 })
 	title:SetPoint("TOP", box, "TOP", 0, -22)
 	local text = P.Text(box, o.text or "", { size = o.small and 11 or 14, color = "sub", justify = o.small and "LEFT" or "CENTER", width = 252, lines = 14 })
