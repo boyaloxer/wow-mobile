@@ -206,7 +206,7 @@ function date(f, t) return os.date(f, t or os.time({ year = 2026, month = 12, da
 function ReloadUI() SIM.reloaded = true end
 function BreakUpLargeNumbers(n) return (("%d"):format(n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")) end
 function InCombatLockdown() return SIM.combat end
-function UnitName() return "Jaina" end function GetRealmName() return "Proudmoore" end function GetLocale() return "enUS" end
+function UnitName() if SIM.name then return unpack(SIM.name) end return "Jaina" end function GetRealmName() return "Proudmoore" end function GetLocale() return "enUS" end
 function GetZoneText() return "Dustwallow Marsh" end function GetSubZoneText() return "Theramore Isle" end
 function GetNetStats() return 0, 0, 42, 58 end
 function GetInventoryItemDurability(s) if s == 5 then return 74, 100 end end

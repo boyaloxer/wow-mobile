@@ -25,7 +25,8 @@ local function glassNames(look)
 	n = { text = ink, ink = ink, sub = mix(ink, back, .2), faint = mix(ink, back, .42), line = thin(ink, .13), bg = cover, back = back,
 		down = light and { .68, .05, .16 } or { 1, .6, .56 },
 		surface = light and { 1, 1, 1, .3 } or thin(cover, .3), raised = light and thin(ink, .07) or thin(ink, .09), clear = light and { 1, 1, 1, .36 } or thin(ink, .09), well = light and thin(ink, .07) or thin(cover, .34),
-		accent = look.acc, on = look.on, print = look.hi, good = look.hi, warn = look.hi, up = look.hi, danger = { .72, .2, .19 }, alarm = light and { .62, .1, .08 } or { 1, .64, .59 } }
+		accent = look.acc, on = look.on, print = look.mark or look.hi, -- mark: on pages, where it can have more colour
+		 good = look.mark or look.hi, warn = look.mark or look.hi, up = look.mark or look.hi, danger = { .72, .2, .19 }, alarm = light and { .62, .1, .08 } or { 1, .64, .59 } }
 	named[look] = n
 	return n
 end
@@ -88,7 +89,7 @@ function P.Dots()
 end
 -- The game shrinks a picture badly: a fine line comes out broken. So these exist in half the size too, for a phone that is drawn small.
 local HALF = { glyphs = true, round = true, round_line = true, circle = true, squircle = true }
-for _, n in ipairs({ "card", "dock", "box", "panel", "pill", "small", "well", "groove", "round", "tile" }) do HALF["glass\\" .. n] = true end
+for _, n in ipairs({ "card", "dock", "box", "panel", "pill", "small", "well", "groove", "round", "tile", "icon", "chip" }) do HALF["glass\\" .. n] = true end
 function P.Fine(file) return HALF[file] and P.Dots() < 1.8 and file .. "_s" or file end
 -- lies where it is told to, not on the nearest dot: pieces that touch would come apart
 function P.Exact(t)
@@ -244,7 +245,10 @@ local function draw(fs, f, size, weight)
 	if size <= 13 then size = size + 1 end -- the phone is drawn smaller than the game's own windows: small print needs the help
 	local ok
 	if weight == "bold" and f.files.semibold and P.db and P.IsGlass() then weight = "semibold" end -- on glass print is lighter
-	if LATIN[GetLocale()] then ok = fs:SetFont(f.files[weight or "regular"] or f.files.regular, size * scale(f), "") end -- Inter has no Chinese or Korean letters
+	local file = f.files[weight or "regular"] or f.files.regular
+	-- the game rounds the width of every letter up to whole dots: small print has a copy that allows for it (tools/make_text_font.py)
+	if f == P.fonts.inter and size * P.Dots() <= 32 then file = file:gsub("Inter%-", "Inter-Text-") end
+	if LATIN[GetLocale()] then ok = fs:SetFont(file, size * scale(f), "") end -- Inter has no Chinese or Korean letters
 	if ok == false or not fs:GetFont() then fs:SetFont(rawget(_G, "STANDARD_TEXT_FONT") or "Fonts\\FRIZQT__.TTF", size, "") end
 	fs:SetSpacing(math.floor(size * .22))
 end

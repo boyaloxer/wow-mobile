@@ -26,6 +26,12 @@ function UI.Box(parent, radius, colour, alpha)
 	end
 	return P.Round(parent, radius or 14, colour or "surface", alpha)
 end
+-- UI.Icon(parent, size) -> a texture for one of the game's icons: round corners, and with the Glass look the edge of a piece of glass
+function UI.Icon(parent, size)
+	local t = parent:CreateTexture(nil, "ARTWORK")
+	t:SetSize(size, size)
+	return P.GlassPicture(parent, t, size)
+end
 -- a line around something: what is chosen
 function UI.Ring(parent, radius, colour, alpha) return P.Outline(parent, radius or 14, colour or "accent", alpha) end
 
@@ -208,6 +214,7 @@ function UI.Input(parent, o)
 	if o.max then e:SetMaxLetters(o.max) end
 	e.hint = P.Text(e, o.hint, { size = 15, color = "sub" })
 	e.hint:SetPoint("LEFT", e, "LEFT", pad, 0)
+	if o.search then (P.OwnerOf(parent) and parent or e).wmSearch = e end -- ready to type in as soon as its page opens (Apps.lua)
 	e:SetScript("OnEscapePressed", e.ClearFocus)
 	e:SetScript("OnHide", e.ClearFocus)
 	e:SetScript("OnTextChanged", function(self)
@@ -446,7 +453,7 @@ function P.AppIcon(parent, size, kind, name, own)
 	local f = CreateFrame(kind or "Frame", name, parent)
 	f:SetSize(size, size)
 	if P.IsGlass() and not own then
-		f.under, f.edge, f.mark = P.Tex(f, "glass\\tile_mask", "BACKGROUND"), P.Tex(f, "glass\\tile", "BORDER"), f:CreateTexture(nil, "ARTWORK", nil, 1)
+		f.under, f.edge, f.mark = P.Tex(f, "glass\\tile_mask", "BACKGROUND"), P.Tex(f, "glass\\tile", "ARTWORK", 2), f:CreateTexture(nil, "ARTWORK", nil, 1)
 		P.Paint(f.under, "SetVertexColor", "raised")
 		f.under:SetAllPoints(f)
 		f.edge:SetAllPoints(f)
@@ -469,7 +476,7 @@ function P.AppIcon(parent, size, kind, name, own)
 	end
 	function f:SetApp(app)
 		if self.under then
-			for _, t in ipairs({ self.under, self.edge, self.mark }) do t:SetShown(app.mark ~= nil) end
+			for _, t in ipairs({ self.under, self.mark }) do t:SetShown(app.mark ~= nil) end -- (the edge is there for a picture too)
 			self.tex:SetShown(app.mark == nil)
 			if app.mark then return self.mark:SetTexture(P.MarkFile(app, self:GetWidth() * .62)) end
 		end

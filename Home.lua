@@ -28,15 +28,22 @@ local function makeIcon(parent, app)
 	local b = P.AppIcon(parent, ICON, "Button", nil, true)
 	b:SetApp(app)
 	b.app = app
-	b.label = P.Text(b, app.name, { size = 11, weight = "medium", color = "white", justify = "CENTER", width = 78 })
-	b.label:SetPoint("TOP", b, "BOTTOM", 0, -5)
+	-- its name stands on a frame of its own under it
+	b.under = CreateFrame("Frame", nil, b)
+	b.under:SetSize(84, 16)
+	b.under:SetPoint("TOP", b, "BOTTOM", 0, -4)
+	b.label = P.Text(b.under, app.name, { size = 11, weight = "medium", color = "white", justify = "CENTER" })
+	if b.label:GetStringWidth() > 84 then b.label:SetWidth(84) end
+	b.label:SetPoint("CENTER", b.under, "CENTER", 0, 0)
 	b.label:SetShadowOffset(0, -1)
 	if P.IsGlass() then
 		-- a tile of clear glass; on it the app's mark in one colour, or its whole icon when it has none
 		P.GlassTile(b, b.tex)
 		b.shade = P.Tex(b, "shadow", "BACKGROUND", -7)
-		b.shade:SetPoint("CENTER", b.label, "CENTER", 0, 0)
+		b.shade:SetPoint("CENTER", b.under, "CENTER", 0, 0)
 		b.shade:SetSize(104, 44)
+		b.under:SetScript("OnShow", function() b.shade:Show() end)
+		b.under:SetScript("OnHide", function() b.shade:Hide() end)
 		if app.mark then
 			b.tex:SetAlpha(0)
 			b.mark = b:CreateTexture(nil, "ARTWORK", nil, 2)
@@ -175,11 +182,11 @@ local function lay(slide)
 	for i, app in ipairs(grid) do
 		local k = (i - 1) % PER
 		local x = math.floor((i - 1) / PER) * P.W + SIDE + (k % COLS) * CELL_W + (CELL_W - ICON) / 2
-		put(app, h.grid, x, TOP + math.floor(k / COLS) * CELL_H, slide).label:SetShown(true)
+		put(app, h.grid, x, TOP + math.floor(k / COLS) * CELL_H, slide).under:Show()
 	end
 	h.dock:SetWidth(math.max(ICON + 40, #dock * (ICON + 20) + 20)) -- as wide as what is in it
 	h.dock:SetShown(#dock > 0 or edit)
-	for i, app in ipairs(dock) do put(app, h.dock, 20 + (ICON + 20) * (i - 1), 13, slide).label:SetShown(icons[app] == held) end
+	for i, app in ipairs(dock) do put(app, h.dock, 20 + (ICON + 20) * (i - 1), 13, slide).under:SetShown(icons[app] == held) end
 	h.empty:SetShown(#grid == 0 and not edit)
 	pages = math.max(1, math.ceil(#grid / PER))
 	for i = 1, math.max(pages, #h.dots) do
@@ -428,10 +435,10 @@ function P.PaintHome()
 	for _, b in pairs(icons) do b:Dress() end
 	if P.IsGlass() then
 		for _, card in pairs(h.cards) do
-			P.Paint(card.glyph, "SetVertexColor", look.hi)
+			P.Paint(card.glyph, "SetVertexColor", look.mark or look.hi)
 			P.Paint(card.value, "SetTextColor", ink)
 			P.Paint(card.label, "SetTextColor", ink, .88)
-			if card.rail then card.rail:SetColor(ink, .22) card.full:SetColor(look.hi) end
+			if card.rail then card.rail:SetColor(ink, .22) card.full:SetColor(look.mark or look.hi) end
 		end
 	end
 	local on = P.WallLook(P.LockWall()).head

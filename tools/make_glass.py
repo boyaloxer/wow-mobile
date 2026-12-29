@@ -79,6 +79,13 @@ def look(name, img):
     far = blur(img, 18); kp = max(need(far[::6, ::6].reshape(-1, 3), o["cover"], o["ink"], 5.6), .06); page = far[4::8, 4::8] * (1 - kp) + o["cover"] * kp
     save(page + np.random.default_rng(2).uniform(-.5, .5, page.shape) / 255, "glass/page_" + name); o["back"] = page.mean((0, 1))
     o["head"] = other if k1 < k0 - .12 else o["ink"]; o["shade"] = need(mid, o["cover"], o["ink"], 3.2)
+    # the main colour for print on a page: as much of it as can still be read there, and seen on the home screen's glass
+    o["mark"] = o["hi"]
+    if name not in CHOSEN and lum(o["ink"]) > .5:
+        L, a_, b_ = lab(o["acc"]); C, h = np.hypot(a_, b_), np.arctan2(b_, a_)
+        for l in np.arange(max(L, .74), .99, .01):
+            o["mark"] = rgb(l, max(C, .1) if C > .03 else C, h)
+            if np.percentile(con(lum(page.reshape(-1, 3)), lum(o["mark"])), 3) >= 4.5 and np.percentile(con(lum(seen[::8, ::8].reshape(-1, 3)), lum(o["mark"])), 10) >= 3: break
     print(f"{name:9} cover {k:.2f}  names {o['shade']:.2f}  date {min(k0, k1):.2f}"); return o
 
 # ---------------------------------------------------------------- edges: two lamps, a large one up on the left and its light coming through at the lower right
@@ -141,6 +148,11 @@ if __name__ == "__main__":
         c, a, q = rim(40, 40, 20, 12, 1, 1); c, a = shrink(c, a, size // 2, size // 2); save(np.repeat(c[..., None], 3, -1), "glass/round" + s, a)
     c, a, q = rim(58, 58, 16, 12, 1, 1); full = c, a
     for size, t in ((256, ""), (128, "_s")): c, a = shrink(*full, size, size); save(np.repeat(c[..., None], 3, -1), "glass/tile" + t, a)
+    # over a picture: the game's icons. "icon" for about 42, "chip" for about 26
+    for n, w, r, b, z, sz in (("icon", 42, 11.6, 9, 1.05, 128), ("chip", 26, 7.2, 6, .8, 64)):
+        full = rim(w, w, r, b, z, 1.5 if n == "icon" else 1)[:2]
+        for size, t in ((sz, ""), (sz // 2, "_s")): c, a = shrink(*full, size, size); save(np.repeat(c[..., None], 3, -1), "glass/" + n + t, a)
+    y, x = np.mgrid[0:64, 0:8]; save(np.ones((64, 8, 3)), "glass/fade", ss(0, 56, y + .5)) # nothing at the top, all of it at the bottom
     q = 8; Y, X = np.mgrid[0:58 * q, 0:58 * q]; X, Y = np.abs((X + .5) / q - 29) - 13, np.abs((Y + .5) / q - 29) - 13; d = np.hypot(np.maximum(X, 0), np.maximum(Y, 0)) + np.minimum(np.maximum(X, Y), 0) - 16; m = np.clip(.5 - d * q, 0, 1); save(np.ones((128, 128, 3)), "glass/tile_mask", shrink(m, m * 0 + 1, 128, 128)[0])
     shade("shade_card", 159, 90, 20, 36, 1, 128); shade("shade_pill", 160, 44, 22, 36, .8, 128); shade("shade_small", 90, 28, 14, 28, .5, 128); shade("shade_dock", 196, 84, 30, 46, 1, 128)
     shade("shade_round", 40, 40, 20, None, .75, 128); shade("shade_tile", 58, 58, 16, None, .85, 128)
@@ -148,5 +160,5 @@ if __name__ == "__main__":
     for n in ("glyphs", "round", "round_line", "circle", "squircle"): half(n)
     for n in ("dusk", "aurora", "tide", "graphite", "brass", "slate", "sand"):
         o = look(n, np.asarray(Image.open(f"{OUT}/wall/{n}.tga").convert("RGB")).astype(float) / 255)
-        rows.append(f"\t{n} = {{ " + ", ".join(f"{k} = {{ " + ", ".join(f"{v:.3f}" for v in o[k]) + " }" for k in ("ink", "head", "acc", "on", "hi", "cover", "back")) + f", shade = {o['shade']:.2f} }},")
+        rows.append(f"\t{n} = {{ " + ", ".join(f"{k} = {{ " + ", ".join(f"{v:.3f}" for v in o[k]) + " }" for k in ("ink", "head", "acc", "on", "hi", "mark", "cover", "back")) + f", shade = {o['shade']:.2f} }},")
     open(f"{ROOT}/WallLooks.lua", "w").write("-- The colours that go with each wallpaper. Made by tools/make_glass.py from the pictures; change them there.\nlocal _, P = ...\nP.WALL_LOOKS = {\n" + "\n".join(rows) + "\n}\n")

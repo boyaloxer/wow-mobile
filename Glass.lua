@@ -148,6 +148,40 @@ function P.GlassTile(host, at)
 	watch({ t, host = host, at = at })
 end
 
+-- A picture from the game, or any other square one, under glass: round corners, light on its edge and a shadow. The rest follows the picture
+-- when that is shown or hidden.
+function P.GlassPicture(host, t, size)
+	local glass = P.IsGlass()
+	if host.CreateMaskTexture then
+		local m = host:CreateMaskTexture()
+		m:SetTexture(P.MEDIA .. (glass and "glass\\tile_mask" or "squircle"), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		m:SetAllPoints(t)
+		t:AddMaskTexture(m)
+	end
+	if not glass then return t end
+	local edge = P.Exact(P.Tex(host, size > 32 and "glass\\icon" or "glass\\chip", "OVERLAY", 1))
+	edge:SetAllPoints(t)
+	local shade = size > 32 and P.Shade(host, "tile", size, t)
+	local show, hide = t.Show, t.Hide
+	function t:SetShown(on)
+		for _, r in ipairs({ edge, shade or nil }) do r:SetShown(on and true or false) end
+		if on then show(self) else hide(self) end
+	end
+	function t:Show() self:SetShown(true) end
+	function t:Hide() self:SetShown(false) end
+	return t
+end
+-- Where a page ends above the tabs or the home strip, what scrolls there grows faint instead of being cut
+function P.Fade(host, at)
+	local t = P.PagePicture(host, at - 34, at)
+	if not host.CreateMaskTexture then t:Hide() return t end
+	local m = host:CreateMaskTexture()
+	m:SetTexture(P.MEDIA .. "glass\\fade", "CLAMP", "CLAMP")
+	m:SetAllPoints(t)
+	t:AddMaskTexture(m)
+	return t
+end
+
 -- What an app opens in. It is there from the first moment and has the shape of the opening, so the picture, its round corners and the
 -- light on its edge grow with it as one thing. ph.back: the picture. ph.edge: the light.
 function P.BuildOpening()

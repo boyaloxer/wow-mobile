@@ -128,6 +128,7 @@ local function buildRoot(app)
 	root:SetSize(P.W, P.H)
 	root:SetPoint("TOPLEFT", P.IsGlass() and P.Phone.host or P.Phone.parts.screen, "TOPLEFT", 0, 0)
 	root.wmApp = app
+	root.ends = P.H - math.max(P.HOME, P.Corner() * .5)
 	root.bg = P.IsGlass() and P.Phone.parts.back or P.Glass(root, "bg") -- stays put while pages slide over it, so the round corners do too
 	root:Hide()
 	app.root = root
@@ -158,6 +159,7 @@ local function buildRoot(app)
 			root.pages:SetPoint("TOPLEFT", root, "TOPLEFT", 0, 0)
 			root.pages:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, 0)
 			root.pages:SetClipsChildren(true)
+			root.ends = P.H - TABS - P.HOME
 		else
 			P.Glass(bar, "surface")
 			local cover = P.Fill(bar, "surface", nil, "BACKGROUND", 1) -- squares off the round top corners
@@ -178,6 +180,12 @@ local function buildRoot(app)
 			P.Press(b, function() app:Open(t.screen) end)
 			root.tabs[t.screen] = b
 		end
+	end
+	if P.IsGlass() then
+		root.fade = CreateFrame("Frame", nil, root)
+		root.fade:SetFrameLevel(root:GetFrameLevel() + 33) -- over what a page holds, under what floats on it
+		root.fade:SetAllPoints(root)
+		P.Fade(root.fade, root.ends)
 	end
 end
 
@@ -248,6 +256,7 @@ local function shown(app, s, arg)
 	P.Guard(app, "onShow", s.def.onShow or function() end, s.body, arg)
 	if P.Phone.growing ~= app then app.root.bg:SetShown(not s.def.transparent) end
 	P.Phone.Transparent(s.def.transparent)
+	if app.root.fade then app.root.fade:SetShown(not s.def.transparent) end
 	for n, b in pairs(app.root.tabs or {}) do
 		local from = app.stack[1] and app.stack[1][1] -- on a deeper page: the tab it was reached from
 		local on = n == s.name or not app.root.tabs[s.name] and n == from
@@ -306,6 +315,7 @@ local function swap(app, s, arg, dir)
 	P.moving = visible and app or nil -- (Secure.lua keeps its buttons away while a page slides)
 	shown(app, s, arg)
 	if not app.root then return end
+	if dir >= 0 or isTab(app, s.name) and not app.returning then P.Listen(app, s) end
 	if not visible then
 		s:SetPoint("TOPLEFT", app.root, "TOPLEFT", 0, 0)
 		if s.veil then s.veil:Hide() s.side:Hide() end
@@ -330,6 +340,23 @@ local function swap(app, s, arg, dir)
 	end, "swift")
 end
 
+-- A page with a search field: what is typed goes there at once. Not when that would take the keys from someone who needs them: in a
+-- fight, on the move, or just back from a /reload. A click anywhere else, or being attacked, gives them back.
+local typing
+function P.Listen(app, s)
+	local e = s.body and s.body.wmSearch
+	if not e then return end
+	C_Timer.After(0, function()
+		if app.shown ~= s or not e:IsVisible() or app.resuming or P.InCombat() then return end
+		if GetUnitSpeed and (P.Readable(GetUnitSpeed("player")) or 0) > 0 then return end
+		typing = e
+		e:SetFocus()
+	end)
+end
+local function quiet() if typing then typing:ClearFocus() typing = nil end end
+P.On("PLAYER_REGEN_DISABLED", quiet)
+P.On("GLOBAL_MOUSE_DOWN", function() if typing and not typing:IsMouseOver() then quiet() end end)
+
 -- Makes the app ready to be shown on a screen. false when it broke.
 function P.Prepare(app, name, arg)
 	if app.broken and not app.booted then app.broken = nil end -- opened anew after it was closed
@@ -344,6 +371,7 @@ function P.Prepare(app, name, arg)
 		swap(app, s, arg, 0)
 	else
 		shown(app, app.shown, nil)
+		P.Listen(app, app.shown)
 	end
 	return not app.broken
 end
@@ -368,7 +396,9 @@ end
 -- app:Back(): the screen before this one; the home screen when there is none
 -- like Open, but the phone and the page are simply there: for coming back to where the player was, after a /reload
 function App:Resume(name, arg)
+	self.resuming = true
 	local ok = self:Open(name, arg)
+	C_Timer.After(.1, function() self.resuming = nil end)
 	P.Settle(P.Phone, "out")
 	P.Phone.SettleApp()
 	P.Settle(self, "slide")
@@ -379,7 +409,9 @@ function App:Back()
 	if #st <= 1 then return P.Phone.GoHome() end
 	st[#st] = nil
 	local s = ensure(self, st[#st][1])
+	self.returning = true
 	if s then swap(self, s, st[#st][2], -1) end
+	self.returning = nil
 end
 function App:Close() if P.Phone.current == self then P.Phone.GoHome() end end
 function App:IsOpen() return P.Phone.current == self and P.Phone.IsShown() end

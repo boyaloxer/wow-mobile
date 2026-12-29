@@ -8,6 +8,9 @@ FONTS = os.path.join(REPO, "Media", "fonts")
 @functools.lru_cache(None)
 def font(name, px): # a file as the game names it; the game's own fonts aren't here
     return ImageFont.truetype(disk(name) if name and "AddOns" in name else f"{FONTS}/Inter-Regular.ttf", px)
+@functools.lru_cache(None)
+def step(name, px, ch): return int(np.ceil(font(name, 2048).getlength(ch) * px / 2048 - 1e-6))
+def steps(name, px, s): return [step(name, px, ch) for ch in s] # as the game does it (measured in a screenshot): whole dots, each letter rounded up
 def disk(p):
     p = p.replace("\\", "/").split("AddOns/")[-1]; a, p = p.split("/", 1); p = os.path.join(PLACES[a], p)
     return p if os.path.splitext(p)[1] else p + ".tga"
@@ -30,7 +33,7 @@ class Sim:
     def __init__(self, saved=None, addons=("WoWMobile", "WoWMobile_Errands")):
         self.addons, self.extra = addons, None
         self.lua = L = lua51.LuaRuntime(unpack_returned_tuples=True)
-        measure = lambda s, size, w: font(w, 64).getlength(s) * size / 64
+        dots = 1080 * .8 / 784; measure = lambda s, size, w: sum(steps(w, max(1, round(size * dots)), s)) / dots
         L.eval("function(s, m) assert(loadstring(s, '@wow.lua'))(m) end")(open(f"{HERE}/wow.lua").read(), measure)
         if saved: L.execute(saved)
         for a in addons: self.load(a)
@@ -65,13 +68,14 @@ class Sim:
                 m = np.frombuffer(sf.get_data(), np.uint8).reshape(sf.get_height(), sf.get_stride())[:, :sf.get_width()]
                 lay = Image.new("RGBA", (m.shape[1], m.shape[0]), tuple(int(v*255) for v in c)+(255,)); lay.putalpha(Image.fromarray(m.copy())); pos = (ox, oy)
             elif d["kind"] == "FontString":
-                px = d["size"]*d["s"]*k; f = font(d["font"], max(1, round(px, 1)))
-                step = px*1.2 + (d["spacing"] or 0)*d["s"]*k; lines = list(d["lines"].values())
-                y = (t+b)/2 - (len(lines)*step-(d["spacing"] or 0)*d["s"]*k)/2
-                lay = Image.new("RGBA", (max(1, int(r-l)+80), max(1, int(len(lines)*step)+40)), tuple(int(v*255) for v in c)+(0,)); dr = ImageDraw.Draw(lay)
+                px = d["size"]*d["s"]*k; px = max(1, round(px)); f = font(d["font"], px)
+                high = px*1.2 + (d["spacing"] or 0)*d["s"]*k; lines = list(d["lines"].values())
+                y = (t+b)/2 - (len(lines)*high-(d["spacing"] or 0)*d["s"]*k)/2
+                lay = Image.new("RGBA", (max(1, int(r-l)+80), max(1, int(len(lines)*high)+40)), tuple(int(v*255) for v in c)+(0,)); dr = ImageDraw.Draw(lay)
                 for i, s in enumerate(lines):
-                    lw = f.getlength(s); x = 40+((r-l-lw) if d["justify"] == "RIGHT" else (r-l-lw)/2 if d["justify"] == "CENTER" else 0)
-                    dr.text((x, 20+i*step+px*.6), s, font=f, anchor="lm", fill=tuple(int(v*255) for v in c)+(255,))
+                    ws = steps(d["font"], px, s); lw = sum(ws); x = 40+((r-l-lw) if d["justify"] == "RIGHT" else (r-l-lw)/2 if d["justify"] == "CENTER" else 0)
+                    x = round(x)
+                    for ch, q in zip(s, ws): dr.text((x, 20+i*high+px*.6), ch, font=f, anchor="lm", fill=tuple(int(v*255) for v in c)+(255,)); x += q
                 pos = (int(l)-40, int(round(y))-20)
             else:
                 x0, y0, x1, y1 = round(l), round(t), round(r), round(b)

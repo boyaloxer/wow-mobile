@@ -82,7 +82,7 @@ You don't need SavedVariables of your own.
 
 ## Where the player plays
 
-`WoWMobile:GetServer()` returns `{ region, ruleset, faction, text }`. Forever has no realms: these three say who a player meets and which auction
+`WoWMobile:GetPlayer()` is the whole name of who is playing, "First Last". `WoWMobile:GetServer()` returns `{ region, ruleset, faction, text }`. Forever has no realms: these three say who a player meets and which auction
 house is theirs. `region`: us, eu, kr, tw, cn. `ruleset`: normal, pvp, rp, rppvp, hardcore. `faction`: alliance, horde. `text` is for showing: "US · PvP · Alliance".
 A value the game doesn't tell is nil. Ask from `onInit` on.
 
@@ -169,10 +169,11 @@ Create it out of combat: in combat `SecureButton` returns nil and `"combat"`.
 | `Toggle(parent, { get, set })` | |
 | `Slider(parent, { min, max, step, width, get, set })` | |
 | `Segment(parent, { options = { { value, label } }, width, get, set })` | |
-| `Input(parent, { hint, width, max, onEnter, onChange })` | |
+| `Input(parent, { hint, width, max, search, onEnter, onChange })` | `search = true`: the player can type as soon as the page opens. Make it on the page's `body` |
 | `Scroll(parent)` | `:Add(widget, gap, left)`, `:Heading(text)`, `:Paragraph(text)`, `:Layout()`. Make widgets children of `scroll.body`. |
 | `Group(parent, width)` | A card of rows. `:Row({ glyph, title, sub, value, toggle, chevron, onClick })`, `row:Set({ title, sub, value })`, `:Layout()` |
 | `Glyph(parent, name, size, color)`, `Box(parent, radius, color)` | |
+| `Icon(parent, size)` | a texture for one of the game's icons, with round corners and a glass edge |
 | `Paint(object, method, color, alpha)`, `Color(name)` | |
 
 Colors by name follow the player's theme: `bg surface raised line text sub faint accent on white black danger good warn up down`. `{ r, g, b, a }` works too but doesn't change.

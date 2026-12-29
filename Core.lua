@@ -4,7 +4,7 @@ local ADDON, P = ...
 
 WoWMobile = { API_VERSION = 2, UI = {} }
 P.API, P.UI = WoWMobile, WoWMobile.UI
-P.VERSION = "3.0.0-alpha26"
+P.VERSION = "3.0.0-alpha27"
 P.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 
 ---------------------------------------------------------------------------
@@ -223,6 +223,7 @@ function P.Server()
 	return s
 end
 function WoWMobile:GetServer() return P.Server() end
+function WoWMobile:GetPlayer() return P.FullName() end -- "Black Lotus": both names
 -- kept for programs outside the game (the Charging Dock): the character played last
 local function keep()
 	local s = P.root and P.Server()
