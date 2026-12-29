@@ -36,6 +36,7 @@ local function makeIcon(parent, app)
 	if b.label:GetStringWidth() > 84 then b.label:SetWidth(84) end
 	b.label:SetPoint("CENTER", b.under, "CENTER", 0, 0)
 	b.label:SetShadowOffset(0, -1)
+	for _, sec in ipairs({ .6, 3 }) do P.After(sec, function() P.Rewrite(b.label) end) end -- (Theme.lua says why)
 	if P.IsGlass() then
 		-- a tile of clear glass; on it the app's mark in one colour, or its whole icon when it has none
 		P.GlassTile(b, b.tex)
@@ -106,6 +107,17 @@ local function makeIcon(parent, app)
 	b:RegisterForDrag("LeftButton")
 	b:SetScript("OnDragStart", function(self) press = press + 1 if not Phone.current then startEdit() pick(self) end end)
 	return b
+end
+
+-- What became of the names, for finding out why the game leaves some of them empty. It goes into the saved settings; to be taken out again.
+function P.ProbeHome()
+	local l = {}
+	for app, b in pairs(icons) do
+		local n = b.label
+		l[app.id] = ("%s w%.1f of %.1f h%.1f %s%s a%.2f x%.2f %s"):format(P.Readable(n:GetText()) or "?", n:GetStringWidth() or -1, n:GetWidth() or -1, n:GetHeight() or -1,
+			n:IsShown() and "S" or "-", n:IsVisible() and "V" or "-", n:GetAlpha(), n:GetLeft() or -1, tostring((n:GetFont())):match("[^\\/]*$"))
+	end
+	P.root.probe = l
 end
 
 local function toPage(n)

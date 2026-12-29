@@ -466,6 +466,8 @@ function Phone.Show(noLock)
 			if win then win:Hide() end
 			return
 		end
+		P.After(.5, function() P.ProbeHome() P.Rewrite() end)
+		P.After(2.5, P.Rewrite)
 	end
 	if Phone.IsShown() then return end
 	local function up()

@@ -258,6 +258,28 @@ function P.SetFont(fs, size, weight)
 	local id = P.db and P.db.font
 	draw(fs, id and P.FontWorks(id) and P.fonts[id] or P.fonts.inter, size, weight)
 end
+-- The game loads a font when it is first needed. A text that was written before that can stay empty until it is written again, and some are
+-- written only once: the names of the apps. So everything is written anew a moment after the phone was made.
+local function anew(fs)
+	local t = not fs.SetAutoFocus and P.Readable(fs:GetText()) -- (not what is typed in)
+	if type(t) == "string" and t ~= "" then fs:SetText("") fs:SetText(t) end
+end
+function P.Rewrite(one)
+	if one then return anew(one) end
+	for fs in pairs(texts) do anew(fs) end
+end
+-- and the fonts are asked for as early as can be
+P.On("PLAYER_LOGIN", function()
+	local f = CreateFrame("Frame")
+	for _, w in ipairs({ "regular", "medium", "bold" }) do
+		for _, size in ipairs({ 11, 14, 16 }) do
+			local fs = f:CreateFontString(nil, "OVERLAY")
+			P.SetFont(fs, size, w)
+			fs:SetText("ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789")
+			fs:GetStringWidth()
+		end
+	end
+end)
 -- one text in one font, whatever the player chose
 function P.ShowFont(fs, id, size, weight)
 	texts[fs] = nil
