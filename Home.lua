@@ -31,11 +31,24 @@ local function makeIcon(parent, app)
 	b.label = P.Text(b, app.name, { size = 11, weight = "medium", color = "white", justify = "CENTER", width = 78 })
 	b.label:SetPoint("TOP", b, "BOTTOM", 0, -5)
 	b.label:SetShadowOffset(0, -1)
-	b.label:SetShadowColor(0, 0, 0, .5)
+	if P.IsGlass() then
+		-- a tile of clear glass; on it the app's mark in one colour, or its whole icon when it has none
+		P.GlassTile(b, b.tex)
+		b.shade = P.Tex(b, "shadow", "BACKGROUND", -7)
+		b.shade:SetPoint("CENTER", b.label, "CENTER", 0, 0)
+		b.shade:SetSize(104, 44)
+		if app.mark then
+			b.tex:SetAlpha(0)
+			b.mark = b:CreateTexture(nil, "ARTWORK", nil, 2)
+			b.mark:SetTexture(app.mark)
+			b.mark:SetPoint("TOPLEFT", b.tex, "TOPLEFT", 11, -11)
+			b.mark:SetPoint("BOTTOMRIGHT", b.tex, "BOTTOMRIGHT", -11, 11)
+		end
+	end
 	b.badge = CreateFrame("Frame", nil, b)
 	b.badge:SetPoint("CENTER", b, "TOPRIGHT", -4, -4)
 	b.badge:SetSize(20, 20)
-	P.Round(b.badge, 10, "danger")
+	b.badge.bg = P.Round(b.badge, 10, "danger")
 	b.badge.n = P.Text(b.badge, "", { size = 11, weight = "bold", color = "white", justify = "CENTER" })
 	b.badge.n:SetPoint("CENTER")
 	function b:Badge()
@@ -54,6 +67,19 @@ local function makeIcon(parent, app)
 		self.badge.n:SetText(n > 99 and "99+" or n)
 		self.badge:SetWidth(n > 99 and 32 or n > 9 and 26 or 20)
 	end
+	-- in the colours of the wallpaper
+	function b:Dress()
+		local look = P.WallLook()
+		local ink, c = look.ink, look.cover
+		P.Paint(self.label, "SetTextColor", ink)
+		self.label:SetShadowColor(c[1], c[2], c[3], .6)
+		if not P.IsGlass() then return end
+		P.Paint(self.shade, "SetVertexColor", c, look.shade)
+		if self.mark then P.Paint(self.mark, "SetVertexColor", ink) end
+		self.badge.bg:SetColor(look.acc)
+		P.Paint(self.badge.n, "SetTextColor", look.on)
+	end
+	b:Dress()
 	b:Badge()
 	P.Press(b, function(self)
 		if edit or self.moved == GetTime() then return end -- while they are being arranged a click opens nothing
@@ -157,7 +183,7 @@ local function lay(slide)
 	h.empty:SetShown(#grid == 0 and not edit)
 	pages = math.max(1, math.ceil(#grid / PER))
 	for i = 1, math.max(pages, #h.dots) do
-		local d = h.dots[i] or P.Circle(h, 7, "white", "OVERLAY")
+		local d = h.dots[i] or P.Circle(h, 7, P.WallLook().ink, "OVERLAY")
 		h.dots[i] = d
 		d:SetShown(pages > 1 and i <= pages)
 		d:SetPoint("CENTER", h, "BOTTOM", (i - (pages + 1) / 2) * 15, 132)
@@ -295,6 +321,7 @@ end
 function P.BuildHome()
 	local h = Phone.Layer("home")
 	ph.homeScreen, h.dots = h, {}
+	P.GlassWatch(h)
 	h:EnableMouseWheel(true)
 	h:SetScript("OnMouseWheel", function(_, d) toPage(page - d) end)
 	h.back = CreateFrame("Button", nil, h) -- while apps are being moved: a click beside them ends it
@@ -323,12 +350,25 @@ function P.BuildHome()
 		local c = CreateFrame("Frame", nil, h.widgets)
 		c:SetSize(cw, 62)
 		c:SetPoint("TOPLEFT", h.widgets, "TOPLEFT", (i - 1) % 2 * (cw + 10), -math.floor((i - 1) / 2) * 72)
-		P.Round(c, 18, { .05, .05, .09 }, .42)
-		P.Glyph(c, w[2], 22, w[3]):SetPoint("LEFT", c, "LEFT", 13, 0)
+		c.glyph = P.Glyph(c, w[2], 22, w[3])
+		c.glyph:SetPoint("LEFT", c, "LEFT", 13, 0)
+		if P.IsGlass() then P.GlassBox(c, "card", 20, 23) else P.Round(c, 18, { .05, .05, .09 }, .42) end
 		c.value = P.Text(c, "", { size = 16, weight = "bold", color = "white", width = cw - 53 })
 		c.value:SetPoint("LEFT", c, "LEFT", 45, 9)
 		c.label = P.Text(c, "", { size = 11, color = "white", alpha = .75, width = cw - 51 })
 		c.label:SetPoint("LEFT", c, "LEFT", 45, -11)
+		if P.IsGlass() and i > 1 then -- how full, at the foot of the card
+			local bar, full = CreateFrame("Frame", nil, c), CreateFrame("Frame", nil, c)
+			bar:SetSize(cw - 32, 3)
+			bar:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 16, 8)
+			full:SetHeight(3)
+			full:SetPoint("LEFT", bar, "LEFT", 0, 0)
+			c.rail, c.full, c.long = P.Round(bar, 1.5, "white"), P.Round(full, 1.5, "white"), cw - 32
+			function c:Fill(k) full:SetShown(k > .01) full:SetWidth(math.max(3, math.min(1, k) * self.long)) end
+			c.glyph:SetPoint("LEFT", c, "LEFT", 14, 5)
+			c.value:SetPoint("LEFT", c, "LEFT", 45, 14)
+			c.label:SetPoint("LEFT", c, "LEFT", 45, -4)
+		end
 		h.cards[w[1]] = c
 	end
 	h.grid = CreateFrame("Frame", nil, h)
@@ -338,7 +378,7 @@ function P.BuildHome()
 	h.dock = CreateFrame("Frame", nil, h)
 	h.dock:SetSize(328, 84)
 	h.dock:SetPoint("BOTTOM", h, "BOTTOM", 0, 30)
-	P.Round(h.dock, 30, "white", .16)
+	if P.IsGlass() then P.GlassBox(h.dock, "dock", 30, 32) else P.Round(h.dock, 30, "white", .16) end
 	fill()
 end
 local function commas(n)
@@ -355,19 +395,52 @@ local function read(f, ...)
 	return ok and tonumber(P.Readable(v)) or nil
 end
 local function fillWidgets(cards)
-	local function set(id, value, label) cards[id].value:SetText(value) cards[id].label:SetText(label) end
+	local function set(id, value, label, part)
+		local c = cards[id]
+		c.value:SetText(value)
+		c.label:SetText(label)
+		if c.Fill then c:Fill(part or 1) end
+	end
 	local copper = read(GetMoney) or 0
 	local gold = math.floor(copper / 10000)
 	if gold > 0 then set("money", commas(gold) .. "g", ("%ds %dc"):format(copper / 100 % 100, copper % 100))
 	else set("money", ("%ds %dc"):format(copper / 100, copper % 100), "Money") end
 	local C, free, all = rawget(_G, "C_Container") or _G, 0, 0
 	for bag = 0, 4 do free, all = free + (read(C.GetContainerNumFreeSlots, bag) or 0), all + (read(C.GetContainerNumSlots, bag) or 0) end
-	set("bags", free .. " free", "of " .. all .. " bag slots")
-	set("gear", ("%d%%"):format((ph.wear or 1) * 100), "Gear durability")
+	set("bags", free .. " free", "of " .. all .. " bag slots", all > 0 and (all - free) / all or 0)
+	set("gear", ("%d%%"):format((ph.wear or 1) * 100), "Gear durability", ph.wear or 1)
 	local level, xp, need = read(UnitLevel, "player") or 1, read(UnitXP, "player") or 0, read(UnitXPMax, "player") or 0
 	local rested = read(rawget(_G, "GetXPExhaustion")) or 0
 	if need <= 0 or level >= (read(rawget(_G, "GetMaxPlayerLevel")) or 999) then set("level", "Level " .. level, "Top level")
-	else set("level", "Level " .. level, ("%d%%"):format(xp / need * 100) .. (rested > 0 and (", rested %d%%"):format(rested / need * 100) or " to next")) end
+	else set("level", "Level " .. level, ("%d%%"):format(xp / need * 100) .. (rested > 0 and (", rested %d%%"):format(rested / need * 100) or " to next"), xp / need) end
+end
+-- everything that stands on the bare wallpaper, in the colours that go with it
+function P.PaintHome()
+	local h, l = ph.homeScreen, ph.lock
+	if not h then return end
+	local look = P.WallLook()
+	local head, ink, c, dark = look.head, look.ink, look.cover, look.head[1] < .5
+	for t, a in pairs({ [h.day] = 1, [h.zone] = .85, [h.server] = .8 }) do
+		P.Paint(t, "SetTextColor", head, a)
+		t:SetShadowColor(dark and 1 or 0, dark and 1 or 0, dark and 1 or 0, dark and .25 or .35)
+	end
+	P.Paint(h.empty, "SetTextColor", ink, .8)
+	for _, d in ipairs(h.dots) do P.Paint(d, "SetVertexColor", ink) end
+	for _, b in pairs(icons) do b:Dress() end
+	if P.IsGlass() then
+		h.done.bg:SetColor(look.acc)
+		P.Paint(h.done.label, "SetTextColor", look.on)
+		for _, card in pairs(h.cards) do
+			P.Paint(card.glyph, "SetVertexColor", look.hi)
+			P.Paint(card.value, "SetTextColor", ink)
+			P.Paint(card.label, "SetTextColor", ink, .88)
+			if card.rail then card.rail:SetColor(ink, .22) card.full:SetColor(look.hi) end
+		end
+	end
+	local on = P.WallLook(P.LockWall()).head
+	for t, a in pairs({ [l.day] = 1, [l.time] = 1, [l.hint] = .85 }) do P.Paint(t, "SetTextColor", on, a) end
+	P.Paint(l.glyph, "SetVertexColor", on, .85)
+	if Phone.win:IsShown() then Phone.PaintStatus() end
 end
 function words()
 	local h, l = ph.homeScreen, ph.lock

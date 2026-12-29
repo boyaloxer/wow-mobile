@@ -9,7 +9,7 @@ P.THEMES = {
 }
 P.ACCENTS = { violet = { .487, .425, 1 }, blue = { .2, .5, 1 }, teal = { .08, .66, .6 }, coral = { .96, .38, .31 }, gold = { .8, .55, .09 } }
 P.ACCENT_ORDER = { "violet", "blue", "teal", "coral", "gold" }
-P.WALLPAPERS = { "dusk", "aurora", "tide", "graphite" }
+P.WALLPAPERS = { "dusk", "aurora", "tide", "graphite", "brass", "slate", "sand" }
 local FIXED = { white = { 1, 1, 1 }, black = { 0, 0, 0 }, danger = { .97, .33, .31 }, good = { .16, .74, .46 }, warn = { .96, .68, .2 }, glass = { .06, .06, .09, .55 } }
 
 -- P.Rgba("text", alpha) or P.Rgba({ r, g, b, a }, alpha) -> r, g, b, a

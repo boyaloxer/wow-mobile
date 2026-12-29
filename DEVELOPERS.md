@@ -37,6 +37,7 @@ app:AddScreen("main", {
 | `id` | Required. 1 to 20 letters, digits or `_`. Never change it: saved data and messages use it. |
 | `name` | Required. |
 | `icon` | A texture path or file ID. 128 x 128 looks best. The phone rounds the corners. `art/` has some that are free to use, also for apps nobody made yet. |
+| `mark` | Optional: the drawing on your icon by itself, white on nothing, 128 x 128. With the Glass look the phone puts it on clear glass in the color of the wallpaper. Without one your whole icon lies in the glass. |
 | `color` | `{ r, g, b }` of the card the app opens from. |
 | `version`, `author` | Shown in Settings. |
 | `start` | The first screen. `"main"` if left out. |

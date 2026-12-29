@@ -1,7 +1,7 @@
 -- Settings: built with the same kit as any other app (it only reaches into P for the phone's own switches)
 local _, P = ...
 local UI = P.UI
-local app = P.API:RegisterApp({ id = "settings", name = "Settings", icon = P.MEDIA .. "app\\settings", color = { .298, .333, .376 }, version = P.VERSION, system = true })
+local app = P.API:RegisterApp({ id = "settings", name = "Settings", icon = P.MEDIA .. "app\\settings", mark = P.MEDIA .. "app\\settings_mark", color = { .298, .333, .376 }, version = P.VERSION, system = true })
 
 local function wide() return P.W - 32 end -- a page of this size of screen
 local function bool(key) return { get = function() return P.db[key] end, set = function(v) P.Set(key, v) end } end
@@ -36,6 +36,12 @@ app:AddScreen("main", { title = "Settings",
 
 app:AddScreen("look", { title = "Look", build = function(body)
 	local s = UI.Scroll(body)
+	s:Heading("Home screen")
+	s:Add(UI.Segment(s.body, { width = wide(), options = { { "classic", "Classic" }, { "glass", "Glass" } }, get = function() return P.db.style end, set = function(v)
+		if v == P.db.style then return end
+		P.Set("style", v)
+		P.After(.25, function() P.Phone.Rebuild(true) end) -- (once the switch has moved)
+	end }), 8)
 	s:Heading("Theme")
 	local theme = s:Add(UI.Segment(s.body, { width = wide(), options = { { "dark", "Dark" }, { "light", "Light" } }, get = function() return P.db.theme end, set = function(v) P.Set("theme", v) end }), 8)
 	P.Watch("THEME", function() theme:Refresh() end) -- also changed from the panel under the status bar

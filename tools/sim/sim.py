@@ -68,6 +68,7 @@ class Sim:
                     s = tex(p)
                     tc = [d["tc"][i] for i in (1, 2, 3, 4)]
                     if max(tc) > 1.001 or min(tc) < -.001: # repeats
+                        a, c0 = np.floor(min(tc[:2])), np.floor(min(tc[2:])); tc = [tc[0]-a, tc[1]-a, tc[2]-c0, tc[3]-c0]
                         nx, ny = int(np.ceil(max(tc[:2])))+1, int(np.ceil(max(tc[2:])))+1; s2 = Image.new("RGBA", (s.width*nx, s.height*ny)); [s2.paste(s, (gx*s.width, gy*s.height)) for gx in range(nx) for gy in range(ny)]; tc = [tc[0]/nx, tc[1]/nx, tc[2]/ny, tc[3]/ny]; s = s2
                     if tc[2] > tc[3]: s = s.transpose(Image.FLIP_TOP_BOTTOM); tc[2:] = [1-tc[2], 1-tc[3]]
                     lay = s.resize(size, Image.LANCZOS if s.width*(tc[1]-tc[0]) > size[0] else Image.BICUBIC, box=(tc[0]*s.width, tc[2]*s.height, tc[1]*s.width, tc[3]*s.height))

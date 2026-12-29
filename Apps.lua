@@ -15,13 +15,13 @@ App.__index = App
 ---------------------------------------------------------------------------
 -- Registering
 ---------------------------------------------------------------------------
--- WoWMobile:RegisterApp({ id, name, icon, color, version, author, start, immersive, tablet, launch, onInit, onOpen, onClose, onStop }) -> app
+-- WoWMobile:RegisterApp({ id, name, icon, mark, color, version, author, start, immersive, tablet, launch, onInit, onOpen, onClose, onStop }) -> app
 function API:RegisterApp(o)
 	if type(o) ~= "table" then error("WoWMobile:RegisterApp needs a table", 2) end
 	if type(o.id) ~= "string" or not o.id:match("^[%w_]+$") or #o.id > 20 then error("RegisterApp: id must be 1 to 20 letters, digits or _", 2) end
 	if type(o.name) ~= "string" or o.name == "" then error("RegisterApp: name is missing", 2) end
 	if P.apps[o.id] then error("RegisterApp: an app with the id '" .. o.id .. "' is already installed", 2) end
-	local app = setmetatable({ id = o.id, name = o.name, icon = o.icon, color = type(o.color) == "table" and o.color or { .3, .36, .46 },
+	local app = setmetatable({ id = o.id, name = o.name, icon = o.icon, mark = o.mark, color = type(o.color) == "table" and o.color or { .3, .36, .46 },
 		version = tostring(o.version or "1.0"), author = o.author, start = o.start or "main", immersive = o.immersive, system = o.system, tablet = o.tablet or o.system,
 		launch = o.launch, onStop = o.onStop, onInit = o.onInit, onOpen = o.onOpen, onClose = o.onClose,
 		defs = {}, screens = {}, stack = {}, events = {}, handlers = {}, faults = {}, epoch = 0, badge = 0 }, App)

@@ -29,11 +29,14 @@ function P.PaintWall(tex, id, w, h)
 	local left, top = (1 - across) * f.x, (1 - down) * f.y
 	tex:SetTexCoord(left, left + across, top, top + down)
 	tex:SetVertexColor(1 - f.dim, 1 - f.dim, 1 - f.dim)
+	return left, across, top, down, f.dim
 end
+function P.LockWall() return P.walls[P.db.lockWall] and P.db.lockWall or P.db.wallpaper end
 function P.PaintWalls()
 	if not ph.wall then return end
-	P.PaintWall(ph.wall, P.db.wallpaper, P.W, P.H)
-	if ph.lock then P.PaintWall(ph.lock.wall, P.walls[P.db.lockWall] and P.db.lockWall or P.db.wallpaper, P.W, P.H) end
+	P.PaintGlass(P.PaintWall(ph.wall, P.db.wallpaper, P.W, P.H))
+	P.PaintHome()
+	if ph.lock then P.PaintWall(ph.lock.wall, P.LockWall(), P.W, P.H) end
 end
 
 local function need(o, what, ...)

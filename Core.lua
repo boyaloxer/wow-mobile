@@ -149,7 +149,7 @@ function P.Settle(obj, field) endTween(moveKey(obj, field)) end
 -- Saved data
 ---------------------------------------------------------------------------
 local DEFAULTS = {
-	theme = "dark", accent = "violet", wallpaper = "dusk", lockWall = "", font = "inter", model = "halo", finish = "graphite", widgets = true, size = 1, reduceMotion = false,
+	theme = "dark", accent = "violet", wallpaper = "dusk", style = "classic", lockWall = "", font = "inter", model = "halo", finish = "graphite", widgets = true, size = 1, reduceMotion = false,
 	lock = false, sound = true, dnd = false, banners = true, awayBanners = true, combatHide = false, tapAway = true, clock24 = false,
 	minimap = true, minimapAngle = 215, welcomed = false, logins = 0, noLock = false,
 }

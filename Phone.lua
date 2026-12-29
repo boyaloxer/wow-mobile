@@ -360,6 +360,7 @@ function Phone.Rebuild(anyway)
 	for _, a in ipairs(P.order) do P.Settle(a, "slide") P.Unbuild(a) end
 	masks = {}
 	P.ForgetGlass()
+	P.ForgetPanes()
 	P.ForgetHome()
 	wipe(ph)
 	win, Phone.win, Phone.host, Phone.current, Phone.clear, Phone.growing, Phone.busy = nil, nil, nil, nil, nil, nil, false
@@ -398,6 +399,8 @@ end
 -- white over pictures, the theme's text colour over an app's page
 function Phone.PaintStatus()
 	local c = (Phone.current and (ph.k or 1) > .6 and not Phone.clear and not Phone.locked and not P.CenterShown() and not P.RecentShown()) and "text" or "white"
+	-- on the bare wallpaper: in the ink that can be read on it
+	if c == "white" and not (Phone.clear or P.CenterShown() or P.RecentShown()) then c = P.WallLook(Phone.locked and P.LockWall() or nil).head end
 	P.Paint(ph.clock, "SetTextColor", c)
 	P.Paint(ph.signal, "SetVertexColor", c)
 	P.Paint(ph.battery, "SetVertexColor", c, .5) -- the shell steps back behind the charge
