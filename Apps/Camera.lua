@@ -3,7 +3,7 @@
 --
 -- The one thing that must never fail is getting the interface back. restore() does that and nothing else. It runs when the camera
 -- closes, when a fight starts (the event comes just before the game locks frames), at a loading screen, on any error in here, and
--- the game's own Alt-Z and Escape show the interface too, which closes the camera.
+-- the game's own Alt-Z and Escape show the interface too, which goes back to this app on the phone.
 local _, P = ...
 local UI = P.UI
 local ROLL = 60
@@ -432,7 +432,7 @@ local function enter()
 	cam.top:Show()
 	cam.bar:Show()
 	cam.Paint()
-	cam.bar.hint:SetText("Drag to look around, scroll to zoom. Escape closes the camera.")
+	cam.bar.hint:SetText("Drag to look around, scroll to zoom. Escape goes back to your phone.")
 	P.Tween("camera", .35, function(t)
 		cam.bar:SetAlpha(t)
 		cam.bar:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, -60 * (1 - t))
@@ -510,7 +510,15 @@ app.onInit = function()
 	app:RegisterEvent("SCREENSHOT_FAILED", function() finished(false) end)
 	if not cam.hooked then
 		cam.hooked = true
-		UIParent:HookScript("OnShow", function() if cam.on then P.Guard(nil, "camera", cam.Leave) end end) -- Alt-Z or Escape
+		UIParent:HookScript("OnShow", function() -- Alt-Z or Escape: out of the lens, but not out of the app
+			if not cam.on then return end
+			P.Guard(nil, "camera", cam.Leave)
+			P.After(.05, function() -- (not in the same key press: that would put the phone away again)
+				if cam.on or cam.opening or P.InCombat() or P.Phone.IsShown() then return end
+				P.Phone.OpenApp("camera", "roll")
+				P.Phone.SettleApp()
+			end)
+		end)
 	end
 end
 -- on the phone's own event frame, so they work whatever state the app is in
