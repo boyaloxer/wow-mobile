@@ -147,6 +147,7 @@ function S:SetShadowOffset() end function S:SetShadowColor() end
 function S:SetText(t) if t ~= nil and type(t) ~= "string" and type(t) ~= "number" then error("SetText: bad value " .. type(t), 2) end if not self.font then error("SetText: Font not set", 2) end self.text = t and tostring(t) or "" end
 function S:GetText() return self.text end
 local function width(self, s) return measure(s, self.size, self.font) end
+function S:SetWidth(w) num(w, "SetWidth") self.w = w > 0 and w or nil end -- as in the game: 0 is no limit
 function S:Lines()
 	local out = {}
 	for para in ((self.text or "") .. "\n"):gmatch("(.-)\n") do
