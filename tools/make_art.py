@@ -231,9 +231,11 @@ def camera_layers():
     m128, c = surf(128, 128); squircle(c, 1, 1, 126); c.set_source_rgb(1, 1, 1); c.fill(); mask = toim(m128).getchannel("A"); yy, xx = np.mgrid[0:n, 0:n]/(n-1)*2-1; vig = sm((np.hypot(xx, yy)*.98-.42)/.98)[..., None]*.93
     up = sm(1-(q/.62))[:, None, None]; dn = up[::-1]; arr = lambda t: np.array([t[1], t[2], t[3]])
     for f in T.values():
-        im = np.clip(sky*arr(f.m)+arr(f.a), 0, 1)
+        im = np.clip(np.clip((sky-.5)*(1+(f.contrast or 0)/100)+.5, 0, 1)*arr(f.m)+arr(f.a), 0, 1)
         for t, g in ((f.sky, up), (f.ground, dn)): im = im if t is None else im*(1-g*t[4])+arr(t)*g*t[4]
+        if f.band: h = (1-q-f.band[5])[:, None, None]; g = np.where(h > 0, sm(1-h/.36), sm(1+h/.28))*f.band[4]; im = im*(1-g)+arr(f.band)*g
         for t, g in ((f.sun, up), (f.deep, dn)): im = im if t is None else np.clip(im+arr(t)*g, 0, 1)
+        for l in (f.lights.values() if f.lights else ()): e = np.hypot(q[None]-l[4], 1-q[:, None]-l[5])*2/l[6]; im = np.clip(im+arr(l)*np.clip(np.exp(-(e*2.1)**2)-.012, 0, 1)[..., None], 0, 1)
         im = Image.fromarray((im*(1-vig*(f.vignette or 0))*255).astype(np.uint8), "RGB").convert("RGBA"); im.putalpha(mask); save(im, "cam/f_"+f.id)
 
 # --- glyphs: 24-unit line icons, 64 px cells in one 512 sheet ----------------------------------

@@ -9,9 +9,15 @@ P.Camera = cam
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 
 -- m: multiply. a: add. sky and ground: a tint { r, g, b, how much } from the top and from the bottom. sun and deep: light added there.
+-- band: a glow along the horizon { r, g, b, how much, how high (0 is the bottom) }. lights: soft light added at a place { r, g, b, x, y, how wide }:
+-- a flash on whoever stands in the middle, or a window. contrast: the game's own, moved by so many points (Camera.lua does it).
 -- vignette, grain: what the look brings along. (tools/make_art.py reads this table for the little pictures on the buttons.)
 cam.FILTERS = {
 	{ id = "none", name = "Original", m = { 1, 1, 1 }, a = { 0, 0, 0 } },
+	{ id = "bluehour", name = "Blue Hour", m = { .66, .82, 1 }, a = { .016, .036, .1 }, sky = { .2, .36, .68, .28 }, band = { 1, .77, .62, .27, .66 }, ground = { .02, .07, .25, .48 }, lights = { { .14, .1, .04, .5, .46, 1 } }, vignette = .4, contrast = -8 },
+	{ id = "evergreen", name = "Evergreen", m = { .74, 1, .84 }, a = { 0, .012, .012 }, sky = { .02, .3, .24, .22 }, ground = { 0, .08, .07, .42 }, lights = { { .86, .95, .66, .02, 1.02, .85 }, { .1, .17, .11, .1, .92, 1.9 }, { .13, .09, .04, .5, .44, .7 } }, vignette = .4, contrast = 16 },
+	{ id = "indie", name = "Dark Indie", m = { .92, .89, .63 }, a = { .02, .027, .012 }, sky = { .3, .39, .52, .15 }, ground = { .13, .15, .09, .2 }, contrast = -8, grain = .1 },
+	{ id = "flash", name = "Flash Film", m = { .92, 1, .95 }, a = { 0, .028, .026 }, sky = { .1, .48, .58, .4 }, ground = { .03, .13, .08, .34 }, lights = { { .22, .195, .15, .5, .45, .62 } }, vignette = .62, grain = .6 },
 	{ id = "golden", name = "Golden", m = { 1, .92, .74 }, a = { .035, .018, 0 }, sky = { 1, .72, .36, .2 }, sun = { .16, .075, 0 }, ground = { .3, .1, .08, .16 }, vignette = .25 },
 	{ id = "ember", name = "Ember", m = { 1, .8, .64 }, a = { .03, .008, .012 }, sky = { .62, .12, .1, .26 }, sun = { .12, .02, 0 }, ground = { .1, .03, .12, .3 }, vignette = .4 },
 	{ id = "cinema", name = "Cinema", m = { 1, .94, .84 }, a = { .004, .014, .022 }, sky = { 1, .62, .34, .13 }, ground = { 0, .2, .26, .3 }, vignette = .35 },
@@ -64,6 +70,10 @@ function cam.BuildLook()
 		return t
 	end
 	w.sky, w.ground, w.sun, w.deep = part(true, 3), part(false, 3), part(true, 4, "ADD"), part(false, 4, "ADD")
+	w.up, w.down = sheet(w, "ramp", "BACKGROUND", 3), sheet(w, "ramp", "BACKGROUND", 3) -- the horizon: strongest in the middle, fading both ways
+	w.down:SetTexCoord(0, 1, 1, 0)
+	w.lamps = {}
+	for i = 1, 3 do w.lamps[i] = sheet(w, "leak", "BACKGROUND", 5, "ADD") end
 
 	-- light: everything hangs on one point the player can drag
 	local l = CreateFrame("Frame", nil, w)
@@ -136,6 +146,36 @@ local function tint(t, c, k, H)
 	t:SetVertexColor(c[1], c[2], c[3], 1)
 	t:SetAlpha((c[4] or 1) * k)
 end
+
+-- the horizon of a look, and the light that is part of it
+local function paintOwn(w, W, H, f, k, ak)
+	local b = f.band
+	for i, t in ipairs({ w.up, w.down }) do
+		t:SetShown(b ~= nil and k > .01)
+		if b then
+			local p = i == 1 and "BOTTOM" or "TOP"
+			t:ClearAllPoints()
+			t:SetPoint(p .. "LEFT", w, "BOTTOMLEFT", 0, H * b[5])
+			t:SetPoint(p .. "RIGHT", w, "BOTTOMRIGHT", 0, H * b[5])
+			t:SetHeight(H * (i == 1 and .36 or .28))
+			t:SetVertexColor(b[1], b[2], b[3], 1)
+			t:SetAlpha(b[4] * k)
+		end
+	end
+	for i, t in ipairs(w.lamps) do
+		local l = f.lights and f.lights[i]
+		t:SetShown(l ~= nil and ak > .01)
+		if l then
+			t:ClearAllPoints()
+			t:SetPoint("CENTER", w, "BOTTOMLEFT", W * l[4], H * l[5])
+			t:SetSize(H * l[6], H * l[6])
+			t:SetVertexColor(l[1], l[2], l[3], 1)
+			t:SetAlpha(ak)
+		end
+	end
+end
+-- how far a look moves the game's own contrast
+function cam.LookContrast() return (cam.Filter(cam.set.filter).contrast or 0) * cam.set.strength * (cam.Dark() and .5 or 1) end
 
 local function paintLight(w, W, H)
 	local s = cam.set
@@ -248,6 +288,7 @@ function cam.PaintLook()
 	tint(w.ground, f.ground, k * (dark and .55 or 1), H)
 	tint(w.sun, f.sun, ak, H)
 	tint(w.deep, f.deep, ak, H)
+	paintOwn(w, W, H, f, k * (dark and .55 or 1), ak)
 	w.vignette:SetAlpha(math.max(s.fx.vignette or 0, (f.vignette or 0) * k * vk))
 	w.grain:SetAlpha(math.max(s.fx.grain or 0, (f.grain or 0) * k) * .5)
 	w.grain:SetTexCoord(0, W / 256, 0, H / 256)

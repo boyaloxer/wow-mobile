@@ -53,8 +53,8 @@ local function lighting()
 	local was = app.db.names
 	if not was then return end
 	for _, n in ipairs(LIGHTING) do
-		local base = tonumber(was[n])
-		if base then setVar(n, tostring(math.floor(math.max(0, math.min(100, base + ((cam.set[n] or .5) - .5) * 80)) + .5))) end
+		local base, look = tonumber(was[n]), n == "Contrast" and cam.LookContrast() or 0
+		if base then setVar(n, tostring(math.floor(math.max(0, math.min(100, base + ((cam.set[n] or .5) - .5) * 80 + look)) + .5))) end
 	end
 end
 -- what other addons draw outside the interface (Alt-Z leaves it on the screen)
@@ -301,7 +301,7 @@ local function buildBar()
 		return cam.set.strength
 	end, set = function(v)
 		app.db.kept = nil
-		if cam.tab == "light" then cam.set.light[cam.lightPick] = v else cam.set.strength = v end
+		if cam.tab == "light" then cam.set.light[cam.lightPick] = v else cam.set.strength = v lighting() end
 		cam.PaintLook()
 	end })
 	b.amount:SetPoint("BOTTOM", b, "BOTTOM", 262, 43)
@@ -366,6 +366,12 @@ function cam.PlaceHandle()
 	h:SetShown(cam.on and not cam.shooting and cam.tab == "light" and next(s.light) ~= nil)
 	h:SetPoint("CENTER", cam.look, "BOTTOMLEFT", s.lightX * cam.look:GetWidth(), s.lightY * cam.look:GetHeight())
 end
+-- a row is made smaller where it is wider than the screen, and keeps its distance to the tabs below it
+local function fitRow(p)
+	local k = math.min(1, (UIParent:GetWidth() - 30) / p.wide)
+	p:SetScale(k)
+	p:SetPoint("BOTTOM", cam.bar, "BOTTOM", 0, 162 / k)
+end
 function cam.Paint()
 	local b, s, db = cam.bar, cam.set, app.db
 	cam.PaintLook()
@@ -384,7 +390,9 @@ function cam.Paint()
 		end
 	end
 	-- the filters stay in the middle whatever number of looks follows them
-	b.pages.filters:SetWidth((#cam.FILTERS + #db.looks) * STEP)
+	b.pages.filters.wide = (#cam.FILTERS + #db.looks) * STEP
+	b.pages.filters:SetWidth(b.pages.filters.wide)
+	fitRow(b.pages.filters)
 	for id, c in pairs(b.chips.light) do c:Lit(s.light[id] ~= nil, cam.lightPick == id and 1 or .55) end
 	for id, c in pairs(b.chips.frames) do c:Lit(s.frame == id) end
 	b.caption:Lit(s.caption)
@@ -435,7 +443,7 @@ local function enter()
 	local s = UIParent:GetEffectiveScale()
 	for _, f in ipairs({ cam.look, cam.bar, cam.top, cam.handle }) do f:SetScale(s) end
 	-- everything must fit across the screen
-	for _, p in pairs(cam.bar.pages) do p:SetScale(math.min(1, (UIParent:GetWidth() - 30) / p.wide)) end
+	for _, p in pairs(cam.bar.pages) do fitRow(p) end
 	cam.tab = "filters"
 	cam.bar.tabs:Refresh()
 	cam.on = true
