@@ -145,7 +145,8 @@ app:Send("ping", "hello", "WHISPER", "Name")
 `Send` returns true, or false and why (`"channel"`, `"target"`, `"too long"`, `"busy"`). One message holds 255 bytes including your id and the kind.
 All apps share one queue, about one message a second after a burst of eight. Treat what arrives as untrusted: anyone can send anything.
 
-To stay compatible with an older addon, claim its prefix with `app:UsePrefix(prefix, fn)` and send with `app:SendRaw(prefix, text, channel, target)`.
+To stay compatible with an older addon, claim its prefix with `app:UsePrefix(prefix, fn)` and send with `app:SendRaw(prefix, text, channel, target, done)`.
+`done(result)` is optional: what the game answered when the message went out (0 is well).
 
 ## Casting, targeting and macros
 

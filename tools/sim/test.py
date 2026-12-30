@@ -137,6 +137,7 @@ s.do("SIM.combat=false SIM.fire('PLAYER_REGEN_ENABLED') SIM.go(.2)"); check(s, "
 s.do("for i=1,20 do a:Send('k','m'..i,'PARTY') end n1=#SIM.sent SIM.go(5) n2=#SIM.sent SIM.go(12)"); check(s, "messages keep to the game's limit and none is lost", "n1==8 and n2<=14 and #SIM.sent==20")
 check(s, "too long is refused", "select(2,a:Send('k',('x'):rep(250),'PARTY'))=='too long'")
 s.do("a:UsePrefix('OLDADDON',function(t,w) got=t..w end) SIM.fire('CHAT_MSG_ADDON','OLDADDON','hi','WHISPER','Bob')"); check(s, "an app can talk to an older addon", "got=='hiBob' and a:SendRaw('OLDADDON','yo','WHISPER','Bob') and not a:SendRaw('OTHER','yo','WHISPER','Bob')")
+s.do("SIM.go(3) a:SendRaw('OLDADDON','yo','WHISPER','Bob',function(r) went=r end) SIM.go(2)"); check(s, "and hears how its message went", "went==0")
 s.do("for i=1,23 do WoWMobile:RegisterApp({id='x'..i,name='App '..i,icon='Interface\\\\Icons\\\\x'}) end SIM.go(.2) P.Phone.GoHome() SIM.go(.6)"); check(s, "more than one page of apps"); shot(s, "26-pages")
 s = Sim(saved="WoWMobileDB={phone={welcomed=true,theme=5,accent='violet',size='big'},apps='broken'}"); s.do("P.Set('reduceMotion',true) P.Phone.Show() P.Phone.Unlock() P.Phone.OpenApp('settings') SIM.go(.1)"); check(s, "damaged saved data and reduced motion", "P.db.theme=='dark' and P.db.size==1 and P.apps.settings.root:IsVisible()")
 # motion: nothing jumps, everything can be interrupted, and it all comes to rest where it should

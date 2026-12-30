@@ -30,6 +30,7 @@ local function pump()
 		end
 		tokens = tokens - 1
 		table.remove(queue, 1)
+		if m[6] then P.Guard(m[5], "message", m[6], ok and result or "error") end
 	end
 	if queue[1] and not waiting then
 		waiting = true
@@ -38,12 +39,12 @@ local function pump()
 end
 
 local CHANNELS = { PARTY = true, RAID = true, GUILD = true, WHISPER = true, INSTANCE_CHAT = true, CHANNEL = true, OFFICER = true }
-local function send(prefix, text, channel, target)
+local function send(prefix, text, channel, target, app, done)
 	if not CHANNELS[channel] then return false, "channel" end
 	if (channel == "WHISPER" or channel == "CHANNEL") and not target then return false, "target" end
 	if #text > MAX then return false, "too long" end
 	if #queue >= 60 then return false, "busy" end
-	queue[#queue + 1] = { prefix, text, channel, target }
+	queue[#queue + 1] = { prefix, text, channel, target, app, done }
 	if not waiting then pump() end
 	return true
 end
@@ -62,9 +63,10 @@ function App:UsePrefix(prefix, fn)
 	register(prefix)
 	return true
 end
-function App:SendRaw(prefix, text, channel, target)
+-- done(result), if given: what the game said when it went out. 0 is well, else a number of Enum.SendAddonMessageResult, or "error".
+function App:SendRaw(prefix, text, channel, target, done)
 	if not owners[prefix] or owners[prefix][1] ~= self then return false, "prefix" end
-	return send(prefix, tostring(text), channel, target)
+	return send(prefix, tostring(text), channel, target, self, done)
 end
 
 P.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
