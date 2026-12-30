@@ -8,3 +8,6 @@ One solid shape for each app, with what it does cut out of it. Flat, no gradient
 Besides the apps that exist there are some for apps nobody has made yet: assistant, sims, groups, messages, mail, friends, maps, calendar,
 timers, notes, loot, crafting, builds, travel, games, more apps, music, battlegrounds. Making one of those? Take its icon. They are under the
 same license as the rest, GPL-2.0-only. This folder isn't part of the download for players.
+
+The ones that start with `service-` are for the kinds of services in the Services app: summons, portals, food (and water), enchanting, crafting,
+lockpicking, tanking, healing, buffs, carries, bounties. The app as a whole keeps `services`.

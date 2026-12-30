@@ -9,13 +9,15 @@ Logs is a sword whose edge is a bar chart, Market a coin with a price chart cut 
 
 Staying: all services, portals, food and water, lockpicking, tanking (it was called protection), bounties, and buffs, which nobody has objected to.
 Dropped: quest help, guild charters and gathering. Dungeon runs became carries: forming a group isn't a service, being carried is.
-Crafting and enchanting must not look like blacksmithing, so no anvil and no weapon. Four options each for the five still open:
+Crafting and enchanting must not look like blacksmithing, so no anvil and no weapon. Four options each for the five that were open:
 
 ![Services, round 2](services-2.png)
 
+Picked: summons D, crafting D, enchanting C, healing A, carries C. Those and the ones that stay are in `../svg` and `../tiles` as `service-*`; what is left here was not picked.
+
 ## Services, round 1
 
-One for each kind of service, waiting for a choice. The sign and the anvil are the ones from `../svg`; the drawings of the others are the `service-*.svg` files here. Only summons, food and water work in the app so far.
+One for each kind of service. The sign and the anvil are the ones from `../svg`. Only summons, food and water work in the app so far.
 
 ![Services](services.png)
 
