@@ -31,11 +31,12 @@ Start with [DEVELOPERS.md](DEVELOPERS.md), or copy [Errands](examples/WoWMobile_
 |---|---|
 | **[Market](https://github.com/boyaloxer/wow-mobile-market)** | Auction house prices, charts and a watchlist |
 | **[Logs](https://github.com/boyaloxer/wow-mobile-logs)** | Warcraft Logs: rankings, parses and every fight |
+| **[Blue Posts](https://github.com/boyaloxer/wow-mobile-blue-posts)** | What Blizzard writes about WoW Forever: hotfixes, news and replies |
 | **[Custom Art](https://github.com/boyaloxer/wow-mobile-custom-art)** | Your own backgrounds, frames, fonts and buttons |
 
-Real prices, logs and your own pictures come through the
+Real prices, logs, blue posts and your own pictures come through the
 [Charging Dock (WoW Mobile Companion App)](https://github.com/boyaloxer/wow-mobile-charging-dock), a small program for Windows and Mac.
-[Download the latest release](https://github.com/boyaloxer/wow-mobile-charging-dock/releases/latest) (tried on a Mac with Market; Logs and Custom Art not yet).
+[Download the latest release](https://github.com/boyaloxer/wow-mobile-charging-dock/releases/latest) (tried on a Mac with Market; the other apps not yet).
 
 Made an app? Open an issue and it can go on this list.
 
