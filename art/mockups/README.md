@@ -7,12 +7,12 @@ Logs is a sword whose edge is a bar chart, Market a coin with a price chart cut 
 
 ## Companion
 
-One more service: somebody to play with, for a while. Icons A mugs, B fire, C seat, D five. C is in use for now (`../svg/service-companion.svg`). Under them four pages that don't exist yet:
+One more service: somebody to play with, for a while. Icons A mugs, B fire, C seat, D five. C was in use at first. Under them four pages that don't exist yet:
 finding somebody, asking, the time running, and offering yourself. The players in it are made up.
 
 ![Companion](companion.png)
 
-Holding hands instead: E pair, F sun, G hands.
+Holding hands instead: E pair, F sun, G hands. Picked: E, now `../svg/service-companion.svg`.
 
 ![Holding hands](companion-hands.png)
 
