@@ -505,11 +505,170 @@ function UI.Scroll(parent)
 	-- a small heading over what follows
 	function s:Heading(text) return self:Add(P.Text(body, text, { size = 13, weight = "medium", color = "sub" }), 20, 20) end
 	function s:Paragraph(text) return self:Add(P.Text(body, text, { size = 13, color = "sub", width = UI.Wide(body) - 8, lines = 12 }), 8, 20) end
+	-- the small print at the end of a page
+	function s:Note(text) return self:Add(P.Text(body, text, { size = 11, color = "faint", width = UI.Wide(body) - 8, justify = "CENTER", lines = 6 }), 18, 20) end
 	return s
 end
 
--- UI.Group(parent, width): a card of rows. group:Row({ glyph, glyphColor, icon, title, sub, value, toggle = { get, set }, chevron, onClick })
--- Rows come back as frames with :Set({ title, sub, value }); hide one and call group:Layout().
+---------------------------------------------------------------------------
+-- Pictures and colors that mean something
+---------------------------------------------------------------------------
+-- UI.GameIcon("Name", "Another", ...) -> the file of the first of these icons that this game has; the last one is taken as it is
+function UI.GameIcon(...)
+	local there, n = rawget(_G, "GetFileIDFromPath"), select("#", ...)
+	for i = 1, n do
+		local file = "Interface\\Icons\\" .. (select(i, ...))
+		if i == n then return file end
+		local ok, id = pcall(there or error, file)
+		if ok and id then return file end
+	end
+end
+-- the classes, by their English names: their color, and a picture
+local CLASS = {
+	Warrior = { .78, .61, .43, "ClassIcon_Warrior", "Ability_Warrior_SavageBlow" }, Paladin = { .96, .55, .73, "ClassIcon_Paladin", "Spell_Holy_DevotionAura" },
+	Hunter = { .67, .83, .45, "ClassIcon_Hunter", "Ability_Marksmanship" }, Rogue = { 1, .96, .41, "ClassIcon_Rogue", "Ability_BackStab" },
+	Priest = { 1, 1, 1, "ClassIcon_Priest", "Spell_Holy_WordFortitude" }, Shaman = { .15, .5, 1, "ClassIcon_Shaman", "Spell_Nature_Lightning" },
+	Mage = { .25, .78, .92, "ClassIcon_Mage", "Spell_Holy_MagicalSentry" }, Warlock = { .55, .55, .95, "ClassIcon_Warlock", "Spell_Shadow_DeathCoil" },
+	Druid = { 1, .49, .04, "ClassIcon_Druid", "Ability_Racial_BearForm" },
+}
+function UI.ClassColor(name) -- darker where the page is light. What is no class: "text"
+	local c = CLASS[name]
+	if not c then return "text" end
+	local k = P.Rgba("bg") > .5 and .42 or 1
+	return { c[1] * k, c[2] * k, c[3] * k }
+end
+function UI.ClassIcon(name) local c = CLASS[name] return c and UI.GameIcon(c[4], c[5]) end
+local function face(t, file) -- without the border the game's icons have
+	t:SetTexture(file)
+	t:SetTexCoord(.07, .93, .07, .93)
+end
+-- one of the game's icons with round corners and a glass edge: UI.Icon with its file. icon:SetFile(file) shows another
+function UI.Picture(parent, size, file)
+	local t = UI.Icon(parent, size)
+	t.SetFile = face
+	if file then face(t, file) end
+	return t
+end
+-- a glyph on a small tile, as in the rows of a group
+function UI.Tile(parent, size, glyph, colour)
+	local tile = CreateFrame("Frame", nil, parent)
+	tile:SetSize(size, size)
+	P.Round(tile, size * .3, P.IsGlass() and "raised" or colour or "accent")
+	tile.glyph = P.Glyph(tile, glyph, math.floor(size * .6), P.IsGlass() and "accent" or "white")
+	tile.glyph:SetPoint("CENTER")
+	function tile:SetGlyph(name) P.SetGlyph(self.glyph, name) end
+	return tile
+end
+
+-- UI.Steps(parent, width, { "Asked", "Invited", ... }): how far something is. :Set(k) the step it is at; :Set(k, true) that one is done too
+function UI.Steps(parent, width, names)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetSize(width, 34)
+	local dots, each = {}, width / #names
+	for i, name in ipairs(names) do
+		local d = CreateFrame("Frame", nil, f)
+		d:SetSize(16, 16)
+		d:SetPoint("CENTER", f, "TOPLEFT", (i - .5) * each, -8)
+		if i > 1 then
+			d.line = P.Fill(f, "faint", nil, "BORDER")
+			d.line:SetHeight(2)
+			d.line:SetPoint("LEFT", dots[i - 1], "RIGHT", 4, 0)
+			d.line:SetPoint("RIGHT", d, "LEFT", -4, 0)
+		end
+		d.off, d.on = P.Circle(d, 8, "faint"), P.Circle(d, 16, "up")
+		d.off:SetPoint("CENTER") d.on:SetPoint("CENTER")
+		d.now = P.Circle(d, 6, "bg", "OVERLAY")
+		d.now:SetPoint("CENTER")
+		d.check = P.Glyph(d, "check", 11, "bg")
+		d.check:SetPoint("CENTER")
+		d.word = P.Text(f, name, { size = 11, weight = "medium", color = "faint", justify = "CENTER", width = each })
+		d.word:SetPoint("TOP", d, "BOTTOM", 0, -5)
+		dots[i] = d
+	end
+	function f:Set(k, done)
+		for i, d in ipairs(dots) do
+			local reached, past = i <= k, i < k or done and i == k or false
+			d.on:SetShown(reached) d.off:SetShown(not reached) d.check:SetShown(past) d.now:SetShown(reached and not past)
+			P.Paint(d.word, "SetTextColor", i == k and "text" or reached and "sub" or "faint")
+			if d.line then P.Paint(d.line, "SetVertexColor", reached and "up" or "faint", reached and 1 or .5) end
+		end
+	end
+	f:Set(1)
+	return f
+end
+
+-- UI.Meter(parent, width, most): so many of so many, as a row of small bars. :Set(n)
+function UI.Meter(parent, width, most, high)
+	local f, gap = CreateFrame("Frame", nil, parent), 4
+	high = high or 8
+	f:SetSize(width, high)
+	for i = 1, most do
+		local b = CreateFrame("Frame", nil, f)
+		b:SetSize((width - gap * (most - 1)) / most, high)
+		b:SetPoint("LEFT", f, "LEFT", (i - 1) * ((width - gap * (most - 1)) / most + gap), 0)
+		P.Round(b, high / 2, "faint", .4)
+		b.on = CreateFrame("Frame", nil, b)
+		b.on:SetAllPoints(b)
+		P.Round(b.on, high / 2, "up")
+		f[i] = b
+	end
+	function f:Set(n) for i = 1, most do self[i].on:SetShown(i <= n) end end
+	return f
+end
+
+-- UI.Empty(parent, width, icon): what a page says while it has nothing to show. icon: a game icon's file, or what AppIcon takes. :Say(title, text)
+function UI.Empty(parent, width, icon)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetSize(width, 170)
+	if type(icon) == "table" then
+		f.icon = P.AppIcon(f, 60)
+		f.icon:SetApp(icon)
+	else
+		f.icon = UI.Picture(f, 56, icon)
+	end
+	f.icon:SetPoint("TOP", f, "TOP", 0, -20)
+	f.title = P.Text(f, "", { size = 17, weight = "bold", justify = "CENTER", width = width - 24, lines = 2 })
+	f.title:SetPoint("TOP", f, "TOP", 0, -94)
+	f.text = P.Text(f, "", { size = 13, color = "sub", justify = "CENTER", width = width - 48, lines = 6 })
+	f.text:SetPoint("TOP", f.title, "BOTTOM", 0, -6)
+	function f:Say(title, text)
+		self.title:SetText(title)
+		self.text:SetText(text or "")
+		self:SetHeight(94 + self.title:GetStringHeight() + 6 + (text and self.text:GetStringHeight() or 0) + 12)
+	end
+	return f
+end
+
+-- UI.Lines(parent, width, most): a log that is easy to read, with the time in front. :Fill({ { "17:26", text }, ... })
+function UI.Lines(parent, width, most)
+	local f, rows = CreateFrame("Frame", nil, parent), {}
+	f:SetSize(width, 1)
+	P.Round(f, P.IsGlass() and 20 or 14, "surface")
+	function f:Fill(list)
+		local y = 14
+		for i = 1, math.max(math.min(#list, most), #rows) do
+			local r, l = rows[i], i <= most and list[i] or nil
+			if not r then
+				r = { P.Text(f, "", { size = 11, color = "faint", width = 40 }), P.Text(f, "", { size = 12, width = width - 72, lines = 8 }) }
+				rows[i] = r
+			end
+			r[1]:SetShown(l ~= nil) r[2]:SetShown(l ~= nil)
+			if l then
+				r[1]:SetText(l[1]) r[2]:SetText(l[2])
+				r[1]:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -y)
+				r[2]:SetPoint("TOPLEFT", f, "TOPLEFT", 56, -y)
+				y = y + r[2]:GetStringHeight() + 8
+			end
+		end
+		f:SetHeight(y + 6)
+		f:SetShown(#list > 0)
+	end
+	return f
+end
+
+-- UI.Group(parent, width): a card of rows. group:Row({ glyph, glyphColor, icon, picture, title, sub, value, strong, big, toggle = { get, set }, chevron, onClick })
+-- picture: the file of one of the game's icons. strong: the value is what counts in this list, like a price. big: a taller row, for the few things a page is about.
+-- Rows come back as frames with :Set({ title, sub, value, picture }); hide one and call group:Layout().
 function UI.Group(parent, width)
 	local g = CreateFrame("Frame", nil, parent)
 	g:SetSize(width or UI.Wide(parent), 1)
@@ -529,21 +688,22 @@ function UI.Group(parent, width)
 	function g:Row(o)
 		local r = CreateFrame(o.onClick and "Button" or "Frame", nil, self)
 		local w = self:GetWidth()
-		r:SetSize(w, P.IsGlass() and (o.height and o.height + 4 or o.sub and 62 or 54) or o.height or (o.sub and 58 or 50))
+		r:SetSize(w, P.IsGlass() and (o.height and o.height + 4 or o.big and 80 or o.picture and 64 or o.sub and 62 or 54) or o.height or (o.big and 76 or o.picture and 62 or o.sub and 58 or 50))
 		r.line = P.Fill(r, "line", nil, "BORDER")
 		r.line:SetHeight(1)
 		local x = 16
 		if o.icon then
-			r.icon = P.AppIcon(r, 34)
+			r.icon = P.AppIcon(r, o.big and 50 or 34)
 			r.icon:SetApp(o.icon)
-			r.icon:SetPoint("LEFT", r, "LEFT", 12, 0)
-			x = 58
+			r.icon:SetPoint("LEFT", r, "LEFT", o.big and 14 or 12, 0)
+			x = o.big and 78 or 58
+		elseif o.picture then
+			r.picture = UI.Picture(r, 38, o.picture)
+			r.picture:SetPoint("LEFT", r, "LEFT", 13, 0)
+			x = 63
 		elseif o.glyph then
-			local tile = CreateFrame("Frame", nil, r)
-			tile:SetSize(30, 30)
-			tile:SetPoint("LEFT", r, "LEFT", 12, 0)
-			if P.IsGlass() then P.Round(tile, 9, "raised") else P.Round(tile, 9, o.glyphColor or "accent") end
-			P.Glyph(tile, o.glyph, 18, P.IsGlass() and "accent" or "white"):SetPoint("CENTER")
+			r.tile = UI.Tile(r, 30, o.glyph, o.glyphColor)
+			r.tile:SetPoint("LEFT", r, "LEFT", 12, 0)
 			x = 54
 		end
 		r.line:SetPoint("TOPLEFT", r, "TOPLEFT", x, 0)
@@ -558,19 +718,20 @@ function UI.Group(parent, width)
 			right = 68
 		end
 		local hasValue = o.value ~= nil
-		r.title = P.Text(r, o.title, { size = 15, color = o.color, width = w - x - right - (hasValue and 100 or 0) })
+		r.title = P.Text(r, o.title, { size = o.big and 17 or 15, weight = o.big and "medium" or nil, color = o.color, width = w - x - right - (hasValue and 100 or 0) })
 		if hasValue then
-			r.value = P.Text(r, o.value, { size = 14, color = "sub", justify = "RIGHT", width = 96 })
+			r.value = P.Text(r, o.value, { size = o.strong and 15 or 14, weight = o.strong and "medium" or nil, color = o.strong and "text" or "sub", justify = "RIGHT", width = 96 })
 			r.value:SetPoint("RIGHT", r, "RIGHT", -right, 0)
 		end
 		if o.sub then
-			r.title:SetPoint("LEFT", r, "LEFT", x, 10)
-			r.sub = P.Text(r, o.sub, { size = 12, color = "sub", width = w - x - right })
-			r.sub:SetPoint("LEFT", r, "LEFT", x, -10)
+			r.title:SetPoint("LEFT", r, "LEFT", x, o.big and 11 or 10)
+			r.sub = P.Text(r, o.sub, { size = o.big and 13 or 12, color = "sub", width = w - x - right })
+			r.sub:SetPoint("LEFT", r, "LEFT", x, o.big and -12 or -10)
 		else
 			r.title:SetPoint("LEFT", r, "LEFT", x, 0)
 		end
 		function r:Set(n)
+			if n.picture and self.picture then self.picture:SetFile(n.picture) end
 			for k, v in pairs(n) do if self[k] and self[k].SetText then self[k]:SetText(v) end end
 			if self.toggle then self.toggle:Refresh() end
 		end

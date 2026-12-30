@@ -285,6 +285,19 @@ def glyphs():
          ("info", info), ("grid", grid), ("lock", lock), ("signal", signal), ("battery", battery), ("phone", phone), ("share", share), ("circle", st(lambda c: c.arc(12, 12, 9.2, 0, 7))), ("coin", lambda c: (c.arc(12, 12, 9, 0, 7), c.stroke(), c.arc(12, 12, 4.6, 0, 7), c.fill())), ("bag", lambda c: (rr(c, 4, 8.5, 16, 12, 3.4), c.fill(), c.arc(12, 8.5, 4, P, 0), c.stroke())), ("shield", lambda c: (c.move_to(12, 2.6), c.line_to(20, 5.6), c.curve_to(20.4, 13, 17.6, 18.4, 12, 21.4), c.curve_to(6.4, 18.4, 3.6, 13, 4, 5.6), c.close_path(), c.fill())), ("star", lambda c: ([(c.line_to if i else c.move_to)(12+(9.6 if i % 2 == 0 else 4.2)*math.sin(i*P/5), 12.6-(9.6 if i % 2 == 0 else 4.2)*math.cos(i*P/5)) for i in range(10)], c.close_path(), c.fill())), ("cloud", lambda c: (c.arc(8, 14.5, 4.6, 0, 7), c.fill(), c.arc(13.4, 11.4, 5.8, 0, 7), c.fill(), c.arc(17.6, 15.2, 3.9, 0, 7), c.fill(), rr(c, 7, 13, 12, 6.1, 3), c.fill())), ("dice", st(lambda c: (rr(c, 4, 4, 16, 16, 4), c.stroke(), [(c.arc(px, py, 1.35, 0, 7), c.fill()) for px, py in ((8.4, 8.4), (15.6, 8.4), (12, 12), (8.4, 15.6), (15.6, 15.6))]))), ("list", st(lambda c: [line(c, (9, y), (20, y)) or line(c, (4, y), (4.4, y)) for y in (6, 12, 18)])), ("text", st(lambda c: (line(c, (5, 7.5), (5, 5), (19, 5), (19, 7.5)), line(c, (12, 5), (12, 19)), line(c, (9, 19), (15, 19)))))]
     G += [("person", lambda c: (c.arc(12, 7.6, 4.3, 0, 7), c.fill(), c.move_to(3.8, 20.6), c.curve_to(3.8, 15.6, 7.2, 13.7, 12, 13.7), c.curve_to(16.8, 13.7, 20.2, 15.6, 20.2, 20.6), c.close_path(), c.fill())),
           ("minus", st(lambda c: line(c, (5, 12), (19, 12))))]
+    def wrench(c): # a round head with a slot cut out of it, on a thick handle
+        c.translate(12, 12); c.rotate(P/4); c.arc(0, -6, 5.6, 0, 7); c.fill(); rr(c, -2.3, -4, 4.6, 16, 2.3); c.fill()
+        c.set_operator(cairo.OPERATOR_CLEAR); c.rectangle(-1.9, -14, 3.8, 9.2); c.fill(); c.arc(0, -5.4, 1.9, 0, P); c.fill()
+    def news(c): # a folded newspaper: a big headline, and lines
+        c.set_fill_rule(cairo.FILL_RULE_EVEN_ODD); rr(c, 2.4, 4, 19.2, 16, 2.8)
+        for x, y, w, h in ((5.6, 7.4, 12.8, 2.5), (5.6, 12.4, 5.2, 4.4), (13, 12.4, 5.4, 1.5), (13, 15.3, 5.4, 1.5)): c.new_sub_path(); rr(c, x, y, w, h, .6)
+        c.fill()
+    def chat(c): rr(c, 2.4, 3.8, 19.2, 13.6, 5); c.fill(); c.move_to(6.4, 15); c.line_to(6, 21.4); c.line_to(13, 16.6); c.close_path(); c.fill()
+    def clock(c): c.arc(12, 12, 8.8, 0, 7); c.stroke(); line(c, (12, 7), (12, 12), (15.4, 14)); c.stroke()
+    def layers(c): # sheets over each other
+        line(c, (12, 3.2), (21, 8), (12, 12.8), (3, 8)); c.close_path(); c.fill_preserve(); c.stroke()
+        for y in (12.2, 16.4): line(c, (3, y), (12, y+4.8), (21, y)); c.stroke()
+    G += [("wrench", wrench), ("news", news), ("chat", chat), ("clock", clock), ("layers", layers)]
     s, c = surf(512, 512)
     for i, (n, f) in enumerate(G):
         c.save(); c.translate(i % 8*64+4, i//8*64+4); c.scale(56/24, 56/24); c.rectangle(-1, -1, 26, 26); c.clip(); c.push_group()

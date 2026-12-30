@@ -79,7 +79,8 @@ end)
 ---------------------------------------------------------------------------
 P.GLYPHS = {}
 for i, n in ipairs({ "back", "chevron", "close", "check", "plus", "gear", "camera", "bell", "moon", "sun", "flip", "timer", "palette", "image",
-	"sound", "trash", "info", "grid", "lock", "signal", "battery", "phone", "share", "circle", "coin", "bag", "shield", "star", "cloud", "dice", "list", "text", "person", "minus" }) do
+	"sound", "trash", "info", "grid", "lock", "signal", "battery", "phone", "share", "circle", "coin", "bag", "shield", "star", "cloud", "dice", "list", "text", "person", "minus",
+	"wrench", "news", "chat", "clock", "layers" }) do
 	local x, y = (i - 1) % 8 / 8, math.floor((i - 1) / 8) / 8
 	P.GLYPHS[n] = { x, x + 1 / 8, y, y + 1 / 8 }
 end

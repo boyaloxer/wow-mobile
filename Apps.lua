@@ -181,6 +181,10 @@ local function buildRoot(app)
 			b:SetFrameLevel(bar:GetFrameLevel() + 6)
 			b.n, b.x, b.w = i, 6 + (i - 1) * w, w
 			b.g = P.Glyph(b, t.glyph or "grid", 22, "sub")
+			if t.mark then -- a white drawing of the app's own, as for its icon
+				b.g:SetTexture(P.MarkFile(t, 22))
+				b.g:SetTexCoord(0, 1, 0, 1)
+			end
 			b.g:SetPoint("TOP", b, "TOP", 0, -9)
 			b.l = P.Text(b, t.label, { size = 11, weight = "medium", color = "sub", justify = "CENTER" })
 			b.l:SetPoint("TOP", b, "TOP", 0, -34)

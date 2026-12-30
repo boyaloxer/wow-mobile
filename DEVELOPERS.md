@@ -180,7 +180,14 @@ Create it out of combat: in combat `SecureButton` returns nil and `"combat"`.
 | `Model(parent, width, height)` | A phone or tablet with the player's wallpaper on it. `:SetModel(id)` |
 | `Chosen(parent, size)` | The round mark on what is chosen among pictures. `:SetShown(on)` |
 | `Window(name, width, height)` | The phone lying on its side, for what needs more room. Build on `window.screen`, which is `window.wide` by `window.high`. Dragging and Escape work by themselves |
-| `Group(parent, width)` | A card of rows. `:Row({ glyph, title, sub, value, toggle, chevron, onClick })`, `row:Set({ title, sub, value })`, `:Layout()` |
+| `Group(parent, width)` | A card of rows. `:Row({ glyph, icon, picture, title, sub, value, strong, big, toggle, chevron, onClick })`, `row:Set({ title, sub, value, picture })`, `:Layout()`. `icon`: as for `AppIcon`. `picture`: the file of one of the game's icons. `strong`: the value is what counts in the list, like a price. `big`: a taller row, for the few things a page is about |
+| `Picture(parent, size, file)` | One of the game's icons with round corners and a glass edge, without the border it has. `:SetFile(file)` |
+| `Tile(parent, size, glyph)` | A glyph on a small tile. `:SetGlyph(name)` |
+| `Steps(parent, width, { "Asked", "Invited", ... })` | How far something is. `:Set(step)`, `:Set(step, true)` when that one is done too |
+| `Meter(parent, width, most)` | So many of so many, as small bars. `:Set(n)` |
+| `Empty(parent, width, icon)` | What a page says while it has nothing to show. `:Say(title, text)` |
+| `Lines(parent, width, most)` | A log. `:Fill({ { "17:26", text }, ... })` |
+| `ClassColor(name)`, `ClassIcon(name)`, `GameIcon(name, another, ...)` | A class by its English name: its color in either theme, and its picture. The first of these game icons that exists |
 | `Glyph(parent, name, size, color)`, `Box(parent, radius, color)` | |
 | `AppIcon(parent, size)` | a picture that looks like an app's icon in either style. `:SetApp({ icon, mark, marks })`, as in `RegisterApp` |
 | `Icon(parent, size)` | a texture for one of the game's icons, with round corners and a glass edge |
@@ -197,7 +204,12 @@ are glass by themselves. An app made with the kit and named colors needs nothing
 - What deletes something: `style = "danger"`. On glass that is clear glass with red words.
 - `UI.IsGlass()` says which style the player has, for the rare case that needs to know.
 - What is chosen: `UI.Ring(frame, radius)`, a line around it. A box in `accent` behind a card would show through.
-Glyphs: `back chevron close check plus gear camera bell moon sun flip timer palette image sound trash info grid lock signal battery phone share circle coin bag shield star list text person minus`.
+Glyphs: `back chevron close check plus gear camera bell moon sun flip timer palette image sound trash info grid lock signal battery phone share circle coin bag shield star list text person minus wrench news chat clock layers`.
+A tab can have a white drawing of your own instead: `{ screen, label, mark = file, marks = true }`.
+
+`Picture` to `GameIcon`, `scroll:Note(text)` (small print), `picture`, `strong` and `big` in rows and the last five glyphs need `WoWMobile:Supports(5)`.
+
+What makes a page look finished: a picture on every row of a list, one thing on it that is bigger than the rest, and color only where it means something (a class, up or down, what is chosen).
 
 ## When your app breaks
 

@@ -709,6 +709,11 @@ function Phone.Alert(o)
 	text:SetPoint("TOP", title, "BOTTOM", 0, -8)
 	local list = o.buttons or { { "OK", primary = true } }
 	local n = #list
+	if n > 2 and list[n].primary and not list[1].primary then -- under each other, what one mostly wants is on top and Close at the bottom
+		local turned = {}
+		for i = n, 1, -1 do turned[#turned + 1] = list[i] end
+		list = turned
+	end
 	for i, b in ipairs(list) do
 		local w = n == 2 and 126 or 260
 		local btn = P.UI.Button(box, { text = b[1], width = w, height = 42, style = b.danger and "danger" or b.primary and "primary" or "soft",

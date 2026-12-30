@@ -4,9 +4,9 @@
 -- P is private to the phone. WoWMobile is the one public global: the developer kit (DEVELOPERS.md).
 local ADDON, P = ...
 
-WoWMobile = { API_VERSION = 4, UI = {} }
+WoWMobile = { API_VERSION = 5, UI = {} }
 P.API, P.UI = WoWMobile, WoWMobile.UI
-P.VERSION = "3.0.0-alpha39"
+P.VERSION = "3.0.0-alpha40"
 P.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 
 ---------------------------------------------------------------------------

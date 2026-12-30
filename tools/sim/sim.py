@@ -6,6 +6,7 @@ from lupa import lua51
 from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.join(HERE, "..", "..")
 PLACES = {"WoWMobile": REPO, "WoWMobile_Errands": os.path.join(REPO, "examples", "WoWMobile_Errands")}
+if os.environ.get("WOWICONS"): PLACES["Interface"] = os.environ["WOWICONS"] # stand-ins for the game's own pictures: <folder>/Icons/<name>.tga
 FONTS = os.path.join(REPO, "Media", "fonts")
 @functools.lru_cache(None)
 def font(name, px): # a file as the game names it; the game's own fonts aren't here
