@@ -1,9 +1,15 @@
 # Icon mockups
 
-Ideas for the icons of two apps that are being made, not final. The ones that are picked move to `../svg` and `../tiles`; the rest stays here.
+Ideas for icons, not final. The ones that are picked move to `../svg` and `../tiles`; the rest stays here.
 
 Drawn by the rules in `../README.md`, and by one more that the best of the set follow: a thing from the game with the app's job hidden in it.
 Logs is a sword whose edge is a bar chart, Market a coin with a price chart cut through it.
+
+## Services
+
+One for each kind of service, waiting for a choice. The sign and the anvil are the ones from `../svg`; the drawings of the others are the `service-*.svg` files here. Only summons, food and water work in the app so far.
+
+![Services](services.png)
 
 ## Round 4
 
