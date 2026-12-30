@@ -5,7 +5,15 @@ Ideas for icons, not final. The ones that are picked move to `../svg` and `../ti
 Drawn by the rules in `../README.md`, and by one more that the best of the set follow: a thing from the game with the app's job hidden in it.
 Logs is a sword whose edge is a bar chart, Market a coin with a price chart cut through it.
 
-## Services
+## Services, round 2
+
+Staying: all services, portals, food and water, lockpicking, tanking (it was called protection), bounties, and buffs, which nobody has objected to.
+Dropped: quest help, guild charters and gathering. Dungeon runs became carries: forming a group isn't a service, being carried is.
+Crafting and enchanting must not look like blacksmithing, so no anvil and no weapon. Four options each for the five still open:
+
+![Services, round 2](services-2.png)
+
+## Services, round 1
 
 One for each kind of service, waiting for a choice. The sign and the anvil are the ones from `../svg`; the drawings of the others are the `service-*.svg` files here. Only summons, food and water work in the app so far.
 
