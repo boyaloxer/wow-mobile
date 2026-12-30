@@ -182,6 +182,7 @@ Create it out of combat: in combat `SecureButton` returns nil and `"combat"`.
 | `Window(name, width, height)` | The phone lying on its side, for what needs more room. Build on `window.screen`, which is `window.wide` by `window.high`. Dragging and Escape work by themselves |
 | `Group(parent, width)` | A card of rows. `:Row({ glyph, title, sub, value, toggle, chevron, onClick })`, `row:Set({ title, sub, value })`, `:Layout()` |
 | `Glyph(parent, name, size, color)`, `Box(parent, radius, color)` | |
+| `AppIcon(parent, size)` | a picture that looks like an app's icon in either style. `:SetApp({ icon, mark, marks })`, as in `RegisterApp` |
 | `Icon(parent, size)` | a texture for one of the game's icons, with round corners and a glass edge |
 | `Paint(object, method, color, alpha)`, `Color(name)` | |
 

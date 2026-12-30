@@ -35,6 +35,8 @@ function UI.Icon(parent, size)
 	t:SetSize(size, size)
 	return P.GlassPicture(parent, t, size)
 end
+-- A picture that looks like an app's icon in either style: icon:SetApp({ icon = file, mark = file, marks = true }), as in RegisterApp
+function UI.AppIcon(parent, size) return P.AppIcon(parent, size) end
 -- a line around something: what is chosen
 function UI.Ring(parent, radius, colour, alpha) return P.Outline(parent, radius or 14, colour or P.IsGlass() and "print" or "accent", alpha) end
 -- The mark on what is chosen among pictures: a small round check. It hides and shows with :SetShown
