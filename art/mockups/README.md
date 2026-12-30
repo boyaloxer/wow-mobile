@@ -5,6 +5,13 @@ Ideas for icons, not final. The ones that are picked move to `../svg` and `../ti
 Drawn by the rules in `../README.md`, and by one more that the best of the set follow: a thing from the game with the app's job hidden in it.
 Logs is a sword whose edge is a bar chart, Market a coin with a price chart cut through it.
 
+## Companion
+
+One more service: somebody to play with, for a while. Icons A mugs, B fire, C seat, D five, waiting for a choice, and four pages that don't exist yet:
+finding somebody, asking, the time running, and offering yourself. The players in it are made up.
+
+![Companion](companion.png)
+
 ## Services, round 2
 
 Staying: all services, portals, food and water, lockpicking, tanking (it was called protection), bounties, and buffs, which nobody has objected to.
