@@ -133,7 +133,7 @@ def corners():
 def marks(): # the drawing on an app's icon by itself, white
     from playwright.sync_api import sync_playwright
     to = {"settings": f"{OUT}/app/settings_mark", "generic": f"{OUT}/app/generic_mark", "camera": f"{OUT}/app/camera_mark", "errands": f"{ROOT}/examples/WoWMobile_Errands/mark"}
-    for a, d in (("market", "market"), ("logs", "logs"), ("customart", "custom-art")): to[a] = f"{ROOT}/../wow-mobile-{d}/mark"
+    for a, d in (("market", "market"), ("logs", "logs"), ("customart", "custom-art"), ("layers", "layers")): to[a] = f"{ROOT}/../wow-mobile-{d}/mark"
     with sync_playwright() as p:
         g = p.chromium.launch().new_page(viewport=dict(width=512, height=512))
         for n, f in to.items():
