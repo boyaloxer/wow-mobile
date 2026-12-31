@@ -20,7 +20,7 @@ function UI.IsGlass() return P.IsGlass() end -- which of the two styles the play
 -- how wide a thing is that fills the page it is on, with the usual 16 at each side
 function UI.Wide(parent) return P.PageWidth(P.OwnerOf(parent)) - 32 end
 function UI.Color(name, alpha) return P.Rgba(name, alpha) end
--- UI.Hair(texture or frame): one dot of the monitor high, for a line between two rows. SetHeight(1) loses some of them on a small phone
+-- UI.Hair(texture): makes it a line one dot of the monitor high, for between two rows. Hang it up by its TOPLEFT and TOPRIGHT, and paint it.
 function UI.Hair(what) return P.Hair(what) end
 function UI.Glyph(parent, name, size, colour) return P.Glyph(parent, name, size or 20, colour) end
 -- "sheet": for what lies over a page and has to hide it
@@ -566,6 +566,39 @@ function UI.Tile(parent, size, glyph, colour)
 	end
 	function tile:SetGlyph(name) P.SetGlyph(self.glyph, name) end
 	return tile
+end
+
+-- UI.Warning(parent, width, { title, text, button, onClick }): the one thing a page has to say before anything else. Amber on every wallpaper, so nobody
+-- takes it for one more card. It is as high as its words.
+function UI.Warning(parent, width, o)
+	local f = CreateFrame("Frame", nil, parent)
+	local DARK, AMBER = { .13, .08, .01 }, { .97, .7, .2 }
+	f:SetWidth(width)
+	local bg = P.Round(f, 20, AMBER)
+	if P.IsGlass() then P.Rim(bg, f, "card", 20) P.Shade(f, "card", 20) end
+	local sign = P.Circle(f, 34, DARK, "ARTWORK")
+	sign:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -16)
+	P.Glyph(f, "exclaim", 22, AMBER):SetPoint("CENTER", sign, "CENTER", 0, 0)
+	P.Text(f, "ATTENTION", { size = 12, weight = "bold", color = DARK }):SetPoint("TOPLEFT", f, "TOPLEFT", 62, -15)
+	f.title = P.Text(f, o.title, { size = 18, weight = "bold", color = DARK, width = width - 78, lines = 2 })
+	f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 62, -31)
+	local y = math.max(62, 31 + f.title:GetStringHeight() + 10)
+	f.text = P.Text(f, o.text, { size = 14, color = DARK, width = width - 32, lines = 8 })
+	f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -y)
+	y = y + f.text:GetStringHeight() + 16
+	if o.button then
+		local b = CreateFrame("Button", nil, f)
+		b:SetSize(width - 32, 44)
+		b:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -y + 2)
+		P.Round(b, 22, DARK)
+		b.label = P.Text(b, o.button, { size = 15, weight = "medium", color = { 1, .93, .8 }, justify = "CENTER" })
+		b.label:SetPoint("CENTER")
+		press(b, o.onClick)
+		f.button = b
+		y = y + 58
+	end
+	f:SetHeight(y)
+	return f
 end
 
 -- Glass for what lies on the game's own screen, not on the phone: it is dark, and the world shows through. kind: "card", or "small" for a low one

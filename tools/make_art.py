@@ -32,6 +32,7 @@ def squircle(c, x, y, s, n=5.0):
 
 # --- shapes -----------------------------------------------------------------
 def shapes():
+    line = np.zeros((8, 8, 4), np.uint8); line[..., :3] = 255; line[1, :, 3] = 255; save(Image.fromarray(line, "RGBA"), "hair") # a line between rows (P.Hair)
     s, c = surf(128, 128); rr(c, 0, 0, 128, 128, 48); c.set_source_rgb(1, 1, 1); c.fill(); save(toim(s), "round")
     s, c = surf(128, 128); rr(c, 2, 2, 124, 124, 46); c.set_source_rgb(1, 1, 1); c.set_line_width(3); c.stroke(); save(toim(s), "round_line")
     s, c = surf(128, 128); squircle(c, 1, 1, 126); c.set_source_rgb(1, 1, 1); c.fill(); save(toim(s), "squircle")
