@@ -220,5 +220,5 @@ s.do("""B=WoWMobile:RegisterApp({id='kit',name='Kit'}) B:SetTabs({{screen='main'
 check(s, "a long word on a tab has room, and all of them fit the bar", "not P.IsGlass() or (function() local o,all=B.root.order,0 for _,b in ipairs(o) do all=all+b.w if b.l:GetStringWidth()+8>b.w then return false end end return o[1].w>o[2].w and math.abs(all-(P.W-40))<1 and math.abs(B.root.bar.drop:GetWidth()-o[1].w)<.1 end)()")
 s.do("SIM.click(K1)"); check(s, "a box to tick", "V==true and K1.mark:IsShown()"); s.do("SIM.click(K1)"); check(s, "and to untick", "V==false and not K1.mark:IsShown()")
 check(s, "a window beside the phone, with its screen inside its edge", "K4:IsVisible() and K4.screen:GetWidth()==576 and K4:GetWidth()==600")
-s.do("P.Set('style',P.IsGlass() and 'classic' or 'glass') SIM.go(.3)"); check(s, "the button at the minimap follows the style", "WoWMobileMinimapButton.glass:IsShown()==P.IsGlass() and WoWMobileMinimapButton.icon:IsShown()==not P.IsGlass()")
+s.do("P.Set('style',P.IsGlass() and 'classic' or 'glass') SIM.go(.3)"); check(s, "the button at the minimap shows our icon in either style", "WoWMobileMinimapButton.icon:IsVisible()")
 check(s, "every picture and font exists"); assert not CUT or not OUT, f"words cut off: {CUT}"; print(done, "checks passed")

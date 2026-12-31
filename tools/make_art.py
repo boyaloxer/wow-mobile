@@ -150,9 +150,8 @@ def handsets():
     s, c = surf(128, 128); homebutton(c, 64, 64, 62); save(toim(s), "model/homebutton")
     s, c = surf(16, 64); rr(c, 0, 0, 16, 64, 5); c.set_source(lin(0, 0, 16, 0, [(0, "#55575c"), (.35, "#e2e4e8"), (.7, "#a2a4a9"), (1, "#66686d")])); c.fill(); save(toim(s), "sidekey")
     s, c = surf(W, H); c.scale(W/360, H/760); rr(c, 0, 0, 360, 760, 45); c.set_source_rgb(1, 1, 1); c.fill(); save(toim(s), "model/halo_mask")
-    # the button at the minimap: round, with a metal rim like the game's own
-    s, c = surf(64, 64); c.arc(32, 32, 31, 0, 7); c.set_source(lin(0, 0, 0, 64, [(0, "#e6e8ec"), (.5, "#8b8e97"), (1, "#4c4e56")])); c.fill(); c.arc(32, 32, 27.5, 0, 7); c.set_source_rgb(*hexc("#15161b")); c.fill()
-    c.arc(32, 32, 26, 0, 7); c.set_source(lin(0, 6, 0, 58, [(0, "#8576ff"), (1, "#4a37c9")])); c.fill(); rr(c, 23, 15, 18, 34, 4.5); c.set_line_width(3.6); c.set_source_rgb(1, 1, 1); c.stroke(); c.move_to(29.5, 43); c.line_to(34.5, 43); c.set_line_width(2.6); c.set_line_cap(1); c.stroke(); save(toim(s), "minimap")
+    # the button at the minimap: our icon, already in half the size, since the game shrinks badly
+    save(Image.open(os.path.join(OUT, "icon.tga")).convert("RGBA").resize((64, 64), Image.BOX), "minimap")
 
 # --- wallpapers: 360x760 baked with the screen's round corners --------------------------------
 W, H = 512, 1024
