@@ -42,6 +42,7 @@ app:AddScreen("main", {
 | `version`, `author` | Shown in Settings. |
 | `start` | The first screen. `"main"` if left out. |
 | `onInit(app)` | Once per session, when saved data is ready. Register events and messages here. It runs again if the player switches the app off and on, or reopens it after it broke. |
+| `early` | `true` for an app that changes the game's own screen: its `onInit` then runs at `PLAYER_LOGIN`, while the loading screen is still there. The others start with the first picture of the world. |
 | `launch(app)` | For an app with a view of its own outside the phone, like Camera: called when its icon is clicked, in place of opening a screen. |
 | `tablet` | `true` when your pages lay themselves out by `body:GetWidth()`. On a tablet they then get its whole width (570). Without it your app has a phone's 360 there, in the middle. |
 | `onStop(app)` | The app is being switched off or closed after errors. Undo what you changed outside your screens. |

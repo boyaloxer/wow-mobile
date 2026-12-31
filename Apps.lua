@@ -25,7 +25,7 @@ function API:RegisterApp(o)
 	if type(o.name) ~= "string" or o.name == "" then error("RegisterApp: name is missing", 2) end
 	if P.apps[o.id] then error("RegisterApp: an app with the id '" .. o.id .. "' is already installed", 2) end
 	local app = setmetatable({ id = o.id, name = o.name, icon = o.icon or P.MEDIA .. "app\\generic", mark = o.mark or not o.icon and P.MEDIA .. "app\\generic_mark" or nil, marks = o.marks or not o.icon and not o.mark, color = type(o.color) == "table" and o.color or { .3, .36, .46 },
-		version = tostring(o.version or "1.0"), author = o.author, start = o.start or "main", immersive = o.immersive, system = o.system, tablet = o.tablet or o.system,
+		version = tostring(o.version or "1.0"), author = o.author, start = o.start or "main", immersive = o.immersive, early = o.early, system = o.system, tablet = o.tablet or o.system,
 		launch = o.launch, onStop = o.onStop, onInit = o.onInit, onOpen = o.onOpen, onClose = o.onClose,
 		defs = {}, screens = {}, stack = {}, events = {}, handlers = {}, faults = {}, epoch = 0, badge = 0 }, App)
 	P.apps[o.id] = app
@@ -56,6 +56,9 @@ P.Watch("DB", function()
 	-- the phone's own apps registered before the saved data was there
 	P.After(0, function() for _, app in ipairs(P.order) do P.Boot(app) end end)
 end)
+
+-- early = true: started before the world is on the screen, for an app that changes what the player sees there. The others wait for the first picture
+P.On("PLAYER_LOGIN", function() for _, app in ipairs(P.order) do if app.early then P.Boot(app) end end end)
 
 -- Forgets an app's frames; they are built again when it opens. (Frames can't be deleted in WoW: the old ones stay hidden.)
 function P.Unbuild(app)

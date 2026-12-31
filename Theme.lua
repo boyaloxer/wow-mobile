@@ -281,8 +281,8 @@ function P.Rewrite(one)
 	if one then return anew(one) end
 	for fs in pairs(texts) do anew(fs) end
 end
--- and the fonts are asked for as early as can be
-P.On("PLAYER_LOGIN", function()
+-- and the fonts are asked for as early as can be: as soon as it is known which one the player chose
+P.Watch("DB", function()
 	local f = CreateFrame("Frame")
 	for _, w in ipairs({ "regular", "medium", "bold" }) do
 		for _, size in ipairs({ 11, 14, 16 }) do
