@@ -124,20 +124,22 @@ function P.PlaceButtons()
 	side:SetShown(b.side.look ~= "off")
 	side:ClearAllPoints()
 	side.tex:SetAlpha(b.side.look == "clear" and 0 or 1)
+	side.tex:SetTexture(P.MEDIA .. P.Fine(b.side.x and "sidekey" or "model\\key_side")) -- on the frame all of it is seen, at its edge only what stands out
 	if b.side.x then
 		side:SetFrameLevel(shell:GetFrameLevel() + 4)
 		side:SetSize(9 * b.side.size, 84 * b.side.size)
 		side:SetPoint("CENTER", shell, "TOPLEFT", b.side.x * w, -b.side.y * h)
 	else
 		side:SetFrameLevel(Phone.win:GetFrameLevel())
-		side:SetSize(6, 84 * b.side.size)
-		side:SetPoint("TOPRIGHT", shell, "TOPRIGHT", 2.6, -210)
+		side:SetSize(8, 84 * b.side.size)
+		side:SetPoint("TOPRIGHT", shell, "TOPRIGHT", 3.4, -210)
 	end
 	home:SetShown(b.home.look ~= "off")
 	ph.home:SetShown(b.home.look == "off") -- the bar on the screen, when the frame has no button
 	home:ClearAllPoints()
 	home:SetSize(58 * b.home.size, 58 * b.home.size)
 	home.tex:SetAlpha(b.home.look == "clear" and 0 or 1)
+	home.ring:SetAlpha(b.home.look == "clear" and 0 or 1)
 	if b.home.x then home:SetPoint("CENTER", shell, "TOPLEFT", b.home.x * w, -b.home.y * h)
 	else home:SetPoint("CENTER", shell, "BOTTOM", 0, m.inset[4] / 2) end
 	if ph.handles then for _, k in ipairs({ "side", "home" }) do ph.handles[k]:SetShown(ph.handles.on and b[k].look ~= "off") end end

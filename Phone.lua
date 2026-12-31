@@ -7,15 +7,16 @@ P.Phone = Phone
 -- The handsets. inset: left, top, right, bottom, from the outline to the screen. px: the corner cell of its pictures (tools/make_art.py).
 -- corner: how round what fills the glass must be; where the front covers the screen's corners it hardly matters.
 -- w, h: the size of the screen, where it isn't a phone's 360 x 760.
+-- round: its outer corners. rim: how wide its metal is. gloss: how much of the lamp shows in its front (LOOK in tools/make_frames.py has the same numbers).
 -- camera: what is cut out of the screen: "pill", "hole", or nothing when it sits in the front above it.
 P.MODELS = {
-	halo = { name = "Halo", inset = { 12, 12, 12, 12 }, px = 64, corner = 40, camera = "pill" },
-	slate = { name = "Slate", inset = { 10, 10, 10, 10 }, px = 64, corner = 12, camera = "hole" },
-	classic = { name = "Classic", inset = { 14, 70, 14, 88 }, px = 100, corner = 4, button = true },
-	clear = { name = "Clear", inset = { 20, 58, 20, 62 }, px = 90, corner = 6, inside = true },
-	tank = { name = "Tank", inset = { 25, 25, 25, 25 }, px = 64, corner = 8, camera = "hole" },
-	canvas = { name = "Canvas", tablet = true, w = 570, h = 760, inset = { 24, 24, 24, 24 }, px = 64, corner = 12 },
-	folio = { name = "Folio", tablet = true, w = 570, h = 760, inset = { 24, 58, 24, 84 }, px = 100, corner = 4, button = true },
+	halo = { name = "Halo", round = 56, rim = 5.4, gloss = .55, inset = { 12, 12, 12, 12 }, px = 64, corner = 40, camera = "pill" },
+	slate = { name = "Slate", round = 34, rim = 4.6, gloss = .55, inset = { 10, 10, 10, 10 }, px = 64, corner = 12, camera = "hole" },
+	classic = { name = "Classic", round = 52, rim = 5.6, gloss = 1, inset = { 14, 70, 14, 88 }, px = 100, corner = 4, button = true },
+	clear = { name = "Clear", round = 46, inset = { 20, 58, 20, 62 }, px = 90, corner = 6, inside = true },
+	tank = { name = "Tank", round = 44, rim = 15, gloss = .6, inset = { 25, 25, 25, 25 }, px = 64, corner = 8, camera = "hole" },
+	canvas = { name = "Canvas", round = 44, rim = 5.2, gloss = .9, tablet = true, w = 570, h = 760, inset = { 24, 24, 24, 24 }, px = 64, corner = 12 },
+	folio = { name = "Folio", round = 46, rim = 5.6, gloss = 1, tablet = true, w = 570, h = 760, inset = { 24, 58, 24, 84 }, px = 100, corner = 4, button = true },
 }
 P.MODEL_ORDER = { "halo", "slate", "classic", "tank", "clear", "canvas", "folio" }
 P.FINISHES = { graphite = { .56, .58, .64 }, silver = { 1, 1, 1 }, gold = { 1, .82, .5 }, rose = { 1, .7, .7 }, blue = { .5, .68, 1 }, green = { .52, .82, .64 }, grape = { .68, .46, 1 } }
@@ -169,13 +170,19 @@ local function build()
 	local shell = CreateFrame("Frame", nil, win)
 	ph.shell = shell
 	shell:SetFrameLevel(win:GetFrameLevel() + LEVEL.bezel)
-	ph.shadow = P.Shadow(win, 30, .7, shell)
+	-- The shadow it stands in: close and dark at its edge, and a wide soft one that falls away from the lamp above on the left
+	local falls = CreateFrame("Frame", nil, win)
+	falls:SetPoint("TOPLEFT", shell, "TOPLEFT", 12, -24)
+	falls:SetPoint("BOTTOMRIGHT", shell, "BOTTOMRIGHT", 12, -20)
+	local shadows = { P.Nine(win, "model\\shadow_far", 100 / 256, 100, "BACKGROUND", -8, 40, falls), P.Nine(win, "model\\shadow_near", 100 / 256, 100, "BACKGROUND", -7, 40, shell) }
+	function shadows:Fit(round) for _, s in ipairs(self) do s.out = 40 * round / 50 s:SetRadius(2 * round) end end -- their corners are the model's
+	ph.shadow = { SetAlpha = function(_, a) shadows[1]:SetColor("black", .62 * a) shadows[2]:SetColor("black", .7 * a) end, SetShown = function(_, on) for _, s in ipairs(shadows) do s:SetShown(on) end end, Fit = function(_, round) shadows:Fit(round) end }
 	for _, k in ipairs({ { "LEFT", 150, 28 }, { "LEFT", 200, 56 }, { "LEFT", 266, 56 }, { "RIGHT", 210, 84 } }) do
 		local key = CreateFrame(k[1] == "RIGHT" and "Button" or "Frame", nil, win)
 		key:SetFrameLevel(win:GetFrameLevel())
-		key:SetSize(6, k[3])
-		key:SetPoint("TOP" .. k[1], shell, "TOP" .. k[1], k[1] == "LEFT" and -2.6 or 2.6, -k[2])
-		key.tex = P.Tex(key, "sidekey", "BACKGROUND", -6)
+		key:SetSize(8, k[3])
+		key:SetPoint("TOP" .. k[1], shell, "TOP" .. k[1], k[1] == "LEFT" and -3.4 or 3.4, -k[2])
+		key.tex = P.Tex(key, "model\\key_" .. (k[1] == "RIGHT" and "side" or k[3] < 40 and "short" or "long"), "BACKGROUND", -6)
 		key.tex:SetAllPoints(key)
 		ph.keys = ph.keys or {}
 		ph.keys[#ph.keys + 1] = key.tex
@@ -245,17 +252,21 @@ local function build()
 	button:SetSize(58, 58)
 	button.tex = P.Tex(button, "model\\homebutton", "OVERLAY")
 	button.tex:SetAllPoints(button)
+	button.ring = P.Tex(button, "model\\homering", "OVERLAY", 1) -- of the frame's metal
+	button.ring:SetAllPoints(button)
 	P.Press(button, goHome)
 	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	tip(button, "Home button", "Click: home, then put the phone away.\nRight-click: recent apps.")
 	button.ear = CreateFrame("Frame", nil, shell)
-	button.ear:SetSize(64, 7)
+	button.ear:SetSize(64, 8)
 	button.ear:SetPoint("CENTER", shell, "TOP", 0, -37)
-	P.Round(button.ear, 3.5, { .2, .21, .24 })
-	button.eye = P.Circle(button.ear, 9, { .13, .15, .22 })
-	button.eye:SetPoint("RIGHT", button.ear, "LEFT", -16, 0)
+	P.Tex(button.ear, "model\\earpiece"):SetAllPoints(button.ear)
+	button.eye = P.Tex(button.ear, "model\\lens")
+	button.eye:SetSize(12, 12)
+	button.eye:SetPoint("CENTER", button.ear, "LEFT", -20, 0)
 	ph.button = button
-	ph.eye = P.Circle(shell, 8, { .13, .15, .22 }, "OVERLAY") -- a tablet's camera, in its frame
+	ph.eye = P.Tex(shell, "model\\lens", "OVERLAY")
+	ph.eye:SetSize(12, 12) -- a tablet's camera, in its frame
 	home:SetScript("OnEnter", function(self) self.bar:SetWidth(136) end)
 	home:SetScript("OnLeave", function(self) self.bar:SetWidth(120) end)
 	tip(home, "Home bar", "Click: home, then put the phone away.\nRight-click: recent apps.")
@@ -311,8 +322,27 @@ function Phone.ApplyModel()
 		front = { { pic = pic, middle = { Hide = function() end }, SetShown = function(self, on) self.pic:SetShown(on) end } }
 		ph.fronts[id] = front
 	elseif not front then
-		front = { P.Nine(shell, "model\\" .. id .. "_glass", m.px / 204.8, m.px, "ARTWORK", 0), P.Nine(shell, "model\\" .. id .. "_metal", m.px / 204.8, m.px, "ARTWORK", 1) }
+		front = { P.Nine(shell, "model\\" .. id .. "_glass", m.px / 204.8, m.px, "ARTWORK", 0), P.Nine(shell, "model\\" .. id .. "_metal", m.px / 204.8, m.px, "ARTWORK", 2) }
 		ph.fronts[id] = front
+		-- The straight parts of both pictures are stretched, so nothing changes along them. What does is laid over them: the lamp in the glass
+		-- above the screen and on its left, and the light and shade along the polished rim.
+		if m.rim then
+			local px, near, far = m.px, m.rim + 1.6, 1.6
+			local function lay(file, order, alpha, a, ax, ay, b, bx, by)
+				local t = P.Exact(P.Tex(shell, "model\\" .. file, "ARTWORK", order))
+				t:SetPoint("TOPLEFT", shell, a, ax, ay)
+				t:SetPoint("BOTTOMRIGHT", shell, b, bx, by)
+				t:SetAlpha(alpha)
+				front.over[#front.over + 1] = t
+			end
+			front.over = {}
+			lay("gloss_h", 1, m.gloss, "TOPLEFT", px, -near, "TOPRIGHT", -px, far - i[2])
+			lay("gloss_v", 1, m.gloss, "TOPLEFT", near, -px, "BOTTOMLEFT", i[1] - far, px)
+			lay("rim_h", 3, 1, "TOPLEFT", px, 0, "TOPRIGHT", -px, -m.rim)
+			lay("rim_h", 3, .7, "BOTTOMLEFT", px, m.rim, "BOTTOMRIGHT", -px, 0)
+			lay("rim_v", 3, 1, "TOPLEFT", 0, -px, "BOTTOMLEFT", m.rim, px)
+			lay("rim_v", 3, .8, "TOPRIGHT", -m.rim, -px, "BOTTOMRIGHT", 0, px)
+		end
 		if m.inside then -- what shows through see-through plastic, under both
 			ph.inside = CreateFrame("Frame", nil, shell)
 			ph.inside:SetAllPoints(shell)
@@ -331,11 +361,16 @@ function Phone.ApplyModel()
 			end
 		end
 	end
-	for k, f in pairs(ph.fronts) do for _, panel in ipairs(f) do panel:SetShown(k == id) panel.middle:Hide() end end
+	for k, f in pairs(ph.fronts) do
+		for _, panel in ipairs(f) do panel:SetShown(k == id) panel.middle:Hide() end
+		for _, t in ipairs(f.over or {}) do t:SetShown(k == id) end
+	end
 	if ph.inside then ph.inside:SetShown(m.inside or false) end
+	ph.shadow:Fit(m.round or 46)
 	ph.shadow:SetAlpha(m.own and 0 or m.inside and .35 or 1) -- its plastic lets the shadow behind through
 	local tint = P.Finish(P.db.finish)
 	if front[2] then front[2]:SetColor(tint) end
+	P.Paint(ph.button.ring, "SetVertexColor", tint)
 	for _, key in ipairs(ph.keys) do P.Paint(key, "SetVertexColor", tint) key:SetShown(not m.own or key == ph.side.tex) end
 	for n, grip in ipairs(ph.grips) do if n % 2 == 1 then grip:SetWidth(math.max(12, i[n])) else grip:SetHeight(math.max(8, i[n])) end end
 	P.SetCorner(m.corner)

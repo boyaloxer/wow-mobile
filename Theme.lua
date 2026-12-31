@@ -93,6 +93,9 @@ end
 -- The game shrinks a picture badly: a fine line comes out broken. So these exist in half the size too, for a phone that is drawn small.
 local HALF = { glyphs = true, round = true, round_line = true, circle = true, squircle = true }
 for _, n in ipairs({ "card", "dock", "box", "panel", "pill", "small", "well", "groove", "round", "tile", "icon", "chip" }) do HALF["glass\\" .. n] = true end
+for _, n in ipairs({ "homebutton", "homering", "lens", "earpiece", "key_short", "key_long", "key_side" }) do HALF["model\\" .. n] = true end
+for id in pairs({ halo = 1, slate = 1, classic = 1, tank = 1, clear = 1, canvas = 1, folio = 1 }) do HALF["model\\" .. id .. "_glass"], HALF["model\\" .. id .. "_metal"] = true, true end
+HALF.sidekey = true
 function P.Fine(file) return HALF[file] and P.Dots() < 1.8 and file .. "_s" or file end
 -- lies where it is told to, not on the nearest dot: pieces that touch would come apart
 function P.Exact(t)

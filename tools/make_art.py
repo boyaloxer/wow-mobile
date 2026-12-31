@@ -100,55 +100,25 @@ def inside(c, w, h, M):
         c.rectangle(x, t-10, 6, h-t-b+20); c.set_source_rgb(*hexc(col)); c.fill(); c.set_line_width(.6); c.set_source_rgba(1, .85, .55, .38)
         for i in range(3): c.move_to(x+1.2+i*1.8, t-10); c.line_to(x+1.2+i*1.8, h-b+10); c.stroke()
     for x, q in ((31, 21), (w-31, 21), (31, h-21), (w-31, h-21)): screw(x+8 if x < 99 else x-8, q+4 if q < 99 else q-6)
-def metal(c, w, h, M, name):
-    R, m = M["R"], M["m"]
-    if name == "clear": return shell(c, w, h, M)
-    def ring(i, stops, a=1): rr(c, i, i, w-2*i, h-2*i, max(1, R-i)); c.set_source(lin(0, 0, 0, h, stops)); c.fill()
-    if name == "tank":
-        ring(.4, [(0, "#77797d"), (1, "#2c2d30")]); ring(1.6, [(0, "#d9dbdf"), (.4, "#a9abb0"), (1, "#77797e")]); ring(4.5, [(0, "#a4a6ab"), (1, "#5d5f64")]); ring(6, [(0, "#8b8d92"), (.5, "#7a7c81"), (1, "#54565b")])
-        for x in (19, w-19):
-            for y in (19, h-19):
-                c.arc(x, y, 4.6, 0, 7); c.set_source_rgb(*hexc("#3c3d41")); c.fill(); c.arc(x, y, 3.7, 0, 7); c.set_source(lin(0, y-4, 0, y+4, [(0, "#f2f3f5"), (1, "#85878c")])); c.fill()
-                c.move_to(x-2.1, y-2.1); c.line_to(x+2.1, y+2.1); c.set_line_width(1.1); c.set_source_rgb(*hexc("#3c3d41")); c.stroke()
-    else:
-        ring(.4, [(0, "#6b6d73"), (.5, "#44464b"), (1, "#26272a")]); ring(1.2, [(0, "#ffffff"), (.3, "#c4c6cb"), (.7, "#96989d"), (1, "#6e7075")])
-        ring(2.2, [(0, "#c2c4c9"), (.45, "#92949a"), (1, "#5c5e63")])
-        if m > 3.4: ring(3.6, [(0, "#808287"), (1, "#3f4044")])
-    c.set_operator(cairo.OPERATOR_CLEAR); rr(c, m, m, w-2*m, h-2*m, max(1, R-m)); c.fill(); c.set_operator(cairo.OPERATOR_OVER)
-def glass(c, w, h, M, name):
-    R, m, r = M["R"], M["m"], M["r"]; l, t, rt, b = M["inset"]
-    if name == "clear": # only the lip round the screen
-        rr(c, l-4, t-4, w-l-rt+8, h-t-b+8, r+4); c.set_source_rgb(*hexc("#08080b")); c.fill()
-        c.set_operator(cairo.OPERATOR_CLEAR); rr(c, l, t, w-l-rt, h-t-b, r); c.fill(); c.set_operator(cairo.OPERATOR_OVER); return
-    def ring(i, col): rr(c, i, i, w-2*i, h-2*i, max(1, R-i)); c.set_source_rgb(*hexc(col)); c.fill()
-    ring(m-.3, "#050507"); ring(m+.7, "#101116" if name not in ("classic", "folio") else "#17181c"); ring(m+1.7, "#030304" if name not in ("classic", "folio") else "#0d0e11")
+def metal(c, w, h, M): shell(c, w, h, M)
+def glass(c, w, h, M): # only the lip round the screen
+    l, t, rt, b = M["inset"]; r = M["r"]; rr(c, l-4, t-4, w-l-rt+8, h-t-b+8, r+4); c.set_source_rgb(*hexc("#08080b")); c.fill()
     c.set_operator(cairo.OPERATOR_CLEAR); rr(c, l, t, w-l-rt, h-t-b, r); c.fill(); c.set_operator(cairo.OPERATOR_OVER)
-    rr(c, l-.3, t-.3, w-l-rt+.6, h-t-b+.6, r); c.set_line_width(.5); c.set_source_rgba(1, 1, 1, .07); c.stroke()
-def homebutton(c, x, y, s):
-    c.arc(x, y, s, 0, 7); c.set_source(lin(0, y-s, 0, y+s, [(0, "#4a4c52"), (.5, "#1c1d21"), (1, "#5c5e65")])); c.fill(); c.arc(x, y, s-1.6, 0, 7); c.set_source(lin(0, y-s, 0, y+s, [(0, "#08090b"), (1, "#1b1c20")])); c.fill()
-    c.move_to(x-s*.3, y); c.line_to(x+s*.3, y); c.set_line_cap(1); c.set_line_width(s*.09); c.set_source_rgba(1, 1, 1, .55); c.stroke()
 def handsets():
-    for n, M in MODELS.items():
-        for part, f in (("metal", metal), ("glass", glass)):
-            s, c = surf(512, 512); c.scale(2.5, 2.5); f(c, 204.8, 204.8, M, n); save(toim(s), f"model/{n}_{part}")
-        A = [Image.open(os.path.join(OUT, "model", f"{n}_{part}.tga")).getchannel("A") for part in ("metal", "glass")]; o = Image.new("RGBA", (256, 256), (255, 255, 255, 0))
-        o.putalpha(ImageChops.lighter(*A).point(lambda v: min(255, v*4)).resize((256, 256), Image.LANCZOS)); save(o, f"model/{n}_shape") # its shape: what lights up (Looks.lua)
-        # a small picture of the whole phone for Settings. Its screen is open: the player's wallpaper is laid behind it (Widgets.lua)
-        l, t, rt, b = M["inset"]; sw, sh = M.get("size", (360, 760)); w, h = sw+l+rt, sh+t+b; k = 250/930; pw = 256 if "size" in M else 128; s, c = surf(pw, 256); c.translate(pw/2-w*k/2, 128-h*k/2); c.scale(k, k)
-        if n == "clear":
-            c.push_group(); inside(c, w, h, M); c.set_operator(cairo.OPERATOR_CLEAR); rr(c, l, t, sw, sh, M["r"]); c.fill(); c.set_operator(cairo.OPERATOR_OVER); c.pop_group_to_source(); c.paint()
-        c.push_group(); glass(c, w, h, M, n); c.pop_group_to_source(); c.paint(); c.push_group(); metal(c, w, h, dict(M, m=M["m"]+(3 if n != "tank" else 0)), n); c.pop_group_to_source(); c.paint(); c.set_source_rgb(0, 0, 0)
-        if n == "halo": rr(c, w/2-46, t+12, 92, 26, 13); c.fill()
-        if n == "slate": c.arc(w/2, t+25, 11, 0, 7); c.fill()
-        if n in ("classic", "folio"): homebutton(c, w/2, h-44, 29); c.set_source_rgb(.25, .26, .29); rr(c, w/2-32, 33, 64, 7, 3.5) if n == "classic" else c.arc(w/2, 29, 5, 0, 7); c.fill()
-        if n == "canvas": c.arc(w/2, 13, 4, 0, 7); c.set_source_rgb(.16, .18, .26); c.fill()
-        save(toim(s), f"model/{n}_small")
+    """Clear only: the others are drawn by make_frames.py"""
+    M = MODELS["clear"]
+    for part, f in (("metal", metal), ("glass", glass)):
+        s, c = surf(512, 512); c.scale(2.5, 2.5); f(c, 204.8, 204.8, M); save(toim(s), f"model/clear_{part}")
+    A = [Image.open(os.path.join(OUT, "model", f"clear_{part}.tga")).getchannel("A") for part in ("metal", "glass")]; o = Image.new("RGBA", (256, 256), (255, 255, 255, 0))
+    o.putalpha(ImageChops.lighter(*A).point(lambda v: min(255, v*4)).resize((256, 256), Image.LANCZOS)); save(o, "model/clear_shape") # its shape: what lights up (Looks.lua)
+    # a small picture of the whole phone for Settings. Its screen is open: the player's wallpaper is laid behind it (Widgets.lua)
+    l, t, rt, b = M["inset"]; w, h = 360+l+rt, 760+t+b; k = 250/930; s, c = surf(128, 256); c.translate(64-w*k/2, 128-h*k/2); c.scale(k, k)
+    c.push_group(); inside(c, w, h, M); c.set_operator(cairo.OPERATOR_CLEAR); rr(c, l, t, 360, 760, M["r"]); c.fill(); c.set_operator(cairo.OPERATOR_OVER); c.pop_group_to_source(); c.paint()
+    c.push_group(); glass(c, w, h, M); c.pop_group_to_source(); c.paint(); c.push_group(); metal(c, w, h, M); c.pop_group_to_source(); c.paint(); save(toim(s), "model/clear_small")
     # Clear's works in four strips round the screen, so they are sharp and never stretched
     M = MODELS["clear"]; l, t, rt, b = M["inset"]; w, h = 360+l+rt, 760+t+b
     for n, tw, th, x, y, sw, sh in (("top", 1024, 256, 0, 0, w, t), ("bottom", 1024, 256, 0, h-b, w, b), ("left", 64, 256, 0, t, l, 760), ("right", 64, 256, w-rt, t, rt, 760)):
         s, c = surf(tw, th); c.scale(tw/sw, th/sh); c.translate(-x, -y); inside(c, w, h, M); save(toim(s), "model/clear_"+n)
-    s, c = surf(128, 128); homebutton(c, 64, 64, 62); save(toim(s), "model/homebutton")
-    s, c = surf(16, 64); rr(c, 0, 0, 16, 64, 5); c.set_source(lin(0, 0, 16, 0, [(0, "#55575c"), (.35, "#e2e4e8"), (.7, "#a2a4a9"), (1, "#66686d")])); c.fill(); save(toim(s), "sidekey")
     s, c = surf(W, H); c.scale(W/360, H/760); rr(c, 0, 0, 360, 760, 45); c.set_source_rgb(1, 1, 1); c.fill(); save(toim(s), "model/halo_mask")
     # Media/minimap.tga (the button at the minimap in the classic style) is drawn by hand and not made here; the glass one shows Media/logo
 
