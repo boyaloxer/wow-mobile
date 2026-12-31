@@ -251,10 +251,13 @@ local function scale(f)
 	local function wide(file)
 		if ruler:SetFont(file, 60, "") == false then return nil end
 		ruler:SetText("The quick brown fox jumps over 0123456789 Auction House Prices")
-		return ruler:GetStringWidth()
+		local w = ruler:GetStringWidth()
+		ruler:SetText("")
+		return w
 	end
 	local a, b = wide(P.fonts.inter.files.regular), wide(f.files.regular)
-	f.scale = a and b and b > 0 and math.max(.6, math.min(1.15, a / b)) or 1
+	if not (a and b and a > 0 and b > 0) then return 1 end -- not read yet: measured the next time
+	f.scale = math.max(.6, math.min(1.15, a / b))
 	return f.scale
 end
 local function draw(fs, f, size, weight)
@@ -268,9 +271,10 @@ local function draw(fs, f, size, weight)
 	if ok == false or not fs:GetFont() then fs:SetFont(rawget(_G, "STANDARD_TEXT_FONT") or "Fonts\\FRIZQT__.TTF", size, "") end
 	fs:SetSpacing(math.floor(size * .22))
 end
+local samples = setmetatable({}, { __mode = "k" }) -- texts in a font of their own: { font, size, weight }
 local texts = setmetatable({}, { __mode = "k" }) -- what follows the font the player chose
 function P.SetFont(fs, size, weight)
-	texts[fs] = { size, weight }
+	texts[fs], samples[fs] = { size, weight }, nil
 	local id = P.db and P.db.font
 	draw(fs, id and P.FontWorks(id) and P.fonts[id] or P.fonts.inter, size, weight)
 end
@@ -283,6 +287,15 @@ end
 function P.Rewrite(one)
 	if one then return anew(one) end
 	for fs in pairs(texts) do anew(fs) end
+	for fs, s in pairs(samples) do draw(fs, P.fonts[s[1]] or P.fonts.inter, s[2], s[3]) anew(fs) end
+end
+-- fonts were just asked for: written again while the game reads them
+local asked
+local function soon()
+	if asked then return end
+	asked = true
+	P.After(0, function() asked = nil P.Rewrite() end)
+	for _, sec in ipairs({ .1, .3, .7, 1.5, 3, 6 }) do P.After(sec, P.Rewrite) end
 end
 -- and the fonts are asked for as early as can be: as soon as it is known which one the player chose
 P.Watch("DB", function()
@@ -298,10 +311,11 @@ P.Watch("DB", function()
 end)
 -- one text in one font, whatever the player chose
 function P.ShowFont(fs, id, size, weight)
-	texts[fs] = nil
+	texts[fs], samples[fs] = nil, { id, size, weight }
 	draw(fs, P.fonts[id] or P.fonts.inter, size, weight)
+	soon()
 end
-P.Watch("SETTING", function(key) if key == "font" then for fs, t in pairs(texts) do P.SetFont(fs, t[1], t[2]) end end end)
+P.Watch("SETTING", function(key) if key == "font" then for fs, t in pairs(texts) do P.SetFont(fs, t[1], t[2]) end soon() end end)
 -- opts: size, weight, color, alpha, justify, width, lines (more than one line wraps)
 function P.Text(parent, text, opts)
 	opts = opts or {}
