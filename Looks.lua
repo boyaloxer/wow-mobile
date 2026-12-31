@@ -19,7 +19,7 @@ for _, id in ipairs(P.WALLPAPERS) do addWall(id, (id:gsub("^%l", string.upper)),
 -- how the player wants a picture: x, y (0 to 1, which part stays when it is cut), zoom (from 1), dim (0 to .8)
 local function fit(id)
 	local f = P.db and P.db.fit[id] or {}
-	return { x = f.x or .5, y = f.y or (P.walls[id] and not P.walls[id].own and .6) or .5, zoom = f.zoom or 1, dim = f.dim or 0 }
+	return { x = f.x or .5, y = f.y or P.walls[id] and P.walls[id].y or (P.walls[id] and not P.walls[id].own and .6) or .5, zoom = f.zoom or 1, dim = f.dim or 0 }
 end
 -- the picture fills a w by h room; what doesn't fit is cut, never squeezed
 function P.PaintWall(tex, id, w, h)
@@ -64,21 +64,22 @@ local function colours(l)
 	end
 	return o
 end
--- WoWMobile:RegisterWallpaper({ id, name, file, width, height, glass, page, look })
+-- WoWMobile:RegisterWallpaper({ id, name, file, width, height, glass, page, look, y })  y: which part stays when it is cut, 0 the top, 1 the bottom
 function API:RegisterWallpaper(o)
 	need(o, "RegisterWallpaper", "width", "height")
 	if P.walls[o.id] and not P.walls[o.id].own then error("RegisterWallpaper: '" .. o.id .. "' is one of the phone's own", 2) end
 	local look = type(o.glass) == "string" and type(o.page) == "string" and colours(o.look) or nil
 	addWall(o.id, tostring(o.name or o.id), o.file, o.width, o.height, true, look and o.glass, look and o.page)
+	P.walls[o.id].y = tonumber(o.y) and math.max(0, math.min(1, o.y)) or nil
 	P.WALL_LOOKS[o.id] = look
 	if P.db and (P.db.wallpaper == o.id or P.db.lockWall == o.id) then P.PaintWalls() end
 end
 
 ---------------------------------------------------------------------------
 -- Frames. A picture with a hole for the screen; it lies over the screen, so its hole may have any shape.
--- WoWMobile:RegisterModel({ id, name, file, width, height, screen = { left, top, right, bottom }, corner, mask })
+-- WoWMobile:RegisterModel({ id, name, file, width, height, screen = { left, top, right, bottom }, corner, mask, button })
 -- All in the picture's pixels, from its top left. corner: how round the hole's corners are. mask: a picture of the hole's shape,
--- a little larger than the hole, stretched over the screen.
+-- a little larger than the hole, stretched over the screen. button: { x, y, how wide } of a home button painted on it: there it works.
 ---------------------------------------------------------------------------
 function API:RegisterModel(o)
 	need(o, "RegisterModel", "width", "height")
@@ -94,7 +95,8 @@ function API:RegisterModel(o)
 	w, h = math.floor(w + .5), math.floor(h + .5)
 	local kx, ky = w / (s[3] - s[1]), h / (s[4] - s[2])
 	if not P.MODELS[o.id] then P.ownModels[#P.ownModels + 1] = o.id end
-	P.MODELS[o.id] = { name = tostring(o.name or o.id), own = true, file = o.file, mask = o.mask, w = w, h = h, tablet = w >= 500, ratio = o.width / o.height,
+	local at = type(o.button) == "table" and tonumber(o.button[1]) and tonumber(o.button[2]) and tonumber(o.button[3]) and o.button
+	P.MODELS[o.id] = { name = tostring(o.name or o.id), own = true, painted = at and { at[1] / o.width, at[2] / o.height, at[3] * kx / 58 } or nil, file = o.file, mask = o.mask, w = w, h = h, tablet = w >= 500, ratio = o.width / o.height,
 		inset = { s[1] * kx, s[2] * ky, (o.width - s[3]) * kx, (o.height - s[4]) * ky }, corner = math.min(w / 2, h / 2, math.max(4, (tonumber(o.corner) or 0) * kx)) }
 	if P.db and P.db.model == o.id then P.After(0, function() Phone.Rebuild() if ph.shell then Phone.ApplyModel() end end) end
 end
@@ -113,7 +115,7 @@ local function buttonsOf()
 	local i, w, h = m.inset, P.W + m.inset[1] + m.inset[3], P.H + m.inset[2] + m.inset[4]
 	local right, middle, under = 1 - i[3] / 2 / w, (i[1] + P.W / 2) / w, 1 - i[4] / 2 / h
 	return { side = { look = side.look or (m.own and "off" or "drawn"), x = side.x or (m.own and right or nil), y = side.y or (m.own and .35 or nil), size = side.size or 1 },
-		home = { look = home.look or (m.button and "drawn" or "off"), x = home.x or (not m.button and middle or nil), y = home.y or (not m.button and under or nil), size = home.size or 1 } }
+		home = { look = home.look or (m.button and "drawn" or m.painted and "clear" or "off"), x = home.x or (m.painted and m.painted[1]) or (not m.button and middle or nil), y = home.y or (m.painted and m.painted[2]) or (not m.button and under or nil), size = home.size or (m.painted and m.painted[3]) or 1 } }
 end
 P.ButtonsOf = buttonsOf
 function P.PlaceButtons()
