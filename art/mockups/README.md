@@ -64,5 +64,4 @@ Turned down: not clever enough, only pictures of what the app does.
 
 ![Summons](summons.png)
 
-Kept away from on purpose: stacked slabs with an arrow (LayerSwap's logo) and a purple swirl (Wuber's). "Step" is the nearest to one of them.
 The glass in the pictures is an approximation, not a screenshot.

@@ -34,6 +34,8 @@ Start with [DEVELOPERS.md](DEVELOPERS.md), or copy [Errands](examples/WoWMobile_
 | **[Market](https://github.com/boyaloxer/wow-mobile-market)** | Auction house prices, charts and a watchlist |
 | **[Logs](https://github.com/boyaloxer/wow-mobile-logs)** | Warcraft Logs: rankings, parses and every fight |
 | **[Blue Posts](https://github.com/boyaloxer/wow-mobile-blue-posts)** | What Blizzard writes about WoW Forever: hotfixes, news and replies |
+| **[Layers](https://github.com/boyaloxer/wow-mobile-layers)** | Which layer you're on, and a move to another one |
+| **[Services](https://github.com/boyaloxer/wow-mobile-services)** | Summons, portals, food and water from other players, or your own for a fee |
 | **[Custom Art](https://github.com/boyaloxer/wow-mobile-custom-art)** | Your own backgrounds, frames, fonts and buttons |
 
 Real prices, logs, blue posts and your own pictures come through the
