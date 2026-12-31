@@ -87,7 +87,7 @@ function F:SetScript(s, fn)
 end
 function F:HookScript(s, fn) if not OKSCRIPT[s] then error("no script " .. s, 2) end self.scripts[s] = self.scripts[s] or {} table.insert(self.scripts[s], fn) end
 function F:GetScript(s) return self.scripts[s] and self.scripts[s][1] end
-function F:GetChildren() return unpack(self.children) end
+function F:GetChildren() return unpack(self.children) end function F:GetRegions() return unpack(self.regions) end
 function F:GetFrameLevel() return self.level end
 function F:SetFrameLevel(n) local d = n - self.level local function go(f) f.level = f.level + d for _, c in ipairs(f.children) do go(c) end end go(self) end
 function F:SetFrameStrata(s) assert(STRATA[s], "bad strata") local function go(f) f.strata = s for _, c in ipairs(f.children) do go(c) end end go(self) end
