@@ -123,6 +123,7 @@ function T:SetVertexColor(r, g, b, a) self.color = { num(r, "color"), num(g, "co
 function T:SetBlendMode(b) assert(({ BLEND = 1, ADD = 1, MOD = 1 })[b]) self.blend = b end
 function T:SetRotation(a) self.rot = num(a, "SetRotation") end
 function T:AddMaskTexture(m) self.mask = m end function T:RemoveMaskTexture(m) if self.mask == m then self.mask = nil end end function T:GetTexCoord() local c = self.tc or { 0, 1, 0, 1 } return c[1], c[3], c[1], c[4], c[2], c[3], c[2], c[4] end
+function R:GetNumPoints() return #self.points end function R:GetPoint(i) local q = self.points[i or 1] if q then return q.p, q.rel, q.rp, q.x, q.y end end
 function T:SetParent(f) for i, r in ipairs(self.parent.regions) do if r == self then table.remove(self.parent.regions, i) break end end self.parent = f f.regions[#f.regions + 1] = self end
 function S:SetFormattedText(f, ...) self:SetText(f:format(...)) end
 SIM.files = {}

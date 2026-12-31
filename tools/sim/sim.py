@@ -57,7 +57,7 @@ class Sim:
     def do(self, code): return self.lua.execute(code)
     def errors(self): return list(self.lua.eval("SIM.errors").values()) + [f"{e['app']}: {e['where']}: {e['text']}" for e in self.lua.eval("P.errors").values()]
     def shot(self, name, out, crop=True, k=float(os.environ.get("K", 1.40625)), back=None, draws=None):
-        W, H = int(1365*k), int(768*k)
+        W, H = int(self.lua.eval('SIM.w')*k), int(self.lua.eval('SIM.h')*k)
         if back is None:
             y = np.linspace(0, 1, H)[:, None, None]; bg = np.array([96, 124, 130])*(1-y)+np.array([62, 74, 52])*y; back = Image.fromarray(np.repeat(bg, W, 1).astype(np.uint8)).convert("RGBA")
         im = back.copy()
