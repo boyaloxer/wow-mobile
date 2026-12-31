@@ -1,6 +1,6 @@
 # WoW Mobile
 
-![WoW Mobile. Open source. Simple, but customizable. Dev friendly, extensions encouraged. Lightweight, low memory usage. A UI we all understand.](docs/wow-mobile.jpg)
+![WoW Mobile. Simple, familiar, customizable, extendable, lightweight, open source.](docs/wow-mobile.jpg)
 
 WoW Mobile is an addon that can be as simple or extensive as a player wants. Other addons can be added as extensions or 'apps', giving users a consistent and familiar interface.
 
