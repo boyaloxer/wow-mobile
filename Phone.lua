@@ -547,6 +547,7 @@ function Phone.Hide()
 	end, "away")
 end
 local tapped -- when a click beside the phone put it away
+function Phone.JustTapped() return tapped == GetTime() end
 function Phone.Toggle()
 	if tapped == GetTime() then return end -- the same click, on a button that takes the phone out: it stays away
 	if Phone.IsShown() then Phone.Hide() else Phone.Show() end

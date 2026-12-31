@@ -246,6 +246,11 @@ local function follow()
 	local x, y = pointer()
 	held:ClearAllPoints()
 	held:SetPoint("TOPLEFT", ph.homeScreen, "TOPLEFT", x - held.dx, -(y - held.dy))
+	-- off the phone: it becomes a shortcut there, and keeps its place here
+	held.out = P.BesidePhone() and P.GhostShortcut(held.app) or nil
+	held:SetAlpha(held.out and 0 or .85)
+	if held.out then return end
+	P.GhostShortcut()
 	-- at the edge of the screen the next page comes
 	local way = x < EDGE and -1 or x > P.W - EDGE and 1 or nil
 	if way and pages > 1 then
@@ -267,6 +272,8 @@ local function letGo()
 	held = nil
 	b.moved = GetTime()
 	b:SetAlpha(1)
+	P.GhostShortcut()
+	if b.out then P.Shortcut(b.app, b.out) b.out = nil end
 	-- it glides from the pointer to its place
 	local x, y = b:GetLeft(), b:GetTop()
 	local parent = b.from == dock and ph.homeScreen.dock or ph.homeScreen.grid
@@ -464,7 +471,7 @@ function words()
 	local day = date("%A, %B %d"):gsub(" 0", " ")
 	if P.db.widgets then fillWidgets(h.cards) end
 	h.day:SetText(edit and "Move your apps" or day)
-	h.zone:SetText(sub ~= "" and sub ~= zone and (sub .. ", " .. zone) or zone)
+	h.zone:SetText(edit and "Drag one off the phone to keep it on screen." or sub ~= "" and sub ~= zone and (sub .. ", " .. zone) or zone)
 	h.server:SetText(P.Server().text)
 	l.time:SetText(P.Clock())
 	l.day:SetText(day)
