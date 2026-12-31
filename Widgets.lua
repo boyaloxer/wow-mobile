@@ -551,13 +551,19 @@ function UI.Picture(parent, size, file)
 	if file then face(t, file) end
 	return t
 end
--- a glyph on a small tile, as in the rows of a group
+-- a glyph on a small tile, as in the rows of a group. Instead of a glyph: an app, for its own mark. Either takes its color from the wallpaper.
 function UI.Tile(parent, size, glyph, colour)
 	local tile = CreateFrame("Frame", nil, parent)
 	tile:SetSize(size, size)
 	P.Round(tile, size * .3, P.IsGlass() and "raised" or colour or "accent")
 	tile.glyph = P.Glyph(tile, glyph, math.floor(size * .6), P.IsGlass() and "accent" or "white")
 	tile.glyph:SetPoint("CENTER")
+	if type(glyph) == "table" and glyph.mark then
+		local s = math.floor(size * .68)
+		tile.glyph:SetTexture(P.MarkFile(glyph, s))
+		tile.glyph:SetTexCoord(0, 1, 0, 1)
+		tile.glyph:SetSize(s, s)
+	end
 	function tile:SetGlyph(name) P.SetGlyph(self.glyph, name) end
 	return tile
 end
