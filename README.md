@@ -30,6 +30,7 @@ Start with [DEVELOPERS.md](DEVELOPERS.md), or copy [Errands](examples/WoWMobile_
 
 | | |
 |---|---|
+| **[Glass HUD](https://github.com/boyaloxer/wow-mobile-hud)** | Your frames, minimap, quests, action bars, bags, buffs and chat in the same glass |
 | **[Market](https://github.com/boyaloxer/wow-mobile-market)** | Auction house prices, charts and a watchlist |
 | **[Logs](https://github.com/boyaloxer/wow-mobile-logs)** | Warcraft Logs: rankings, parses and every fight |
 | **[Blue Posts](https://github.com/boyaloxer/wow-mobile-blue-posts)** | What Blizzard writes about WoW Forever: hotfixes, news and replies |
