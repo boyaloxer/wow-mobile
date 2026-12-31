@@ -118,11 +118,12 @@ function M:SetTexture(p, w) self.wrap = w return T.SetTexture(self, p) end
 function T:SetSnapToPixelGrid() end
 function T:SetTexelSnappingBias() end
 function GetPhysicalScreenSize() return 1920, SIM.dots or 1080 end
-function T:SetTexCoord(a, b, c, d) self.tc = { num(a, "tc"), num(b, "tc"), num(c, "tc"), num(d, "tc") } end
+function T:SetTexCoord(a, b, c, d, e, _, _, h) if h then a, b, c, d = a, e, b, h end self.tc = { num(a, "tc"), num(b, "tc"), num(c, "tc"), num(d, "tc") } end
 function T:SetVertexColor(r, g, b, a) self.color = { num(r, "color"), num(g, "color"), num(b, "color"), a or 1 } end
 function T:SetBlendMode(b) assert(({ BLEND = 1, ADD = 1, MOD = 1 })[b]) self.blend = b end
 function T:SetRotation(a) self.rot = num(a, "SetRotation") end
-function T:AddMaskTexture(m) self.mask = m end
+function T:AddMaskTexture(m) self.mask = m end function T:RemoveMaskTexture(m) if self.mask == m then self.mask = nil end end function T:GetTexCoord() local c = self.tc or { 0, 1, 0, 1 } return c[1], c[3], c[1], c[4], c[2], c[3], c[2], c[4] end
+function T:SetParent(f) for i, r in ipairs(self.parent.regions) do if r == self then table.remove(self.parent.regions, i) break end end self.parent = f f.regions[#f.regions + 1] = self end
 function S:SetFormattedText(f, ...) self:SetText(f:format(...)) end
 SIM.files = {}
 local L = {}

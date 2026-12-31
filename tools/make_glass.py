@@ -132,7 +132,7 @@ def corners():
     for k, z in (("tl", a), ("tr", a[:, ::-1]), ("bl", a[::-1]), ("br", a[::-1, ::-1])): save(one, "glass/corner_" + k, z)
 def marks(): # the drawing on an app's icon by itself, white
     from playwright.sync_api import sync_playwright
-    to = {"settings": f"{OUT}/app/settings_mark", "generic": f"{OUT}/app/generic_mark", "camera": f"{OUT}/app/camera_mark", "errands": f"{ROOT}/examples/WoWMobile_Errands/mark"}
+    to = {"settings": f"{OUT}/app/settings_mark", "generic": f"{OUT}/app/generic_mark", "camera": f"{OUT}/app/camera_mark", "phone": f"{OUT}/logo", "errands": f"{ROOT}/examples/WoWMobile_Errands/mark"}
     for a, d in (("market", "market"), ("logs", "logs"), ("customart", "custom-art"), ("layers", "layers"), ("services", "services")): to[a] = f"{ROOT}/../wow-mobile-{d}/mark"
     with sync_playwright() as p:
         g = p.chromium.launch().new_page(viewport=dict(width=512, height=512))

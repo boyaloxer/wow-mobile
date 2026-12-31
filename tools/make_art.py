@@ -150,8 +150,7 @@ def handsets():
     s, c = surf(128, 128); homebutton(c, 64, 64, 62); save(toim(s), "model/homebutton")
     s, c = surf(16, 64); rr(c, 0, 0, 16, 64, 5); c.set_source(lin(0, 0, 16, 0, [(0, "#55575c"), (.35, "#e2e4e8"), (.7, "#a2a4a9"), (1, "#66686d")])); c.fill(); save(toim(s), "sidekey")
     s, c = surf(W, H); c.scale(W/360, H/760); rr(c, 0, 0, 360, 760, 45); c.set_source_rgb(1, 1, 1); c.fill(); save(toim(s), "model/halo_mask")
-    # the button at the minimap: our icon, already in half the size, since the game shrinks badly
-    save(Image.open(os.path.join(OUT, "icon.tga")).convert("RGBA").resize((64, 64), Image.BOX), "minimap")
+    # Media/minimap.tga (the button at the minimap in the classic style) is drawn by hand and not made here; the glass one shows Media/logo
 
 # --- wallpapers: 360x760 baked with the screen's round corners --------------------------------
 W, H = 512, 1024

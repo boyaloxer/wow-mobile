@@ -40,10 +40,24 @@ local function build()
 	b = CreateFrame("Button", "WoWMobileMinimapButton", Minimap) -- addons that gather minimap buttons go by the name
 	b:SetFrameStrata("MEDIUM")
 	b:SetFrameLevel(Minimap:GetFrameLevel() + 8)
-	b:SetSize(34, 34)
-	P.Shade(b, "tile", 34)
-	b.icon = P.Tex(b, "minimap") -- the icon of WoW Mobile, in the size it has here
+	b:SetSize(32, 32)
+	b.icon = P.Tex(b, "minimap")
 	b.icon:SetAllPoints(b)
+	-- with the Glass look: a drop of dark glass in the wallpaper's colours, with our phone on it
+	b.glass = P.Dressed(P.OverLook, function()
+		local g = CreateFrame("Frame", nil, b)
+		g:SetAllPoints(b)
+		P.Shade(g, "round", 32)
+		P.Circle(g, 32, "back", "BACKGROUND", 1, .92):SetPoint("CENTER")
+		g.tint = P.Circle(g, 32, "accent", "BACKGROUND", 2, .45)
+		g.tint:SetPoint("CENTER")
+		P.Tex(g, "glass\\round", "BORDER"):SetAllPoints(g)
+		g.logo = P.Tex(g, "logo" .. (22 * P.Dots() < 30 and "_xs" or "_s"), "ARTWORK") -- the drawing of our own icon
+		g.logo:SetSize(22, 22)
+		g.logo:SetPoint("CENTER")
+		P.Paint(g.logo, "SetVertexColor", "ink")
+		return g
+	end)
 	b.over = CreateFrame("Frame", nil, b)
 	b.over:SetAllPoints(b)
 	b.dot = P.Circle(b.over, 10, "danger", "OVERLAY")
@@ -65,7 +79,10 @@ local function build()
 	place()
 end
 local function dress()
-	P.Paint(b.dot, "SetVertexColor", P.IsGlass() and P.OverLook().hi or "danger")
+	local glass = P.IsGlass()
+	b.glass:SetShown(glass)
+	b.icon:SetShown(not glass)
+	P.Paint(b.dot, "SetVertexColor", glass and P.OverLook().hi or "danger")
 end
 local function show() build() if b then b:SetShown(P.db.minimap) dress() end end
 P.On("PLAYER_LOGIN", function()
