@@ -301,7 +301,7 @@ app:AddScreen("app", { title = "App info",
 		s:Add(head, 4)
 		body.g = s:Add(UI.Group(s.body), 8)
 		body.on = body.g:Row({ title = "Use this app", toggle = { get = function() return body.a and P.Enabled(body.a) end, set = function(v) P.SetEnabled(body.a, v) end } })
-		body.short = body.g:Row({ title = "On your game screen", sub = "With a red number for news", toggle = { get = function() return body.a and P.HasShortcut(body.a) or false end, set = function(v) P.Shortcut(body.a, v) end } })
+		body.short = body.g:Row({ title = "On your game screen", sub = "Or drag it onto an action bar", toggle = { get = function() return body.a and P.HasShortcut(body.a) or false end, set = function(v) P.Shortcut(body.a, v) end } })
 		body.version = body.g:Row({ title = "Version", value = "" })
 		body.author = body.g:Row({ title = "Made by", value = "" })
 		s:Layout()

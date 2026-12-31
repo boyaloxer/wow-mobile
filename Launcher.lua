@@ -24,9 +24,9 @@ SlashCmdList.WOWMOBILE = function(msg)
 		return P.Print(#P.errors .. " error(s) since you logged in.")
 	end
 	for _, app in ipairs(P.order) do
-		if app.id:lower() == cmd or app.name:lower() == (cmd .. (rest ~= "" and " " .. rest or "")) then return P.Phone.OpenApp(app.id) end
+		if app.id:lower() == cmd or app.name:lower() == (cmd .. (rest ~= "" and " " .. rest or "")) then return P.Flip(app) end
 	end
-	P.Print("/phone opens your phone. /phone <app> opens an app. /phone reset brings it back if you lost it. /phone errors lists errors.")
+	P.Print("/phone opens your phone. /phone <app> opens an app, and again puts it away. /phone reset brings it back if you lost it. /phone errors lists errors.")
 end
 
 local b

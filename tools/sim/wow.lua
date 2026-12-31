@@ -92,6 +92,7 @@ function F:GetFrameLevel() return self.level end
 function F:SetFrameLevel(n) local d = n - self.level local function go(f) f.level = f.level + d for _, c in ipairs(f.children) do go(c) end end go(self) end
 function F:SetFrameStrata(s) assert(STRATA[s], "bad strata") local function go(f) f.strata = s for _, c in ipairs(f.children) do go(c) end end go(self) end
 function F:SetScale(s) self.scale = num(s, "SetScale") end
+function F:IsMouseOver() local x, y = GetCursorPosition() local s, l = self:GetEffectiveScale(), self:GetLeft() return l ~= nil and x >= l * s and x <= self:GetRight() * s and y >= self:GetBottom() * s and y <= self:GetTop() * s end
 function R:SetParent(p) for i, c in ipairs(self.parent.children) do if c == self then table.remove(self.parent.children, i) break end end self.parent = p table.insert(p.children, self) end
 function F:GetScale() return self.scale end
 function F:SetClipsChildren(v) self.clips = v end
