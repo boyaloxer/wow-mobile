@@ -296,6 +296,38 @@ def glyphs():
         line(c, (12, 3.2), (21, 8), (12, 12.8), (3, 8)); c.close_path(); c.fill_preserve(); c.stroke()
         for y in (12.2, 16.4): line(c, (3, y), (12, y+4.8), (21, y)); c.stroke()
     G += [("wrench", wrench), ("news", news), ("chat", chat), ("clock", clock), ("layers", layers)]
+    def cut(c, f): c.save(); c.set_operator(cairo.OPERATOR_CLEAR); f(); c.restore()
+    def search(c): c.set_line_width(2.6); c.arc(10.4, 10.4, 6.4, 0, 7); c.stroke(); c.set_line_width(3.4); line(c, (15.6, 15.6), (20, 20)); c.stroke()
+    def calendar(c):
+        rr(c, 3, 4.6, 18, 16.4, 3.4); c.fill(); c.set_line_width(2.6); line(c, (8, 2.8), (8, 6)); c.stroke(); line(c, (16, 2.8), (16, 6)); c.stroke()
+        def holes():
+            c.rectangle(5.2, 9.6, 13.6, 1.4); c.fill()
+            for x in (6.4, 10.7, 15): rr(c, x, 13.2, 2.7, 2.7, .6); c.fill()
+            rr(c, 6.4, 17, 2.7, 1.9, .5); c.fill(); rr(c, 10.7, 17, 2.7, 1.9, .5); c.fill()
+        cut(c, holes)
+    def hammer(c): # its head across the top of a slanted handle
+        c.translate(12, 12); c.rotate(P/4); rr(c, -1.7, -4, 3.4, 15, 1.6); c.fill(); c.move_to(-7.6, -9.4); c.line_to(5, -9.4); c.curve_to(7.4, -9, 8.4, -7.4, 8.8, -5.4); c.line_to(5, -5.8); c.line_to(5, -3.4); c.line_to(-7.6, -3.4); c.close_path(); c.fill()
+    def book(c):
+        c.move_to(12, 6.4); c.curve_to(9.4, 4.4, 6, 4, 2.4, 4.4); c.line_to(2.4, 18.4); c.curve_to(6, 18, 9.4, 18.4, 12, 20.6); c.curve_to(14.6, 18.4, 18, 18, 21.6, 18.4); c.line_to(21.6, 4.4); c.curve_to(18, 4, 14.6, 4.4, 12, 6.4); c.close_path(); c.fill()
+        def holes():
+            c.set_line_width(1.5); line(c, (12, 7.6), (12, 19)); c.stroke(); c.set_line_width(1.3)
+            for y in (8.4, 11.4, 14.4): line(c, (5, y), (9.4, y+.9)); c.stroke(); line(c, (19, y), (14.6, y+.9)); c.stroke()
+        cut(c, holes)
+    def target(c): c.set_line_width(2.2); c.arc(12, 12, 9, 0, 7); c.stroke(); c.arc(12, 12, 4.7, 0, 7); c.stroke(); c.arc(12, 12, 1.7, 0, 7); c.fill()
+    def flag(c): c.move_to(5, 2.8); c.line_to(19, 2.8); c.line_to(19, 20.8); c.line_to(12, 15.8); c.line_to(5, 20.8); c.close_path(); c.fill(); cut(c, lambda: (c.arc(12, 9, 2.7, 0, 7), c.fill()))
+    def eye(c):
+        c.move_to(1.8, 12); c.curve_to(6, 4.6, 18, 4.6, 22.2, 12); c.curve_to(18, 19.4, 6, 19.4, 1.8, 12); c.close_path(); c.fill(); cut(c, lambda: (c.arc(12, 12, 4.4, 0, 7), c.fill())); c.save(); c.translate(12, 12); c.scale(.42, 1); c.arc(0, 0, 3.4, 0, 7); c.restore(); c.fill()
+    def horseshoe(c):
+        c.set_line_width(4.6); c.set_line_cap(0); c.move_to(7.2, 21); c.curve_to(1.6, 12, 4.4, 4.6, 12, 4.6); c.curve_to(19.6, 4.6, 22.4, 12, 16.8, 21); c.stroke()
+        rr(c, 4, 18.8, 6, 3, 1); c.fill(); rr(c, 14, 18.8, 6, 3, 1); c.fill()
+        cut(c, lambda: [(c.arc(x, y, .85, 0, 7), c.fill()) for x, y in ((5.3, 13), (6.5, 8), (12, 4.8), (17.5, 8), (18.7, 13))])
+    def cart(c):
+        c.set_line_width(2.3); line(c, (2.4, 4), (5.4, 4), (7.8, 15), (18.4, 15)); c.stroke(); c.move_to(6.2, 6.4); c.line_to(21.4, 6.4); c.line_to(19.2, 13); c.line_to(7.6, 13); c.close_path(); c.fill()
+        for x in (9.4, 17): c.arc(x, 19.2, 1.9, 0, 7); c.fill()
+    def question(c): c.set_line_width(3); c.move_to(7.4, 8.4); c.curve_to(7.4, 1.6, 17, 1.8, 16.8, 8); c.curve_to(16.6, 11.4, 12, 11.4, 12, 15); c.stroke(); c.arc(12, 20, 2, 0, 7); c.fill()
+    def exclaim(c): c.move_to(9, 2.6); c.line_to(15, 2.6); c.line_to(13.6, 14.6); c.line_to(10.4, 14.6); c.close_path(); c.fill_preserve(); c.set_line_width(1); c.stroke(); c.arc(12, 19.6, 2.2, 0, 7); c.fill()
+    G += [("search", search), ("calendar", calendar), ("hammer", hammer), ("book", book), ("target", target), ("flag", flag), ("eye", eye), ("horseshoe", horseshoe), ("cart", cart), ("question", question), ("exclaim", exclaim),
+          ("down", st(lambda c: line(c, (5, 8.6), (12, 15.6), (19, 8.6)))), ("up", st(lambda c: line(c, (5, 15.4), (12, 8.4), (19, 15.4))))]
     s, c = surf(512, 512)
     for i, (n, f) in enumerate(G):
         c.save(); c.translate(i % 8*64+4, i//8*64+4); c.scale(56/24, 56/24); c.rectangle(-1, -1, 26, 26); c.clip(); c.push_group()

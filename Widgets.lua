@@ -575,6 +575,12 @@ function UI.GlassRing(parent, size)
 	return t
 end
 
+-- another picture for one made with UI.Glyph
+function UI.SetGlyph(glyph, name) P.SetGlyph(glyph, name) end
+-- Writes every text anew. The game loads a font when it is first needed, and what was written before that can stay empty. For what an app shows
+-- outside the phone right at login: call it a second or two later. UI.Rewrite(text) for one
+function UI.Rewrite(one) P.Rewrite(one) end
+
 -- UI.Steps(parent, width, { "Asked", "Invited", ... }): how far something is. :Set(k) the step it is at; :Set(k, true) that one is done too
 function UI.Steps(parent, width, names)
 	local f = CreateFrame("Frame", nil, parent)

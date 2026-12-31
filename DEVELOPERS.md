@@ -192,6 +192,7 @@ Create it out of combat: in combat `SecureButton` returns nil and `"combat"`.
 | `AppIcon(parent, size)` | a picture that looks like an app's icon in either style. `:SetApp({ icon, mark, marks })`, as in `RegisterApp` |
 | `Icon(parent, size)` | a texture for one of the game's icons, with round corners and a glass edge |
 | `Over(frame, radius, alpha, kind)`, `GlassRing(parent, size)` | Dark glass for something on the game's own screen, where the world shows through, and a round glass edge. Need `WoWMobile:Supports(6)` |
+| `Rewrite(text)` | Writes a text anew, or all of them. What an app shows outside the phone right at login can stay empty, as the game loads fonts late: call it a second or two later. Needs `WoWMobile:Supports(7)` |
 | `Paint(object, method, color, alpha)`, `Color(name)` | |
 
 Colors by name follow the player's theme: `bg surface raised line text sub faint accent on white black danger good warn up down`. `{ r, g, b, a }` works too but doesn't change.
@@ -205,7 +206,8 @@ are glass by themselves. An app made with the kit and named colors needs nothing
 - What deletes something: `style = "danger"`. On glass that is clear glass with red words.
 - `UI.IsGlass()` says which style the player has, for the rare case that needs to know.
 - What is chosen: `UI.Ring(frame, radius)`, a line around it. A box in `accent` behind a card would show through.
-Glyphs: `back chevron close check plus gear camera bell moon sun flip timer palette image sound trash info grid lock signal battery phone share circle coin bag shield star list text person minus wrench news chat clock layers`.
+Glyphs: `back chevron close check plus gear camera bell moon sun flip timer palette image sound trash info grid lock signal battery phone share circle coin bag shield star list text person minus wrench news chat clock layers`,
+and from `Supports(7)` on `search calendar hammer book target flag eye horseshoe cart question exclaim down up`.
 A tab can have a white drawing of your own instead: `{ screen, label, mark = file, marks = true }`.
 
 `Picture` to `GameIcon`, `scroll:Note(text)` (small print), `picture`, `strong` and `big` in rows and the last five glyphs need `WoWMobile:Supports(5)`.
