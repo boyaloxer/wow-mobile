@@ -103,12 +103,12 @@ local function makeIcon(parent, app)
 		press = press + 1
 		local mine = press
 		P.After(edit and .12 or HOLD, function()
-			if mine == press and self:IsVisible() and not Phone.current and IsMouseButtonDown("LeftButton") then startEdit() pick(self) end
+			if mine == press and self:IsVisible() and not Phone.current and IsMouseButtonDown("LeftButton") then self.began = not edit startEdit() pick(self) end
 		end)
 	end)
 	b:HookScript("OnMouseUp", function() press = press + 1 end)
 	b:RegisterForDrag("LeftButton")
-	b:SetScript("OnDragStart", function(self) press = press + 1 if not Phone.current then startEdit() pick(self) end end)
+	b:SetScript("OnDragStart", function(self) press = press + 1 if not Phone.current and not held then self.began = not edit startEdit() pick(self) end end)
 	return b
 end
 
@@ -242,15 +242,44 @@ local function target(x, y)
 	local r = math.max(0, math.min(ROWS - 1, math.floor((y - TOP + 12) / CELL_H)))
 	return grid, math.max(1, math.min(#grid + (held.from == grid and 0 or 1), (page - 1) * COLS * ROWS + r * COLS + c + 1))
 end
+-- Off the phone goes only a likeness of it. On its way out the others made room for it, here and there: all of that is undone, and it stands faintly
+-- where it was when it was picked up, so it's plain that it stays there.
+local function leave()
+	local b = held
+	if b.away then return end
+	b.away, b.edge = true, nil
+	grid, dock = { unpack(b.home.grid) }, { unpack(b.home.dock) }
+	b.from = b.home.docked and dock or grid
+	held, b.x = nil, nil
+	lay(true)
+	held = b
+	if page ~= b.home.page then toPage(b.home.page) end
+	b:SetAlpha(0)
+	P.Tween(b.under, .22, function(t) b:SetAlpha(.4 * t) end)
+end
+local function comeBack()
+	held.away = nil
+	P.EndTween(held.under)
+	P.EndTween(held)
+	held:SetParent(ph.homeScreen)
+	held:SetFrameLevel(ph.homeScreen:GetFrameLevel() + 12)
+	held:SetAlpha(.85)
+	held.under:Show()
+end
 local function follow()
 	local x, y = pointer()
+	-- off the phone: it becomes a shortcut there, and keeps its place here
+	local start
+	if not held.away then
+		local s = held:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		start = { (held:GetLeft() + held:GetRight()) / 2 * s, (held:GetTop() + held:GetBottom()) / 2 * s, ICON * s / 46 }
+	end
+	held.out = P.BesidePhone() and P.GhostShortcut(held.app, nil, start) or nil
+	if held.out then return leave() end
+	P.GhostShortcut()
+	if held.away then comeBack() end
 	held:ClearAllPoints()
 	held:SetPoint("TOPLEFT", ph.homeScreen, "TOPLEFT", x - held.dx, -(y - held.dy))
-	-- off the phone: it becomes a shortcut there, and keeps its place here
-	held.out = P.BesidePhone() and P.GhostShortcut(held.app) or nil
-	held:SetAlpha(held.out and 0 or .85)
-	if held.out then return end
-	P.GhostShortcut()
 	-- at the edge of the screen the next page comes
 	local way = x < EDGE and -1 or x > P.W - EDGE and 1 or nil
 	if way and pages > 1 then
@@ -271,9 +300,21 @@ local function letGo()
 	local b = held
 	held = nil
 	b.moved = GetTime()
+	if b.away then
+		local out = b.out
+		b.away, b.out = nil, nil
+		if out and P.Shortcut(b.app, out) then P.SettleGhost() else P.GhostShortcut() end
+		-- it is in its place already: there it comes back to full strength
+		P.EndTween(b.under)
+		local a = b:GetAlpha()
+		P.Tween(b.under, .25, function(t) b:SetAlpha(P.Lerp(a, 1, t)) end)
+		remember()
+		P.Sound("tap")
+		if b.began then P.EndEdit() end -- the apps came loose only for this one
+		return
+	end
 	b:SetAlpha(1)
 	P.GhostShortcut()
-	if b.out then P.Shortcut(b.app, b.out) b.out = nil end
 	-- it glides from the pointer to its place
 	local x, y = b:GetLeft(), b:GetTop()
 	local parent = b.from == dock and ph.homeScreen.dock or ph.homeScreen.grid
@@ -291,6 +332,8 @@ function pick(b)
 	b.dx, b.dy = x - (b:GetLeft() - ph.screen:GetLeft()), y - (ph.screen:GetTop() - b:GetTop())
 	b.from = grid
 	for _, app in ipairs(dock) do if app == b.app then b.from = dock end end
+	b.home = { grid = { unpack(grid) }, dock = { unpack(dock) }, docked = b.from == dock, page = page } -- how it all stood
+	P.EndTween(b.under)
 	held = b
 	b:SetParent(ph.homeScreen)
 	b:SetFrameLevel(ph.homeScreen:GetFrameLevel() + 12)
@@ -333,7 +376,7 @@ function P.EndEdit()
 		b.tex:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
 		b.tex:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
 	end
-	lay()
+	lay(true) -- (those still on their way get there)
 	words()
 end
 

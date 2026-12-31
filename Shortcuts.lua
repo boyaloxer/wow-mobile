@@ -180,21 +180,25 @@ local function lay()
 				end
 				h:Show()
 			end
-			f.keep = true
+			f.keep, f.slot = true, slot
 			f:Badge()
 		end)
 	end
-	for _, f in pairs(faces) do f:SetShown(f.keep or false) end
+	for _, f in pairs(faces) do
+		if f:IsShown() and not f.keep then f.lost = GetTime() end
+		f:SetShown(f.keep or false)
+	end
 end
 local soon
 local function laySoon()
 	if soon then return end
 	soon = true
-	P.After(.05, function() soon = nil lay() end)
+	P.After(0, function() soon = nil lay() end) -- (the next frame: until then the macro's own picture is there)
 end
 -- true when it's in. What was in that slot is then on the pointer, as always in the game
-local function lock(app, b)
-	local slot = slotOf(b)
+local busy, grab
+local function lock(app, slot)
+	if type(slot) == "table" then slot = slotOf(slot) end
 	if InCombatLockdown() or not slot then return false end
 	local ours, names = macros()
 	if not ours[app.id] then
@@ -206,11 +210,71 @@ local function lock(app, b)
 		if not ours[app.id] then P.Print("There is no room for another macro, and " .. app.name .. " needs one to stand on an action bar. Delete one you don't use, then try again.") return false end
 	end
 	if rawget(_G, "ClearCursor") then ClearCursor() end
+	busy = true
 	PickupMacro(ours[app.id][1])
 	PlaceAction(slot)
+	busy = false
+	if not grab() then lay() end
 	laySoon()
 	return true
 end
+
+-- Taken off a bar again, the game would show the macro's picture on the pointer, and that can't be ours. So the pointer is emptied at once, and the
+-- app is carried by us, the way it came: our icon, which lies down on the button it is over.
+local carry
+local hand = CreateFrame("Button", nil, UIParent) -- with no button of the mouse down, the next click must reach this, not an ability under it
+hand:SetAllPoints(UIParent)
+hand:SetFrameStrata("TOOLTIP")
+hand:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+hand:Hide()
+local walk = CreateFrame("Frame")
+walk:Hide()
+local function drop(take)
+	local c = carry
+	if not c then return end
+	carry = nil
+	walk:Hide()
+	hand:Hide()
+	local at = take and P.GhostShortcut(c.app, true)
+	if at and at.slot and lock(c.app, at.slot) then P.SettleGhost() else P.SettleGhost(true) end
+end
+walk:SetScript("OnUpdate", function()
+	if carry.down and not IsMouseButtonDown("LeftButton") then return drop(true) end
+	P.GhostShortcut(carry.app, true)
+end)
+hand:SetScript("OnClick", function(_, button) drop(button == "LeftButton") end)
+function grab()
+	if carry or busy or InCombatLockdown() or not rawget(_G, "GetCursorInfo") or not rawget(_G, "ClearCursor") then return end
+	local kind, i = GetCursorInfo()
+	kind, i = plain(kind), plain(i)
+	if kind ~= "macro" or not i then return end
+	local _, names = macros()
+	local name = plain((GetMacroInfo(i)))
+	local app = name and names[name]
+	if not app then return end
+	-- only one that was on a bar until now: out of the game's list of macros it can go anywhere
+	local from
+	local text = rawget(_G, "C_ActionBar") and C_ActionBar.GetActionText or GetActionText
+	for _, f in pairs(faces) do
+		if f.app == app and f.slot and (f:IsShown() or f.lost and GetTime() - f.lost < .3) and not (plain((GetActionInfo(f.slot))) == "macro" and plain(text(f.slot)) == name) then from = f.slot end
+	end
+	if not from then return end
+	ClearCursor()
+	carry = { app = app, from = from, down = IsMouseButtonDown("LeftButton") }
+	lay()
+	P.GhostShortcut(app, true)
+	hand:SetShown(not carry.down)
+	walk:Show()
+	return true
+end
+P.On("CURSOR_CHANGED", function() if not busy and not grab() then P.After(0, grab) end end)
+-- a fight begins, and then nothing can be put on a bar: it goes back to where it was
+P.On("PLAYER_REGEN_DISABLED", function()
+	local c = carry
+	if not c then return end
+	drop(false)
+	if not plain((GetActionInfo(c.from))) then lock(c.app, c.from) end
+end)
 P.faces = faces
 for e in ("ACTIONBAR_SLOT_CHANGED ACTIONBAR_PAGE_CHANGED UPDATE_BONUS_ACTIONBAR UPDATE_MACROS UPDATE_SHAPESHIFT_FORM PLAYER_ENTERING_WORLD EDIT_MODE_LAYOUTS_UPDATED"):gmatch("%S+") do P.On(e, laySoon) end
 
@@ -257,8 +321,7 @@ local function make(app)
 	b:SetScript("OnDragStop", function(self)
 		self:SetScript("OnUpdate", nil)
 		self:SetAlpha(1)
-		P.GhostShortcut()
-		if self.over and lock(app, self.over) then P.Shortcut(app, false) end
+		if self.over and lock(app, self.over) then P.Shortcut(app, false) P.SettleGhost() else P.GhostShortcut() end
 		self.over = nil
 	end)
 	P.Tip(b, app.name, "Click to open it, and again to put it away.\nDrag to move, also onto an action bar. Right-click to take it off your screen.")
@@ -286,7 +349,7 @@ function P.Shortcut(app, on)
 		local n = 0
 		for _ in pairs(P.db.shortcuts) do n = n + 1 end
 		on = { x = 60 + math.floor(n / 6) * (SIZE + GAP), y = UIParent:GetHeight() * .62 - n % 6 * (SIZE + GAP) }
-	elseif on and on.slot and lock(app, on.slot) then return
+	elseif on and on.slot and lock(app, on.slot) then return true
 	elseif on then on.slot = nil on.x, on.y = snap(app.id, on.x, on.y) end
 	P.db.shortcuts[app.id] = on or nil
 	fill()
@@ -301,7 +364,24 @@ function P.BesidePhone()
 	local s = shell:GetEffectiveScale()
 	return x < shell:GetLeft() * s - 6 or x > shell:GetRight() * s + 6 or y < shell:GetBottom() * s - 6 or y > shell:GetTop() * s + 6
 end
-function P.GhostShortcut(app)
+local function hang(g, x, y, k)
+	g:SetScale(k)
+	g:ClearAllPoints()
+	g:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / k, y / k)
+end
+-- let go. In a slot: it stays until the button wears its icon. thrown: nowhere, it shrinks away
+function P.SettleGhost(thrown)
+	local g = ghost
+	ghost = nil
+	if not g then return end
+	if not thrown then hang(g, g.x, g.y, g.k) return P.After(.06, function() g:Hide() end) end
+	local k, x, y = g.k, g.x, g.y
+	P.Tween(g, .16, function(t)
+		hang(g, x, y, k * P.Lerp(1, .6, t))
+		g:SetAlpha(.85 * (1 - t))
+	end, function() g:Hide() end)
+end
+function P.GhostShortcut(app, free, start) -- free: it doesn't line up with the ones on the game screen. start: where it comes from, and how big: { x, y, scale }
 	if ghost and ghost.app ~= app then ghost:Hide() ghost = nil end
 	if not app then return end
 	if not ghost then
@@ -312,17 +392,24 @@ function P.GhostShortcut(app)
 		ghost:SetAlpha(.85)
 		P.Dressed(P.OverLook, face, ghost, app)
 	end
-	local x, y = snap(app.id, pointer())
+	local x, y = pointer()
+	if not free then x, y = snap(app.id, x, y) end
 	local over, k = slotUnder(), 1
 	if over then -- it shows where it would lock in
 		local s = over:GetEffectiveScale() / UIParent:GetEffectiveScale()
 		k = over:GetWidth() * s / SIZE
 		x, y = (over:GetLeft() + over:GetRight()) / 2 * s, (over:GetTop() + over:GetBottom()) / 2 * s
 	end
-	ghost:SetScale(k)
-	ghost:SetAlpha(over and 1 or .85)
-	ghost:ClearAllPoints()
-	ghost:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / k, y / k)
+	-- onto a button, off it again and out of the phone it glides, in a tenth of a second; else it sticks to the pointer
+	local g, now = ghost, GetTime()
+	local was = g.x and { g.nowX, g.nowY, g.nowK } or start
+	if was and (not g.x or g.over ~= over) and not P.db.reduceMotion then g.since, g.dx, g.dy, g.dk = now, was[1] - x, was[2] - y, was[3] - k end
+	g.over, g.k, g.x, g.y = over, k, x, y
+	local e = g.since and math.max(0, 1 - (now - g.since) / .1) or 0
+	e = e * e
+	g.nowX, g.nowY, g.nowK = x + e * (g.dx or 0), y + e * (g.dy or 0), k + e * (g.dk or 0)
+	g:SetAlpha(over and 1 or .85)
+	hang(g, g.nowX, g.nowY, g.nowK)
 	return { x = x, y = y, slot = over }
 end
 
