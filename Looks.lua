@@ -147,7 +147,28 @@ function P.PlaceButtons()
 	if ph.handles then for _, k in ipairs({ "side", "home" }) do ph.handles[k]:SetShown(ph.handles.on and b[k].look ~= "off") end end
 end
 
--- Handles over the buttons, to drag them, as long as this app's page is open
+-- what is meant lights up in one colour for a moment: the frame, or a button on it. One that is lit already doesn't start from dark again
+local LIT = .6
+local function light(g)
+	local lit = g:IsShown() and 1 or 0
+	P.EndTween(g)
+	g:Show()
+	g:SetAlpha(LIT)
+	g.n = (g.n or 0) + 1
+	if P.db.reduceMotion then
+		local n = g.n
+		return P.After(1.8, function() if g.n == n then g:Hide() end end)
+	end
+	P.Tween(g, 2, function(t) g:SetAlpha(LIT * math.max(lit, P.Part(t, 0, .08)) * (1 - P.Part(t, .55, 1))) end, function() g:Hide() end, "linear")
+end
+local function dark(g)
+	g.n = (g.n or 0) + 1
+	P.EndTween(g)
+	g:Hide()
+end
+
+-- Handles over the buttons, to drag them, as long as this app's page is open. They light up when the page opens, when something about them is changed,
+-- and under the pointer.
 local function handles()
 	if ph.handles then return ph.handles end
 	local set = {}
@@ -158,19 +179,25 @@ local function handles()
 		f:SetPoint("TOPLEFT", at, "TOPLEFT", -8, 8)
 		f:SetPoint("BOTTOMRIGHT", at, "BOTTOMRIGHT", 8, -8)
 		f:EnableMouse(true)
-		if k == "home" then -- round, like the button
-			local t = P.Tex(f, "circle", "BACKGROUND")
-			t:SetAllPoints(f)
-			P.Paint(t, "SetVertexColor", "accent", .45)
-			P.Tex(f, "glass\\round", "BORDER"):SetAllPoints(f)
-		else
-			P.Round(f, 10, "accent", .35)
-			P.UI.Ring(f, 10)
-		end
+		local g = CreateFrame("Frame", nil, f)
+		f.glow = g
+		g:SetPoint("TOPLEFT", at, "TOPLEFT", 0, 0)
+		g:SetPoint("BOTTOMRIGHT", at, "BOTTOMRIGHT", 0, 0)
+		if k == "home" then
+			local t = P.Tex(g, "circle", "ARTWORK")
+			t:SetAllPoints(g)
+			P.Paint(t, "SetVertexColor", "accent")
+		else P.Round(g, 4, "accent") end
+		g:Hide()
 		P.Tip(f, k == "side" and "Side button" or "Home button", "Drag it to where you want it.")
 		local dx, dy
 		local function follow()
-			if not IsMouseButtonDown("LeftButton") then f:SetScript("OnUpdate", nil) return end
+			if not IsMouseButtonDown("LeftButton") then
+				f:SetScript("OnUpdate", nil)
+				f.drag = nil
+				if not f.over then light(g) end
+				return
+			end
 			local x, y = GetCursorPosition()
 			local s = ph.shell:GetEffectiveScale()
 			API:SetButton(k, { x = math.max(0, math.min(1, (x / s - ph.shell:GetLeft() - dx) / ph.shell:GetWidth())), y = math.max(0, math.min(1, (ph.shell:GetTop() - y / s - dy) / ph.shell:GetHeight())) })
@@ -179,9 +206,24 @@ local function handles()
 			local x, y = GetCursorPosition()
 			local s, cx, cy = ph.shell:GetEffectiveScale(), at:GetCenter()
 			dx, dy = x / s - cx, cy - y / s
+			f.drag = true
 			f:SetScript("OnUpdate", follow)
 		end)
-		f:SetScript("OnHide", function() f:SetScript("OnUpdate", nil) end)
+		f:HookScript("OnEnter", function()
+			f.over = true
+			dark(g)
+			g:SetAlpha(LIT)
+			g:Show()
+		end)
+		f:HookScript("OnLeave", function()
+			f.over = nil
+			if not f.drag then light(g) end
+		end)
+		f:SetScript("OnHide", function()
+			f:SetScript("OnUpdate", nil)
+			f.over, f.drag = nil, nil
+			dark(g)
+		end)
 		set[k] = f
 	end
 	ph.handles = set
@@ -189,15 +231,17 @@ local function handles()
 end
 function API:ShowButtonHandles(on)
 	if not ph.shell then return end
-	handles().on = on and Phone.current or nil
+	local h = handles()
+	h.on = on and Phone.current or nil
 	P.PlaceButtons()
+	if on then for _, k in ipairs({ "side", "home" }) do if h[k]:IsShown() then light(h[k].glow) end end end
 end
 -- WoWMobile:HighlightFrame(): the frame in use lights up for a moment, to say "this one". HighlightFrame(false) ends it early.
 function API:HighlightFrame(on)
 	if not ph.shell then return end
 	local id = modelId()
 	ph.glows = ph.glows or {}
-	for _, o in pairs(ph.glows) do P.EndTween(o) o:Hide() end
+	for _, o in pairs(ph.glows) do dark(o) end
 	if on == false then return end
 	local g = ph.glows[id]
 	if not g then
@@ -218,14 +262,7 @@ function API:HighlightFrame(on)
 		end
 		ph.glows[id] = g
 	end
-	g:Show()
-	g:SetAlpha(.6)
-	if P.db.reduceMotion then
-		local n = (g.n or 0) + 1
-		g.n = n
-		return P.After(1.8, function() if g.n == n then g:Hide() end end)
-	end
-	P.Tween(g, 2, function(t) g:SetAlpha(.6 * P.Part(t, 0, .08) * (1 - P.Part(t, .55, 1))) end, function() g:Hide() end, "linear")
+	light(g)
 end
 P.Watch("MOVED", function() -- the app that asked for them is gone
 	local h = ph.handles
@@ -272,6 +309,8 @@ function API:SetButton(which, o)
 		b.x, b.y, b.size = tonumber(o.x) or b.x, tonumber(o.y) or b.y, tonumber(o.size) and math.max(.4, math.min(3, o.size)) or b.size
 	end
 	P.PlaceButtons()
+	local h = ph.handles and ph.handles.on and ph.handles[which]
+	if h and h:IsShown() and not h.drag and not h.over then light(h.glow) end
 end
 
 ---------------------------------------------------------------------------
