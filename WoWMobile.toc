@@ -2,7 +2,7 @@
 ## Title: WoW Mobile
 ## Notes: Your addons, in the interface everyone already knows: a phone. An addon and framework; apps are addons of their own.
 ## Author: boyaloxer
-## Version: 3.0.0-alpha41
+## Version: 3.0.0-alpha42
 ## X-License: GPL-2.0-only
 ## X-Copyright: (C) 2026 boyaloxer
 ## IconTexture: Interface\AddOns\WoWMobile\Media\icon

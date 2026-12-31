@@ -560,6 +560,21 @@ function UI.Tile(parent, size, glyph, colour)
 	return tile
 end
 
+-- Glass for what lies on the game's own screen, not on the phone: it is dark, and the world shows through. kind: "card", or "small" for a low one
+function UI.Over(frame, radius, alpha, kind)
+	kind = kind or "card"
+	P.Shade(frame, kind, radius)
+	local p = P.Nine(frame, "round", .375, radius, "BACKGROUND", 1)
+	p:SetColor({ .035, .06, .075 }, alpha or .58)
+	return P.Rim(p, frame, kind, radius)
+end
+-- the edge of a round piece of glass, like the one around a portrait
+function UI.GlassRing(parent, size)
+	local t = P.Exact(P.Tex(parent, "glass\\round", "OVERLAY", 2))
+	t:SetSize(size, size)
+	return t
+end
+
 -- UI.Steps(parent, width, { "Asked", "Invited", ... }): how far something is. :Set(k) the step it is at; :Set(k, true) that one is done too
 function UI.Steps(parent, width, names)
 	local f = CreateFrame("Frame", nil, parent)

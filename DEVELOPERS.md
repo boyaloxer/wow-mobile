@@ -191,6 +191,7 @@ Create it out of combat: in combat `SecureButton` returns nil and `"combat"`.
 | `Glyph(parent, name, size, color)`, `Box(parent, radius, color)` | |
 | `AppIcon(parent, size)` | a picture that looks like an app's icon in either style. `:SetApp({ icon, mark, marks })`, as in `RegisterApp` |
 | `Icon(parent, size)` | a texture for one of the game's icons, with round corners and a glass edge |
+| `Over(frame, radius, alpha, kind)`, `GlassRing(parent, size)` | Dark glass for something on the game's own screen, where the world shows through, and a round glass edge. Need `WoWMobile:Supports(6)` |
 | `Paint(object, method, color, alpha)`, `Color(name)` | |
 
 Colors by name follow the player's theme: `bg surface raised line text sub faint accent on white black danger good warn up down`. `{ r, g, b, a }` works too but doesn't change.

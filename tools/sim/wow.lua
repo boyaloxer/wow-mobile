@@ -123,6 +123,7 @@ function T:SetVertexColor(r, g, b, a) self.color = { num(r, "color"), num(g, "co
 function T:SetBlendMode(b) assert(({ BLEND = 1, ADD = 1, MOD = 1 })[b]) self.blend = b end
 function T:SetRotation(a) self.rot = num(a, "SetRotation") end
 function T:AddMaskTexture(m) self.mask = m end
+function S:SetFormattedText(f, ...) self:SetText(f:format(...)) end
 SIM.files = {}
 local L = {}
 function F:CreateLine(_, layer) return region(self, "Line", L, layer) end
