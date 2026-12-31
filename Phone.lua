@@ -61,6 +61,7 @@ end
 function Phone.ApplySize()
 	if not win then return end
 	win:SetScale(scale())
+	P.Hairs()
 	place()
 	P.Emit("MOVED")
 end

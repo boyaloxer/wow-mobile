@@ -49,7 +49,7 @@ app:AddScreen("main", {
 
 ## Screens
 
-`app:AddScreen(name, { title, build, onShow, onHide, transparent, back })`
+`app:AddScreen(name, { title, build, onShow, onHide, transparent, back, corner })`
 
 - `build(body, app)` runs once, the first time the screen is shown. `body` is a frame 360 wide (more on a tablet, see `tablet`). Use `body:GetWidth()` and `body:GetHeight()`. When the player changes between a phone and a tablet, your screens are built once more.
 - `onShow(body, arg)` runs every time. `onHide(body)` too.

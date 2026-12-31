@@ -112,6 +112,16 @@ function P.Fill(host, colour, alpha, depth, order)
 	P.Paint(pic, "SetVertexColor", colour, alpha)
 	return pic
 end
+-- A line between two rows, exactly one dot of the monitor high. One unit of a phone drawn small is less than a dot, and then the game leaves out
+-- some of the lines and shows others. what: a texture or a frame
+local hairs = setmetatable({}, { __mode = "k" })
+local function hair(what)
+	local _, high = (rawget(_G, "GetPhysicalScreenSize") or function() end)()
+	local dots = what:GetEffectiveScale() * (tonumber(high) or 768) / 768
+	what:SetHeight(dots > .05 and 1 / dots or 1)
+end
+function P.Hair(what) hairs[what] = true hair(what) return what end
+function P.Hairs() for what in pairs(hairs) do hair(what) end end -- the phone has another size now
 function P.SetGlyph(t, name)
 	local g = P.GLYPHS[name] or P.GLYPHS.grid
 	t:SetTexCoord(g[1], g[2], g[3], g[4])

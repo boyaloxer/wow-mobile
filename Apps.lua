@@ -109,7 +109,8 @@ end
 ---------------------------------------------------------------------------
 -- Screens
 ---------------------------------------------------------------------------
--- app:AddScreen("main", { title, build = function(body, app), onShow = function(body, arg), onHide, transparent, back })
+-- app:AddScreen("main", { title, build = function(body, app), onShow = function(body, arg), onHide, transparent, back, corner })
+-- corner: a small round button across from the title, { glyph = "list", open = "log" } or with onClick = function(body)
 function App:AddScreen(name, def)
 	if type(name) ~= "string" or type(def) ~= "table" or type(def.build) ~= "function" then error("AddScreen(name, { build = function })", 2) end
 	self.defs[name] = def
@@ -172,7 +173,7 @@ local function buildRoot(app)
 			local cover = P.Fill(bar, "surface", nil, "BACKGROUND", 1) -- squares off the round top corners
 			cover:SetPoint("TOPLEFT") cover:SetPoint("TOPRIGHT") cover:SetHeight(42)
 			local line = P.Fill(bar, "line", nil, "BORDER")
-			line:SetPoint("TOPLEFT") line:SetPoint("TOPRIGHT") line:SetHeight(1)
+			line:SetPoint("TOPLEFT") line:SetPoint("TOPRIGHT") P.Hair(line)
 		end
 		for i, t in ipairs(app.tabs) do
 			local b = CreateFrame("Button", nil, bar)
@@ -267,6 +268,11 @@ local function ensure(app, name)
 		s.back = P.UI.IconButton(s, { glyph = "back", size = round and 38 or 40, glyphSize = round and 17 or 20, color = def.transparent and "white" or round and "text" or "accent", background = round and "raised" or nil, onClick = function() app:Back() end })
 		s.back:SetPoint("LEFT", s, "TOPLEFT", side + (P.IsGlass() and 16 or 8), -(P.STATUS + HEAD() / 2))
 	end
+	if def.corner and def.title then -- something small across from the title, for what is seldom needed
+		local c = def.corner
+		s.corner = P.UI.IconButton(s, { glyph = c.glyph or "list", size = 34, glyphSize = 16, color = "sub", background = P.IsGlass() and "raised" or nil, onClick = function() if c.open then app:Open(c.open) elseif c.onClick then P.Guard(app, "corner", c.onClick, s.body) end end })
+		s.corner:SetPoint("RIGHT", s, "TOPRIGHT", -(side + 16), -(P.STATUS + HEAD() / 2))
+	end
 	if app.tabs then bottom = bottom + TABS end -- (the bar stays on deeper pages too)
 	if def.transparent then top, bottom = 0, 0 end -- the whole glass
 	local body = CreateFrame("Frame", nil, s)
@@ -275,6 +281,7 @@ local function ensure(app, name)
 	body.app, body.name, body.wmPage, s.body = app, name, true, body
 	function body:SetTitle(t) if s.title then s.title:SetText(t) end end
 	if s.back then s.back:SetFrameLevel(body:GetFrameLevel() + 20) end
+	if s.corner then s.corner:SetFrameLevel(body:GetFrameLevel() + 20) end
 	app.screens[name] = s
 	if not P.Guard(app, "build", def.build, body, app) then
 		app.screens[name] = nil

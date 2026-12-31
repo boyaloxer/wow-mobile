@@ -8,10 +8,79 @@ local app = P.API:RegisterApp({ id = "settings", name = "Settings", icon = P.MED
 local function wide() return P.W - 32 end -- a page of this size of screen
 local function bool(key) return { get = function() return P.db[key] end, set = function(v) P.Set(key, v) end } end
 
+-- Everything there is to find: { title, page it is on, words it is looked for with, glyph, screen or switch }
+local FIND = {
+	{ "Phone or tablet", nil, "model device halo slate classic clear tank canvas folio frame", "phone", "model" },
+	{ "Finish", "Phone or tablet", "color colour frame case class silver", "phone", "model" },
+	{ "Look", nil, "theme appearance design", "palette", "look" },
+	{ "Style", "Look", "glass classic theme", "palette", "look" },
+	{ "Theme", "Look", "dark light mode night", "sun", "look", classic = true },
+	{ "Accent color", "Look", "colour theme", "palette", "look", classic = true },
+	{ "Wallpaper", "Look", "background picture image", "image", "look" },
+	{ "Size", "Look", "scale bigger smaller large small zoom", "phone", "look" },
+	{ "Reduce motion", "Look", "animation animations slide", "flip", bool = "reduceMotion" },
+	{ "Home screen widgets", nil, "clock cards", "grid", bool = "widgets" },
+	{ "Lock screen", nil, "away unlock sleep", "lock", bool = "lock" },
+	{ "Sounds", nil, "mute volume audio noise", "sound", bool = "sound" },
+	{ "24-hour clock", nil, "time am pm", "timer", bool = "clock24" },
+	{ "Minimap button", nil, "icon map", "phone", bool = "minimap" },
+	{ "Click away to close", nil, "outside tap beside", "share", bool = "tapAway" },
+	{ "Put away in combat", nil, "fight hide close", "close", bool = "combatHide" },
+	{ "Notifications", nil, "alerts messages banner", "bell", "notify" },
+	{ "Quiet", "Notifications", "do not disturb mute silent dnd", "bell", bool = "dnd" },
+	{ "Banners in the phone", "Notifications", "alerts", "bell", bool = "banners" },
+	{ "Banners while it's put away", "Notifications", "alerts closed", "bell", bool = "awayBanners" },
+	{ "Apps", nil, "extensions addons installed", "grid", "apps" },
+	{ "Reset the home screen", "Apps", "order icons arrange", "grid", "apps" },
+}
+local function finder(body, s, all) -- all: what the page shows otherwise
+	local found, rows, none = nil, {}
+	local function build()
+		found = UI.Group(s.body)
+		for _, f in ipairs(FIND) do
+			if not (f.classic and P.IsGlass()) then
+				local r = found:Row({ glyph = f[4], title = f[1], sub = f[2], toggle = f.bool and bool(f.bool) or nil, chevron = not f.bool, onClick = not f.bool and function() app:Open(f[5]) end or nil })
+				rows[#rows + 1] = { r, f[1]:lower(), ((f[2] or "") .. " " .. f[3]):lower() }
+			end
+		end
+		for _, a in ipairs(P.order) do
+			rows[#rows + 1] = { found:Row({ icon = a, title = a.name, sub = "Apps", chevron = true, onClick = function() app:Open("app", a) end }), a.name:lower(), "app " .. a.id:lower() }
+		end
+		none = UI.Empty(s.body, wide(), app)
+		none:Say("Nothing found", "Try another word.")
+		s:Add(found, 14) s:Add(none, 14)
+	end
+	return function(text)
+		local words = {}
+		for w in text:lower():gmatch("%S+") do words[#words + 1] = w end
+		local on, n = #words > 0, 0
+		if on and not found then build() end
+		for _, g in ipairs(all) do g:SetShown(not on) end
+		if found then
+			for _, r in ipairs(rows) do
+				local fits = on
+				for _, w in ipairs(words) do -- every word begins one of its own
+					if not ((" " .. r[2] .. " " .. r[3]):find(" " .. w, 1, true)) then fits = false end
+				end
+				r[1]:SetShown(fits)
+				if fits then n = n + 1 r[1]:Set({}) end
+			end
+			found:Layout()
+			found:SetShown(n > 0)
+			none:SetShown(on and n == 0)
+		end
+		s:Layout()
+		s:ScrollTo(0, true)
+	end
+end
+
 app:AddScreen("main", { title = "Settings",
 	build = function(body)
 		local s = UI.Scroll(body)
-		local look = s:Add(UI.Group(s.body), 8)
+		local all = {}
+		local find = finder(body, s, all)
+		body.search = s:Add(UI.Input(s.body, { hint = "Search", max = 30, clear = true, width = wide(), onChange = function(t) find(t) end }), 8)
+		local look = s:Add(UI.Group(s.body), 14)
 		look:Row({ glyph = "phone", glyphColor = { .1, .68, .62 }, title = "Phone or tablet", chevron = true, onClick = function() app:Open("model") end })
 		look:Row({ glyph = "palette", glyphColor = { .55, .36, .95 }, title = "Look", chevron = true, onClick = function() app:Open("look") end })
 		look:Row({ glyph = "bell", glyphColor = { .96, .35, .32 }, title = "Notifications", chevron = true, onClick = function() app:Open("notify") end })
@@ -32,6 +101,7 @@ app:AddScreen("main", { title = "Settings",
 		about:Row({ glyph = "info", glyphColor = { .45, .48, .56 }, title = "Version", value = P.VERSION })
 		s:Layout()
 		body.rows = { use }
+		all[1], all[2], all[3] = look, use, about
 	end,
 	onShow = function(body) for _, g in ipairs(body.rows) do for _, r in ipairs(g.rows) do r:Set({}) end end end,
 })

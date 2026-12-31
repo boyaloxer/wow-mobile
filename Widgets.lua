@@ -20,6 +20,8 @@ function UI.IsGlass() return P.IsGlass() end -- which of the two styles the play
 -- how wide a thing is that fills the page it is on, with the usual 16 at each side
 function UI.Wide(parent) return P.PageWidth(P.OwnerOf(parent)) - 32 end
 function UI.Color(name, alpha) return P.Rgba(name, alpha) end
+-- UI.Hair(texture or frame): one dot of the monitor high, for a line between two rows. SetHeight(1) loses some of them on a small phone
+function UI.Hair(what) return P.Hair(what) end
 function UI.Glyph(parent, name, size, colour) return P.Glyph(parent, name, size or 20, colour) end
 -- "sheet": for what lies over a page and has to hide it
 function UI.Box(parent, radius, colour, alpha)
@@ -711,7 +713,7 @@ function UI.Group(parent, width)
 		local w = self:GetWidth()
 		r:SetSize(w, P.IsGlass() and (o.height and o.height + 4 or o.big and 80 or o.picture and 64 or o.sub and 62 or 54) or o.height or (o.big and 76 or o.picture and 62 or o.sub and 58 or 50))
 		r.line = P.Fill(r, "line", nil, "BORDER")
-		r.line:SetHeight(1)
+		P.Hair(r.line)
 		local x = 16
 		if o.icon then
 			r.icon = P.AppIcon(r, o.big and 50 or 34)
