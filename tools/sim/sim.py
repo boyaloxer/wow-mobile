@@ -96,7 +96,9 @@ class Sim:
                 if d["mask"]:
                     m = tex(d["mask"]).getchannel("A") if "AddOns" in d["mask"] else Image.new("L", (8, 8), 255); q = [d["mr"][i]*k for i in (1, 2, 3, 4)]; q = (q[0], H-q[3], q[2], H-q[1]); kx, ky = m.width/max(q[2]-q[0], 1e-3), m.height/max(q[3]-q[1], 1e-3)
                     cut = sample(m, size, ((x0-q[0])*kx, (y0-q[1])*ky, (x1-q[0])*kx, (y1-q[1])*ky), d["mw"] != "CLAMP"); lay.putalpha(Image.fromarray((np.asarray(lay)[..., 3].astype(float)*cut/255).astype(np.uint8)))
-                arr = np.asarray(lay).astype(float); arr[..., :3] *= c; lay = Image.fromarray(arr.astype(np.uint8), "RGBA"); pos = (x0, y0)
+                arr = np.asarray(lay).astype(float)
+                if d["gray"]: arr[..., :3] = (arr[..., :3] @ [.3, .59, .11])[..., None]
+                arr[..., :3] *= c; lay = Image.fromarray(arr.astype(np.uint8), "RGBA"); pos = (x0, y0)
                 if d["rot"]: lay = lay.rotate(np.degrees(d["rot"]), Image.BICUBIC, expand=True); pos = ((x0+x1-lay.width)//2, (y0+y1-lay.height)//2)
             if d["blend"] in ("MOD", "ADD"):
                 if lay.width*lay.height > 9e6 and (pos[0] < 0 or pos[1] < 0): q = (max(0, -pos[0]), max(0, -pos[1]), min(lay.width, W-pos[0]), min(lay.height, H-pos[1])); lay = lay.crop(q); pos = (pos[0]+q[0], pos[1]+q[1])

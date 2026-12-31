@@ -122,6 +122,7 @@ function GetPhysicalScreenSize() return 1920, SIM.dots or 1080 end
 function T:SetTexCoord(a, b, c, d, e, _, _, h) if h then a, b, c, d = a, e, b, h end self.tc = { num(a, "tc"), num(b, "tc"), num(c, "tc"), num(d, "tc") } end
 function T:SetVertexColor(r, g, b, a) self.color = { num(r, "color"), num(g, "color"), num(b, "color"), a or 1 } end
 function T:SetBlendMode(b) assert(({ BLEND = 1, ADD = 1, MOD = 1 })[b]) self.blend = b end
+function T:SetDesaturated(on) self.gray = on and true or false end
 function T:SetRotation(a) self.rot = num(a, "SetRotation") end
 function T:AddMaskTexture(m) self.mask = m end function T:RemoveMaskTexture(m) if self.mask == m then self.mask = nil end end function T:GetTexCoord() local c = self.tc or { 0, 1, 0, 1 } return c[1], c[3], c[1], c[4], c[2], c[3], c[2], c[4] end
 function R:GetSize() return self:GetWidth(), self:GetHeight() end function R:GetNumPoints() return #self.points end function R:GetPoint(i) local q = self.points[i or 1] if q then return q.p, q.rel, q.rp, q.x, q.y end end
@@ -292,7 +293,7 @@ function SIM.draws()
 				local l, b, R_, t = r:Rect()
 				if l then
 					local e = r.kind == "Line" and { r:Ends() } or {}
-					out[#out + 1] = { x0 = e[1], y0 = e[2], x1 = e[3], y1 = e[4], th = r.th, kind = r.kind, l = l, b = b, r = R_, t = t, a = alpha * r.alpha * (r.color[4] or 1), c = r.color, clip = clip, file = r.file, tc = r.tc, mask = r.mask and r.mask.file, mr = r.mask and { r.mask:Rect() }, mw = r.mask and r.mask.wrap, blend = r.blend, rot = r.rot, s = r:EffScale(),
+					out[#out + 1] = { x0 = e[1], y0 = e[2], x1 = e[3], y1 = e[4], th = r.th, kind = r.kind, l = l, b = b, r = R_, t = t, a = alpha * r.alpha * (r.color[4] or 1), c = r.color, clip = clip, file = r.file, tc = r.tc, mask = r.mask and r.mask.file, mr = r.mask and { r.mask:Rect() }, mw = r.mask and r.mask.wrap, blend = r.blend, rot = r.rot, gray = r.gray, s = r:EffScale(),
 						lines = r.kind == "FontString" and r:Lines(), size = r.size, font = r.font, justify = r.justify, spacing = r.spacing, key = { STRATA[f.strata], f.level, r.layer, r.kind == "FontString" and 1 or 0, r.sub, r.seq } }
 				end
 			end
