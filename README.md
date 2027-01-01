@@ -16,15 +16,6 @@ WoW Mobile comes standard with Settings and Camera, but additional apps can be d
 - **Out of the way.** Open it from the minimap or with a key. Click beside it and it's gone.
 - **Apps on your game screen.** Hold an app, drag it off the phone, and it stays there: one click opens it, and a red number says there's news. Let go over a button of an action bar, and it locks in there like an ability, with a key and all.
 
-## For developers
-
-You bring the idea, and WoW Mobile brings the interface: screens, buttons, lists, tabs, saved data, notifications and a look that fits every
-other app. An app is an ordinary addon, so you publish it wherever you like, under your own name.
-
-![A small app in code, next to the Errands example](docs/for-developers.jpg)
-
-Start with [DEVELOPERS.md](DEVELOPERS.md), or copy [Errands](examples/WoWMobile_Errands), a small, complete app.
-
 ## Apps
 
 [![Market](https://raw.githubusercontent.com/boyaloxer/wow-mobile-market/main/docs/market.jpg)](https://github.com/boyaloxer/wow-mobile-market)
@@ -69,6 +60,15 @@ Made an app? Open an issue and it can go on this list.
 3. Click the phone button on the minimap, or type `/phone`. You can also set a key in the game's key bindings.
 
 Apps go in the same `AddOns` folder, **next to** `WoWMobile` and not inside it. `/phone reset` brings the phone back if you lost it.
+
+## For developers
+
+You bring the idea, and WoW Mobile brings the interface: screens, buttons, lists, tabs, saved data, notifications and a look that fits every
+other app. An app is an ordinary addon, so you publish it wherever you like, under your own name.
+
+![A small app in code, next to the Errands example](docs/for-developers.jpg)
+
+Start with [DEVELOPERS.md](DEVELOPERS.md), or copy [Errands](examples/WoWMobile_Errands), a small, complete app.
 
 ## License
 
