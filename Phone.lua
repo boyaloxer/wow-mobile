@@ -237,7 +237,8 @@ local function build()
 	home.bar:SetSize(120, 5)
 	home.bar:SetPoint("BOTTOM", home, "BOTTOM", 0, 8)
 	home.fill = P.Round(home.bar, 2.5, "text", .8, "ARTWORK")
-	local function goHome(_, button)
+	local function goHome(self, button)
+		if self.dragged then return end
 		if Phone.locked then return Phone.Unlock() end
 		if P.Editing() then return P.EndEdit() end
 		if button == "RightButton" then return P.ToggleRecent() end
@@ -257,7 +258,8 @@ local function build()
 	button.ring:SetAllPoints(button)
 	P.Press(button, goHome)
 	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	tip(button, "Home button", "Click: home, then put the phone away.\nRight-click: recent apps.")
+	P.DragHome(button)
+	tip(button, "Home button", "Click: home, then put the phone away.\nRight-click: recent apps.\nDrag it onto an action bar to open your phone from there.")
 	button.ear = CreateFrame("Frame", nil, shell)
 	button.ear:SetSize(64, 8)
 	button.ear:SetPoint("CENTER", shell, "TOP", 0, -37)
@@ -270,7 +272,8 @@ local function build()
 	ph.eye:SetSize(12, 12) -- a tablet's camera, in its frame
 	home:SetScript("OnEnter", function(self) self.bar:SetWidth(136) end)
 	home:SetScript("OnLeave", function(self) self.bar:SetWidth(120) end)
-	tip(home, "Home bar", "Click: home, then put the phone away.\nRight-click: recent apps.")
+	P.DragHome(home)
+	tip(home, "Home bar", "Click: home, then put the phone away.\nRight-click: recent apps.\nDrag it onto an action bar to open your phone from there.")
 	ph.home = home
 
 	win:SetScript("OnHide", function()

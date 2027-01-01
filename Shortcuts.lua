@@ -8,8 +8,11 @@ local _, P = ...
 local Phone = P.Phone
 local SIZE, NEAR, GAP = 46, 9, 8
 local all, ghost = {}, nil
+-- The phone itself, for an action bar: the home button, dragged there. It looks and moves like an app, and is none
+local PHONE = { id = "*phone", name = "WoW Mobile", system = true, mark = P.MEDIA .. "logo", marks = true }
 
 local function news(app) -- the number, and whether there is something without one
+	if app == PHONE then return #P.notes, false end
 	if app.badge > 0 then return app.badge end
 	for _, n in ipairs(P.notes) do if n.app == app then return 0, true end end
 	return 0, false
@@ -121,6 +124,7 @@ local function macros()
 		name, body = plain(name), plain(body)
 		if not name then return end
 		local id = type(body) == "string" and body:match("^/phone (%S+)%s*$")
+		if type(body) == "string" and body:match("^/phone%s*$") then ours[PHONE.id], names[name] = ours[PHONE.id] or { i, name }, names[name] or PHONE return end
 		for _, app in ipairs(id and P.order or {}) do if app.id:lower() == id:lower() then ours[app.id] = ours[app.id] or { i, name } names[name] = names[name] or app return end end
 		names[name] = false
 	end
@@ -204,7 +208,7 @@ local function lock(app, slot)
 	if not ours[app.id] then
 		local name = app.name:sub(1, 16)
 		if names[name] ~= nil then name = ("App " .. app.name):sub(1, 16) end
-		local body = "/phone " .. app.id:lower()
+		local body = app == PHONE and "/phone" or "/phone " .. app.id:lower()
 		if not pcall(CreateMacro, name, "INV_Misc_PocketWatch_01", body) then pcall(CreateMacro, name, "INV_Misc_PocketWatch_01", body, true) end
 		ours = macros()
 		if not ours[app.id] then P.Print("There is no room for another macro, and " .. app.name .. " needs one to stand on an action bar. Delete one you don't use, then try again.") return false end
@@ -411,6 +415,30 @@ function P.GhostShortcut(app, free, start) -- free: it doesn't line up with the 
 	g:SetAlpha(over and 1 or .85)
 	hang(g, g.nowX, g.nowY, g.nowK)
 	return { x = x, y = y, slot = over }
+end
+
+-- The home button (or the bar that stands for it): off the phone and onto an action bar, there it takes the phone out and puts it away
+function P.DragHome(b)
+	local from, out
+	local function stop(put)
+		b:SetScript("OnUpdate", nil)
+		from = nil
+		if put and out and out.slot and lock(PHONE, out.slot) then P.SettleGhost() P.Sound("tap") else P.SettleGhost(true) end
+		out = nil
+		P.After(0, function() if not from then b.dragged = nil end end) -- (letting go isn't a click)
+	end
+	b:RegisterForDrag("LeftButton")
+	b:SetScript("OnDragStart", function(self)
+		if Phone.locked or P.Editing() then return end
+		local s = self:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		from, self.dragged = { (self:GetLeft() + self:GetRight()) / 2 * s, (self:GetTop() + self:GetBottom()) / 2 * s, .5 }, true
+		self:SetScript("OnUpdate", function()
+			out = P.BesidePhone() and P.GhostShortcut(PHONE, true, from) or nil
+			if not out then P.GhostShortcut() end
+		end)
+	end)
+	b:SetScript("OnDragStop", function() if from then stop(true) end end)
+	b:HookScript("OnHide", function() if from then stop() end end)
 end
 
 P.On("PLAYER_LOGIN", function() P.After(0, fill) end)
