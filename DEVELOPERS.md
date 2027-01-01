@@ -127,6 +127,7 @@ WoWMobile:RegisterModel({ id = "myaddon-wood", name = "Wood", file = "Interface\
 | | |
 |---|---|
 | `app:Notify({ title, text, screen, arg, urgent, silent })` | A click opens `screen` with `arg`. `urgent` shows through Quiet and combat: use it rarely. Returns false if the player muted you. |
+| `app:Prompt({ which, title, text, note, picture, yes, no })` | Shows a question the game is asking (`which`: `"CONFIRM_SUMMON"`, `"PARTY_INVITE"`) as a card in the phone's look, in place of the game's window. Its buttons press the game's. `text` and `note` can be functions: they are asked again while it is up. Returns false if the game isn't asking. |
 | `app:SetBadge(n)` | The number on your icon. 0 hides it. It also shows in red on the button a player can drag out to the game screen. |
 | `app:SetLive({ left, right, color, screen, arg })`, `app:ClearLive()` | Something going on now, in the pill at the top. Keep both texts short. |
 | `app:Alert({ title, text, buttons = { { "Cancel" }, { "Delete", fn, danger = true } } })` | |

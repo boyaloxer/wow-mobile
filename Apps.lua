@@ -512,6 +512,8 @@ end
 -- app:SetLive({ left, right, color, screen, arg }): what is going on now, in the pill at the top of the phone. app:ClearLive()
 function App:SetLive(o) P.SetLive(self, o) end
 function App:ClearLive() P.SetLive(self, nil) end
+-- app:Prompt({ which = "CONFIRM_SUMMON", title, text, note, picture, yes, no }): a question of the game's as a card of ours, see Notify.lua
+function App:Prompt(o) return P.Prompt(self, o) end
 -- app:Alert({ title, text, buttons = { { "Cancel" }, { "Delete", fn, danger = true } } })
 function App:Alert(o) o.app = self P.Phone.Alert(o) end
 function App:PlaySound(id) P.Sound(id) end

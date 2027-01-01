@@ -102,6 +102,7 @@ function P.Notify(app, o)
 	P.Emit("NOTES")
 	if P.db.dnd and not o.urgent then return true end
 	if not o.silent then P.Sound("note") end
+	if P.Prompting() then return true end -- a question is on the screen: nothing lies over it
 	if Phone.IsShown() then
 		if Phone.locked or P.CenterShown() or not P.db.banners then return true end -- the list on screen has it
 		if not ph.banner then
@@ -128,6 +129,85 @@ P.Watch("PHONE", function(on)
 	if on and away then away:Hide() end
 	if on and Phone.current and not Phone.locked then P.Seen(Phone.current) end
 end)
+
+---------------------------------------------------------------------------
+-- A question of the game's, in our words and our look
+---------------------------------------------------------------------------
+-- The game asks in a window of its own, a summon or an invite. An app that brought it about shows it as a card in that window's place, over the phone
+-- too. Our two buttons press the game's two: what happens then, and when they can be pressed, stays the game's business.
+--   o: { which = the game's name for it, title, text or text(), note() = what stands at the right, picture, yes, no } -> true when it is up
+local card, asks = {}, nil
+local function theirs(which)
+	local ok, _, d = pcall(rawget(_G, "StaticPopup_Visible") or error, which)
+	return ok and type(d) == "table" and d.GetButton1 and d or nil
+end
+local function build()
+	local wide = 360
+	local c = CreateFrame("Button", nil, UIParent)
+	c:SetSize(wide, 160)
+	c:SetFrameStrata("FULLSCREEN_DIALOG")
+	c:EnableMouse(true) -- the game's window is under it
+	if c.SetClampedToScreen then c:SetClampedToScreen(true) end
+	if P.IsGlass() then P.Rim(P.Round(c, 22, "back", .97), c, "card", 22) else P.Round(c, 22, { .1, .1, .14 }) end
+	P.Shadow(c, 14, .55)
+	c.picture = P.UI.Picture(c, 44)
+	c.picture:SetPoint("TOPLEFT", c, "TOPLEFT", 16, -16)
+	c.title = P.Text(c, "", { size = 17, weight = "bold", color = "ink", width = wide - 74 - 76 })
+	c.title:SetPoint("TOPLEFT", c, "TOPLEFT", 74, -17)
+	c.note = P.Text(c, "", { size = 13, color = "ink", alpha = .6, justify = "RIGHT", width = 70 })
+	c.note:SetPoint("TOPRIGHT", c, "TOPRIGHT", -16, -20)
+	c.text = P.Text(c, "", { size = 13, color = "ink", alpha = .85, width = wide - 74 - 22, lines = 4 })
+	c.text:SetPoint("TOPLEFT", c, "TOPLEFT", 74, -40)
+	local function press(k) return function() local d = asks and theirs(asks.which) if d then d["GetButton" .. k](d):Click() end end end
+	local half = (wide - 42) / 2
+	c.no = P.UI.Button(c, { text = "", style = "soft", width = half, onClick = press(2) })
+	c.no:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 16, 16)
+	c.yes = P.UI.Button(c, { text = "", width = half, onClick = press(1) })
+	c.yes:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -16, 16)
+	function c:Say()
+		self.title:SetText(asks.title)
+		self.text:SetText(type(asks.text) == "function" and asks.text() or asks.text or "")
+		self.note:SetText(asks.note and asks.note() or "")
+		self:SetHeight(math.max(60, 40 + self.text:GetStringHeight()) + 14 + self.yes:GetHeight() + 16)
+		for k, b in pairs({ [1] = self.yes, [2] = self.no }) do
+			local g = self.dialog["GetButton" .. k](self.dialog)
+			local on = not g.IsEnabled or g:IsEnabled()
+			b:SetAlpha(on and 1 or .4) b:EnableMouse(on and true or false)
+		end
+	end
+	c:SetScript("OnUpdate", function(self, dt)
+		self.t = (self.t or 0) + dt
+		if asks and theirs(asks.which) ~= self.dialog then return self:Hide() end -- answered, run out, or taken back
+		if self.t > .2 then self.t = 0 self:Say() end
+	end)
+	c:SetScript("OnHide", function(self)
+		if self.dialog then self.dialog:SetAlpha(1) end -- (the game uses the same window for other questions)
+		self.dialog, asks = nil, nil
+	end)
+	c:Hide()
+	return c
+end
+function P.Prompting() return asks ~= nil end
+function P.Prompt(app, o)
+	local d = theirs(o.which)
+	if not d then return false end
+	for _, c in pairs(card) do c:Hide() end
+	local k = P.IsGlass() and 1 or 2
+	card[k] = card[k] or build()
+	local c = card[k]
+	asks, c.dialog, c.t = o, d, 0
+	c.picture:SetFile(o.picture)
+	c.yes:SetText(o.yes or "Accept") c.no:SetText(o.no or "Decline")
+	d:SetAlpha(0)
+	c:ClearAllPoints()
+	c:SetPoint("CENTER", d, "CENTER", 0, 0)
+	if away then away:Hide() end
+	if ph.banner then ph.banner:Hide() end
+	c:Say()
+	c:Show()
+	if not P.db.dnd then P.Sound("note") end
+	return true, c
+end
 
 ---------------------------------------------------------------------------
 -- Lists: on the lock screen and in the panel
