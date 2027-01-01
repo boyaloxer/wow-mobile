@@ -27,15 +27,21 @@ Start with [DEVELOPERS.md](DEVELOPERS.md), or copy [Errands](examples/WoWMobile_
 
 ## Apps
 
-| | |
-|---|---|
-| **[Glass HUD](https://github.com/boyaloxer/wow-mobile-hud)** | Your frames, minimap, quests, action bars, bags, buffs and chat in the same glass |
-| **[Market](https://github.com/boyaloxer/wow-mobile-market)** | Auction house prices, charts and a watchlist |
-| **[Logs](https://github.com/boyaloxer/wow-mobile-logs)** | Warcraft Logs: rankings, parses and every fight |
-| **[Blue Posts](https://github.com/boyaloxer/wow-mobile-blue-posts)** | What Blizzard writes about WoW Forever: hotfixes, news and replies |
-| **[Layers](https://github.com/boyaloxer/wow-mobile-layers)** | Which layer you're on, and a move to another one |
-| **[Services](https://github.com/boyaloxer/wow-mobile-services)** | Summons, portals, food and water from other players, or your own for a fee |
-| **[Custom Art](https://github.com/boyaloxer/wow-mobile-custom-art)** | Your own backgrounds, frames, fonts and buttons |
+<table>
+<tr><td colspan="2" valign="top"><a href="https://github.com/boyaloxer/wow-mobile-hud"><img src="https://raw.githubusercontent.com/boyaloxer/wow-mobile-hud/main/docs/glass-hud.jpg" alt="Glass HUD"></a><br><b><a href="https://github.com/boyaloxer/wow-mobile-hud">Glass HUD</a></b><br>Your frames, minimap, quests, action bars, bags, buffs and chat in the same glass</td></tr>
+<tr>
+<td width="50%" valign="top"><a href="https://github.com/boyaloxer/wow-mobile-market"><img src="https://raw.githubusercontent.com/boyaloxer/wow-mobile-market/main/docs/market.jpg" alt="Market"></a><br><b><a href="https://github.com/boyaloxer/wow-mobile-market">Market</a></b><br>Auction house prices, charts and a watchlist</td>
+<td width="50%" valign="top"><a href="https://github.com/boyaloxer/wow-mobile-logs"><img src="https://raw.githubusercontent.com/boyaloxer/wow-mobile-logs/main/docs/logs.jpg" alt="Logs"></a><br><b><a href="https://github.com/boyaloxer/wow-mobile-logs">Logs</a></b><br>Warcraft Logs: rankings, parses and every fight</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="https://github.com/boyaloxer/wow-mobile-blue-posts"><img src="https://raw.githubusercontent.com/boyaloxer/wow-mobile-blue-posts/main/docs/blue-posts.jpg" alt="Blue Posts"></a><br><b><a href="https://github.com/boyaloxer/wow-mobile-blue-posts">Blue Posts</a></b><br>What Blizzard writes about WoW Forever: hotfixes, news and replies</td>
+<td width="50%" valign="top"><a href="https://github.com/boyaloxer/wow-mobile-layers"><img src="https://raw.githubusercontent.com/boyaloxer/wow-mobile-layers/main/docs/layers.jpg" alt="Layers"></a><br><b><a href="https://github.com/boyaloxer/wow-mobile-layers">Layers</a></b><br>Which layer you're on, and a move to another one</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="https://github.com/boyaloxer/wow-mobile-services"><img src="https://raw.githubusercontent.com/boyaloxer/wow-mobile-services/main/docs/services.jpg" alt="Services"></a><br><b><a href="https://github.com/boyaloxer/wow-mobile-services">Services</a></b><br>Summons, portals, food and water from other players, or your own for a fee</td>
+<td width="50%" valign="top"><a href="https://github.com/boyaloxer/wow-mobile-custom-art"><img src="https://raw.githubusercontent.com/boyaloxer/wow-mobile-custom-art/main/docs/custom-art.jpg" alt="Custom Art"></a><br><b><a href="https://github.com/boyaloxer/wow-mobile-custom-art">Custom Art</a></b><br>Your own backgrounds, frames, fonts and buttons</td>
+</tr>
+</table>
 
 Real prices, logs, blue posts and your own pictures come through the
 [Charging Dock (WoW Mobile Companion App)](https://github.com/boyaloxer/wow-mobile-charging-dock), a small program for Windows and Mac.
