@@ -501,6 +501,8 @@ end
 ---------------------------------------------------------------------------
 -- app:Notify({ title, text, screen, arg, urgent, silent })
 function App:Notify(o) return P.Notify(self, type(o) == "table" and o or { text = tostring(o) }) end
+-- an app's red number: its own, or how many of its notifications the player hasn't seen, if those are more
+function P.News(app) return math.max(app.badge, P.Unseen(app)) end
 function App:SetBadge(n)
 	n = math.max(0, math.floor(tonumber(n) or 0))
 	if n == self.badge then return end

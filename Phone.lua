@@ -682,6 +682,7 @@ end
 function Phone.OpenApp(id, screen, arg)
 	local app = P.apps[id]
 	if not app or not P.db or not P.Enabled(app) then return false end
+	P.Seen(app)
 	if app.launch and not screen then -- it has a view of its own, outside the phone
 		P.Boot(app)
 		return (P.Guard(app, "launch", app.launch, app))

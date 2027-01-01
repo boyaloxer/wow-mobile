@@ -12,12 +12,7 @@ local all, ghost = {}, nil
 local PHONE = { id = "*phone", name = "WoW Mobile", system = true, mark = P.MEDIA .. "logo", marks = true }
 local function known(id) return id == PHONE.id and PHONE or P.apps[id] end
 
-local function news(app) -- the number, and whether there is something without one
-	if app == PHONE then return #P.notes, false end
-	if app.badge > 0 then return app.badge end
-	for _, n in ipairs(P.notes) do if n.app == app then return 0, true end end
-	return 0, false
-end
+local function news(app) return app == PHONE and P.Unseen() or P.News(app) end
 local function face(host, app)
 	P.Shade(host, "tile", SIZE)
 	local function tile(file, layer, order, color, alpha)
@@ -73,10 +68,10 @@ local function badge(b, corner, x, y) -- red, in either style and on every wallp
 	b.badge.n = P.Text(b.badge, "", { size = 11, weight = "bold", color = { 1, 1, 1 }, justify = "CENTER" })
 	b.badge.n:SetPoint("CENTER")
 	function b:Badge()
-		local n, dot = news(self.app)
-		local grown = self.count and (n > self.count or dot and not self.dot)
-		self.count, self.dot = n, dot
-		self.badge:SetShown(n > 0 or dot or false)
+		local n = news(self.app)
+		local grown = self.count and n > self.count
+		self.count = n
+		self.badge:SetShown(n > 0)
 		self.badge.n:SetText(n > 0 and (n > 99 and "99+" or n) or "")
 		self.badge:SetSize(n > 99 and 30 or n > 9 and 24 or 18, 18)
 		if not grown then return end
@@ -171,7 +166,7 @@ local function lay()
 			end
 			f:SetScale((b:GetWidth() or SIZE) / SIZE)
 			if f.app ~= app then
-				f.app, f.count, f.dot = app, nil, nil
+				f.app, f.count = app, nil
 				for _, h in pairs(f.looks) do h:Hide() end
 				local h = f.looks[app.id]
 				if not h then

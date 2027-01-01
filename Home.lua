@@ -63,7 +63,7 @@ local function makeIcon(parent, app)
 	b.badge.n = P.Text(b.badge, "", { size = 11, weight = "bold", color = "white", justify = "CENTER" })
 	b.badge.n:SetPoint("CENTER")
 	function b:Badge()
-		local n = app.badge
+		local n = P.News(app)
 		-- a higher number pops
 		if n > (self.count or 0) and self:IsVisible() then
 			local d = self.badge
@@ -523,6 +523,7 @@ P.Watch("TICK", words)
 P.Watch("APPS", fill)
 P.Watch("SETTING", function(k) if k == "widgets" and ph.homeScreen then fill() words() end end)
 P.Watch("BADGE", function(app) if icons[app] then icons[app]:Badge() end end)
+P.Watch("NOTES", function() for _, b in pairs(icons) do b:Badge() end end)
 
 ---------------------------------------------------------------------------
 -- The lock screen

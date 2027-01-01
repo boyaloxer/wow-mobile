@@ -6,7 +6,7 @@ local ADDON, P = ...
 
 WoWMobile = { API_VERSION = 9, UI = {} }
 P.API, P.UI = WoWMobile, WoWMobile.UI
-P.VERSION = "3.0.0-alpha59"
+P.VERSION = "3.0.0-alpha60"
 P.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 
 ---------------------------------------------------------------------------
@@ -192,6 +192,7 @@ P.On("ADDON_LOADED", function(name)
 	table_(db, "disabled"); table_(db, "muted"); table_(root, "apps"); table_(root, "chars")
 	table_(db, "fit"); table_(db, "buttons") -- how a picture lies, and the frame's buttons (Looks.lua)
 	table_(db, "shortcuts") -- the apps on the game screen, and where (Shortcuts.lua)
+	table_(db, "noteLog") -- the last notifications (Notify.lua)
 	table_(db, "dock"); table_(db, "grid") -- where the player put the apps, by id
 	P.root, P.db = root, db
 	P.Emit("DB")

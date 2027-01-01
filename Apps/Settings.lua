@@ -27,6 +27,7 @@ local FIND = {
 	{ "Click away to close", nil, "outside tap beside", "share", bool = "tapAway" },
 	{ "Put away in combat", nil, "fight hide close", "close", bool = "combatHide" },
 	{ "Notifications", nil, "alerts messages banner", "bell", "notify" },
+	{ "What came in", "Notifications", "history log notifications list past", "bell", "came" },
 	{ "Quiet", "Notifications", "do not disturb mute silent dnd", "bell", bool = "dnd" },
 	{ "Banners in the phone", "Notifications", "alerts", "bell", bool = "banners" },
 	{ "Banners while it's put away", "Notifications", "alerts closed", "bell", bool = "awayBanners" },
@@ -253,6 +254,7 @@ app:AddScreen("notify", { title = "Notifications",
 		g:Row({ title = "Quiet", sub = "They wait in the list, no banner", toggle = bool("dnd"), height = 62 })
 		g:Row({ title = "Banners in the phone", toggle = bool("banners") })
 		g:Row({ title = "Banners while it's put away", sub = "Held back in combat unless urgent", toggle = bool("awayBanners"), height = 62 })
+		g:Row({ title = "What came in", sub = "The last 50, also from before a /reload", chevron = true, height = 62, onClick = function() app:Open("came") end })
 		s:Layout()
 		s:Heading("Allowed to notify you")
 		body.list, body.s, body.rows, body.top = s:Add(UI.Group(s.body), 8), s, {}, g
@@ -267,6 +269,29 @@ app:AddScreen("notify", { title = "Notifications",
 		body.s:Layout()
 	end,
 })
+
+app:AddScreen("came", { title = "What came in",
+	build = function(body)
+		local s = UI.Scroll(body)
+		body.s = s
+		body.none = s:Add(UI.Empty(s.body, wide(), app), 14)
+		body.none:Say("Nothing yet", "Notifications from your apps are listed here.")
+		body.lines = s:Add(UI.Lines(s.body, wide(), 50), 8)
+		body.clear = s:Add(UI.Button(s.body, { text = "Clear the list", style = "soft", onClick = function() wipe(P.db.noteLog) body.Fill() end }), 14)
+		function body.Fill()
+			local l, today = {}, date("%m-%d")
+			for i, n in ipairs(P.db.noteLog) do
+				local t = tonumber(n[1]) or 0
+				l[i] = { date(date("%m-%d", t) == today and "%H:%M" or "%m-%d", t), ("%s: %s%s"):format(tostring(n[2]), tostring(n[3]), (n[4] or "") ~= "" and ". " .. tostring(n[4]) or "") }
+			end
+			body.none:SetShown(#l == 0) body.lines:SetShown(#l > 0) body.clear:SetShown(#l > 0)
+			body.lines:Fill(l)
+			s:Layout()
+		end
+	end,
+	onShow = function(body) body.Fill() end,
+})
+P.Watch("NOTES", function() local d = app:CurrentScreen() == "came" and app.screens.came if d then d.body.Fill() end end)
 
 local function status(a)
 	if not P.Enabled(a) then return "Off" end

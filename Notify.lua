@@ -6,6 +6,24 @@ local Phone = P.Phone
 local ph = Phone.parts
 local notes = {} -- newest first, this session only
 P.notes = notes
+-- how many the player hasn't seen yet: of one app, or of all. Seen is what was on the screen: in the panel, or with its app open
+function P.Unseen(app)
+	local n = 0
+	for _, x in ipairs(notes) do if not x.seen and (not app or x.app == app) then n = n + 1 end end
+	return n
+end
+function P.Seen(app)
+	if P.Unseen(app) == 0 then return end
+	for _, x in ipairs(notes) do if not app or x.app == app then x.seen = true end end
+	P.Emit("NOTES")
+end
+-- What came in, kept over a /reload: Settings, Notifications, What came in. { when, app, title, text }, the newest first
+local MOST = 50
+local function keep(n)
+	local log = P.db.noteLog
+	table.insert(log, 1, { time(), n.app.name, P.Readable(n.title) or "", P.Readable(n.text) or "" })
+	while #log > MOST do table.remove(log) end
+end
 
 local function ago(t)
 	local s = GetTime() - t
@@ -79,6 +97,8 @@ function P.Notify(app, o)
 	local n = { app = app, title = tostring(o.title or app.name), text = tostring(o.text or ""), at = GetTime(), screen = o.screen, arg = o.arg }
 	table.insert(notes, 1, n)
 	if #notes > 30 then notes[31] = nil end
+	n.seen = Phone.IsShown() and not Phone.locked and (Phone.current == app or P.CenterShown()) or nil
+	keep(n)
 	P.Emit("NOTES")
 	if P.db.dnd and not o.urgent then return true end
 	if not o.silent then P.Sound("note") end
@@ -104,7 +124,10 @@ function P.Notify(app, o)
 	end
 	return true
 end
-P.Watch("PHONE", function(on) if on and away then away:Hide() end end)
+P.Watch("PHONE", function(on)
+	if on and away then away:Hide() end
+	if on and Phone.current and not Phone.locked then P.Seen(Phone.current) end
+end)
 
 ---------------------------------------------------------------------------
 -- Lists: on the lock screen and in the panel
@@ -219,6 +242,7 @@ function P.ToggleCenter(on)
 		for _, b in ipairs(c.tiles) do b:Refresh() end
 		c:Show()
 		fillCenter()
+		P.Seen()
 		if ph.banner then ph.banner:Hide() end
 		P.Move(c, "k", 1, .44, centerAt, nil, "swift")
 	else
