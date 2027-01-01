@@ -31,10 +31,6 @@ Start with [DEVELOPERS.md](DEVELOPERS.md), or copy [Errands](examples/WoWMobile_
 
 **[Market](https://github.com/boyaloxer/wow-mobile-market)**: auction house prices, charts and a watchlist
 
-[![Glass HUD](https://raw.githubusercontent.com/boyaloxer/wow-mobile-hud/main/docs/glass-hud.jpg)](https://github.com/boyaloxer/wow-mobile-hud)
-
-**[Glass HUD](https://github.com/boyaloxer/wow-mobile-hud)**: your frames, minimap, quests, action bars, bags, buffs and chat in the same glass
-
 [![Logs](https://raw.githubusercontent.com/boyaloxer/wow-mobile-logs/main/docs/logs.jpg)](https://github.com/boyaloxer/wow-mobile-logs)
 
 **[Logs](https://github.com/boyaloxer/wow-mobile-logs)**: Warcraft Logs: rankings, parses and every fight
@@ -54,6 +50,10 @@ Start with [DEVELOPERS.md](DEVELOPERS.md), or copy [Errands](examples/WoWMobile_
 [![Custom Art](https://raw.githubusercontent.com/boyaloxer/wow-mobile-custom-art/main/docs/custom-art.jpg)](https://github.com/boyaloxer/wow-mobile-custom-art)
 
 **[Custom Art](https://github.com/boyaloxer/wow-mobile-custom-art)**: your own backgrounds, frames, fonts and buttons
+
+[![Glass HUD](https://raw.githubusercontent.com/boyaloxer/wow-mobile-hud/main/docs/glass-hud.jpg)](https://github.com/boyaloxer/wow-mobile-hud)
+
+**[Glass HUD](https://github.com/boyaloxer/wow-mobile-hud)**: your frames, minimap, quests, action bars, bags, buffs and chat in the same glass
 
 Real prices, logs, blue posts and your own pictures come through the
 [Charging Dock (WoW Mobile Companion App)](https://github.com/boyaloxer/wow-mobile-charging-dock), a small program for Windows and Mac.
