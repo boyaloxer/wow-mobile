@@ -233,7 +233,7 @@ end
 function P.Prompting() return asks ~= nil end
 function P.Prompt(app, o)
 	local d = theirs(o.which)
-	if o.which and not d then return false end
+	if o.which and not d or not o.which and P.db.muted[app.id] then return false end
 	for _, c in pairs(card) do c:Hide() end
 	local k = P.IsGlass() and 1 or 2
 	card[k] = card[k] or build()

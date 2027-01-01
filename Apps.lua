@@ -515,6 +515,7 @@ function App:SetLive(o) P.SetLive(self, o) end
 function App:ClearLive() P.SetLive(self, nil) end
 -- app:Prompt({ which = "CONFIRM_SUMMON", title, text, note, picture, yes, no, pressed }): a question with two buttons, the game's or your own, see Notify.lua
 function App:Prompt(o) return P.Prompt(self, o) end
+function App:Prompting() return P.Prompting() end -- is one up? Another would take its place
 -- app:KeepOpen(true): a click beside the phone doesn't put it away while this app is on it, for something the player does in the game meanwhile
 function App:KeepOpen(on) P.held = on and self or P.held ~= self and P.held or nil end
 -- app:Alert({ title, text, buttons = { { "Cancel" }, { "Delete", fn, danger = true } } })
