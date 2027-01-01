@@ -70,6 +70,7 @@ local function dragFrom(f)
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", function() P.HideSecure() Phone.busy = true win:SetClampedToScreen(true) win:StartMoving() end)
 	f:SetScript("OnDragStop", function()
+		if not win then return end
 		win:StopMovingOrSizing()
 		win:SetClampedToScreen(false) -- it has to be free to leave the screen when it is put away
 		local x, y = win:GetCenter()
@@ -394,7 +395,7 @@ function Phone.Rebuild(anyway)
 	local w, h = screenSize()
 	if not win or (not anyway and w == P.W and h == P.H) then return end
 	local was, app = Phone.IsShown(), Phone.current
-	local at = app and app:CurrentScreen()
+	local at, pages = app and app:CurrentScreen(), app and app.stack
 	P.HideSecure()
 	P.EndEdit()
 	Phone.SettleApp()
@@ -413,7 +414,10 @@ function Phone.Rebuild(anyway)
 	Phone.out = 1
 	if not was then return end
 	Phone.Show(true)
-	if app and at then app:Resume(at) end
+	if app and at then
+		app:Resume(at, pages[#pages] and pages[#pages][2]) -- what the page was about, too
+		if app:CurrentScreen() == at and #pages > 0 then app.stack = pages end
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -610,7 +614,7 @@ local function openAt(app, k)
 		f:SetPoint("TOPLEFT", ph.screen, "TOPLEFT", P.Lerp(x, 0, k), -P.Lerp(y, 0, k))
 		f:SetSize(w, h)
 	end
-	local glass = P.IsGlass()
+	local glass = ph.backing ~= nil -- how this phone was made: the style may have been changed since
 	c.bg:SetRadius(P.Lerp(glass and 16 or 13, P.Corner() + 4, k))
 	local s, turn, seen = P.Lerp(size, 96, k), P.Part(k, .3, .85), P.Part(k, .5, .92)
 	c.icon:Fit(s)

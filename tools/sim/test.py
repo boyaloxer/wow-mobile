@@ -272,4 +272,11 @@ c.do("AT(ActionButton3) local a=SLOTS[3] SLOTS[3]={'spell',5} SIM.carry,HELD=a[1
 c.do("AT(ActionButton4) SIM.go(.2) for _,q in ipairs(SIM.all) do if q.strata=='TOOLTIP' and q.scripts.OnClick and q:IsVisible() then SIM.run(q,'OnClick','LeftButton') break end end SIM.go(.3)"); check(c, "the click puts it in", "SLOTS[4] and SLOTS[4][2]==2 and GHOSTS()==0")
 c.do("SIM.combat=true")
 c.do("ClearCursor() G=P.GhostShortcut(E) P.GhostShortcut()"); check(c, "in a fight it can't lock in", "not G.slot"); c.do("SIM.combat=false FULL=2 for i=121,150 do MAC[i]={'m'..i,'x','/dance'} end W=P.apps.camera P.Shortcut(W,{x=500,y=500,slot=ActionButton9}) SIM.go(.3)"); check(c, "no room for a macro: it says so and floats there", "not SLOTS[9] and P.shortcuts.camera:IsVisible() and P.db.shortcuts.camera.slot==nil"); c.do("P.Shortcut(W,false)")
+# found by clicking about at random
+def small(more="", phone=""): z = Sim(saved="WoWMobileDB={phone={welcomed=true,logins=9%s}} " % phone + more); z.do("SIM.fire('PLAYER_ENTERING_WORLD',true,false) SIM.go(1) E=P.apps.errands"); return z
+ADD = "E:Add('a') E:Add('b') P.Phone.OpenApp('errands') SIM.go(1) E:Open('detail',E.charDB.list[1]) SIM.go(1) "
+z = small(); z.do(ADD + "table.remove(E.charDB.list,1)"); z = z.reload(); z.do("SIM.go(1)"); check(z, "a page about something that is gone isn't opened again after a /reload: the one before it is", "P.apps.errands:CurrentScreen()=='main'")
+z = small(); z.do(ADD + "X=E.charDB.list[1] P.Phone.Rebuild(true) SIM.go(1)"); check(z, "the phone made anew: a page still knows what it is about, and the way back", "E:CurrentScreen()=='detail' and E.screens.detail.body.item==X"); z.do("E:Back() SIM.go(1)"); check(z, "back from there", "E:CurrentScreen()=='main'")
+z = small(phone=",style='classic'"); z.do("P.Phone.OpenApp('settings','look') SIM.go(1) SIM.press('Glass') SIM.go(.02)"); check(z, "a new style waits for the switch to have moved", "P.db.style=='classic'"); z.do("P.Phone.GoHome() SIM.go(.1) P.Phone.OpenApp('errands') SIM.go(1)"); check(z, "and an app opened meanwhile opens", "P.db.style=='glass' and E:IsOpen()")
+z = small(); z.do(ADD + "E:Back() SIM.go(.1) P.Unbuild(E) SIM.go(1)"); check(z, "an app that goes away between two pages")
 check(s, "every picture and font exists"); assert not CUT or not OUT, f"words cut off: {CUT}"; print(done, "checks passed")

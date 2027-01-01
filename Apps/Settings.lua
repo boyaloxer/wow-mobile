@@ -109,10 +109,16 @@ app:AddScreen("main", { title = "Settings",
 app:AddScreen("look", { title = "Look", build = function(body)
 	local s = UI.Scroll(body)
 	s:Heading("Style")
-	s:Add(UI.Segment(s.body, { width = wide(), options = { { "glass", "Glass" }, { "classic", "Classic" } }, get = function() return P.db.style end, set = function(v)
-		if v == P.db.style then return end
-		P.Set("style", v)
-		P.After(.25, function() P.Phone.Rebuild(true) end) -- (once the switch has moved)
+	local style -- the one being changed to. What is on the screen stays in the old one until all of it is made anew, once the switch has moved
+	s:Add(UI.Segment(s.body, { width = wide(), options = { { "glass", "Glass" }, { "classic", "Classic" } }, get = function() return style or P.db.style end, set = function(v)
+		if not style then P.After(.25, function()
+			local to = style
+			style = nil
+			if to == P.db.style then return end
+			P.Set("style", to)
+			P.Phone.Rebuild(true)
+		end) end
+		style = v
 	end }), 8)
 	if P.IsGlass() then s:Paragraph("Everything takes its colors from the wallpaper.") else
 		s:Heading("Theme")

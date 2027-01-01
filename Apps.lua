@@ -62,6 +62,7 @@ P.On("PLAYER_LOGIN", function() for _, app in ipairs(P.order) do if app.early th
 
 -- Forgets an app's frames; they are built again when it opens. (Frames can't be deleted in WoW: the old ones stay hidden.)
 function P.Unbuild(app)
+	P.Settle(app, "slide") -- two pages may still be sliding
 	if app.root then app.root:Hide() end
 	app.pair, app.shown = nil, nil
 	app.root, app.screens, app.stack = nil, {}, {}

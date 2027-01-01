@@ -46,7 +46,7 @@ local function save()
 				local ok, kept, extra = P.Guard(app, "keep", def.keep, arg, s and s.body)
 				if not ok then break end
 				entry.kept, entry.extra = plain(kept, 1, { n = 0 }), plain(extra, 1, { n = 0 })
-				if kept ~= nil and entry.kept == nil then break end
+				if entry.kept == nil and (kept ~= nil or arg ~= nil) then break end -- it can't be written down, or what it showed is gone
 			elseif type(arg) == "table" or type(arg) == "function" then
 				break -- it doesn't say how to find this again: the page before it, then
 			else
