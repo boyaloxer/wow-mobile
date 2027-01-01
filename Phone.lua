@@ -490,7 +490,8 @@ function Phone.PaintPill()
 	pill.lens:SetPoint("RIGHT", pill, "RIGHT", pill.rest == 92 and -9 or -8.5, 0)
 	pill:SetShown(l ~= nil or not pill.none)
 	if l then P.Paint(pill.dot, "SetVertexColor", l.color or P.IsGlass() and P.OverLook().hi or "accent") end
-	local to = l and math.min(178, 23 + pill.left:GetStringWidth() + 14 + pill.right:GetStringWidth() + 12) or pill.rest
+	local both = l and l.left ~= "" and l.right ~= ""
+	local to = l and math.min(190, 23 + pill.left:GetStringWidth() + (both and 14 or 0) + pill.right:GetStringWidth() + 12) or pill.rest
 	local from = pill:GetWidth()
 	if math.abs(to - from) < 3 then return end
 	P.Tween("pill", .35, function(t)
@@ -575,7 +576,8 @@ end
 P.On("GLOBAL_MOUSE_DOWN", function(button)
 	press = nil
 	if button ~= "LeftButton" or not Phone.IsShown() or not win:IsVisible() or not P.db.tapAway then return end
-	if ph.alert and ph.alert:IsShown() then return end -- it asks something
+	if ph.alert and ph.alert:IsShown() or P.Prompting() then return end -- it asks something
+	if P.held and P.held == Phone.current then return end
 	if IsModifierKeyDown() or GetCursorInfo() then return end
 	local x, y = GetCursorPosition()
 	if beside(x, y) then press = { x = x, y = y, at = GetTime() } end

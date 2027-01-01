@@ -127,7 +127,8 @@ WoWMobile:RegisterModel({ id = "myaddon-wood", name = "Wood", file = "Interface\
 | | |
 |---|---|
 | `app:Notify({ title, text, screen, arg, urgent, silent })` | A click opens `screen` with `arg`. `urgent` shows through Quiet and combat: use it rarely. Returns false if the player muted you. |
-| `app:Prompt({ which, title, text, note, picture, yes, no })` | Shows a question the game is asking (`which`: `"CONFIRM_SUMMON"`, `"PARTY_INVITE"`) as a card in the phone's look, in place of the game's window. Its buttons press the game's. `text` and `note` can be functions: they are asked again while it is up. Returns false if the game isn't asking. |
+| `app:Prompt({ which, title, text, note, picture, yes, no, pressed, alive, gone })` | A question with two buttons: a card in the middle of the phone, or on the game screen while it is away. With `which` (`"CONFIRM_SUMMON"`, `"PARTY_INVITE"`) it stands for a question of the game's, and its buttons press the game's. `text` and `note` can be functions: they are asked again while it is up. `pressed(yes)` tells you the answer. Returns false if the game isn't asking. |
+| `app:KeepOpen(on)` | While it is on and your app is on the screen, a click beside the phone doesn't put it away. For something the player does in the game meanwhile, like a trade. |
 | `app:SetBadge(n)` | The number on your icon. 0 hides it. It also shows in red on the button a player can drag out to the game screen. |
 | `app:SetLive({ left, right, color, screen, arg })`, `app:ClearLive()` | Something going on now, in the pill at the top. Keep both texts short. |
 | `app:Alert({ title, text, buttons = { { "Cancel" }, { "Delete", fn, danger = true } } })` | |

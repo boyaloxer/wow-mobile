@@ -131,58 +131,101 @@ P.Watch("PHONE", function(on)
 end)
 
 ---------------------------------------------------------------------------
--- A question of the game's, in our words and our look
+-- A question with two buttons, in our look
 ---------------------------------------------------------------------------
--- The game asks in a window of its own, a summon or an invite. An app that brought it about shows it as a card in that window's place, over the phone
--- too. Our two buttons press the game's two: what happens then, and when they can be pressed, stays the game's business.
---   o: { which = the game's name for it, title, text or text(), note() = what stands at the right, picture, yes, no } -> true when it is up
+-- The game asks in a window of its own, a summon or an invite. An app that brought it about shows it as a card of ours: in the middle of the phone, or
+-- in the place of the game's window while the phone is away. Our two buttons press the game's two: what happens then, and when they can be pressed,
+-- stays the game's business. An app can ask something of its own the same way, without which.
+--   o: { which = the game's name for it, title, text or text(), note() = what stands at the right, picture, yes, no, alive() = false: it is over,
+--        pressed(yes), gone(answered) } -> true when it is up
+local WIDE = 360
 local card, asks = {}, nil
 local function theirs(which)
+	if not which then return nil end
 	local ok, _, d = pcall(rawget(_G, "StaticPopup_Visible") or error, which)
 	return ok and type(d) == "table" and d.GetButton1 and d or nil
 end
 local function build()
-	local wide = 360
 	local c = CreateFrame("Button", nil, UIParent)
-	c:SetSize(wide, 160)
+	c:SetSize(WIDE, 160)
 	c:SetFrameStrata("FULLSCREEN_DIALOG")
-	c:EnableMouse(true) -- the game's window is under it
-	if c.SetClampedToScreen then c:SetClampedToScreen(true) end
+	c:EnableMouse(true)
 	if P.IsGlass() then P.Rim(P.Round(c, 22, "back", .97), c, "card", 22) else P.Round(c, 22, { .1, .1, .14 }) end
 	P.Shadow(c, 14, .55)
+	c.cover = CreateFrame("Frame", nil, c) -- over the game's window, which is there unseen: a click must not find it
+	c.cover:SetFrameStrata("FULLSCREEN")
+	c.cover:EnableMouse(true)
 	c.picture = P.UI.Picture(c, 44)
 	c.picture:SetPoint("TOPLEFT", c, "TOPLEFT", 16, -16)
-	c.title = P.Text(c, "", { size = 17, weight = "bold", color = "ink", width = wide - 74 - 76 })
+	c.title = P.Text(c, "", { size = 17, weight = "bold", color = "ink", width = WIDE - 128 })
 	c.title:SetPoint("TOPLEFT", c, "TOPLEFT", 74, -17)
-	c.note = P.Text(c, "", { size = 13, color = "ink", alpha = .6, justify = "RIGHT", width = 70 })
+	c.note = P.Text(c, "", { size = 13, color = "ink", alpha = .6, justify = "RIGHT", width = 36 })
 	c.note:SetPoint("TOPRIGHT", c, "TOPRIGHT", -16, -20)
-	c.text = P.Text(c, "", { size = 13, color = "ink", alpha = .85, width = wide - 74 - 22, lines = 4 })
-	c.text:SetPoint("TOPLEFT", c, "TOPLEFT", 74, -40)
-	local function press(k) return function() local d = asks and theirs(asks.which) if d then d["GetButton" .. k](d):Click() end end end
-	local half = (wide - 42) / 2
-	c.no = P.UI.Button(c, { text = "", style = "soft", width = half, onClick = press(2) })
+	c.text = P.Text(c, "", { size = 14, color = "ink", alpha = .85, width = WIDE - 96, lines = 5 })
+	c.text:SetPoint("TOPLEFT", c, "TOPLEFT", 74, -41)
+	local function press(k)
+		return function()
+			local o = asks
+			if not o then return end
+			local d = theirs(o.which)
+			if o.which and not d then return end
+			local g = d and d["GetButton" .. k](d)
+			if g and g.IsEnabled and not g:IsEnabled() then return end -- (the game doesn't take it now)
+			c.answered = true
+			if o.pressed then P.Guard(c.app, "prompt", o.pressed, k == 1) end
+			if g then g:Click() end
+			if asks == o then c:Hide() end
+		end
+	end
+	c.no = P.UI.Button(c, { text = "", style = "soft", width = 150, onClick = press(2) })
 	c.no:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 16, 16)
-	c.yes = P.UI.Button(c, { text = "", width = half, onClick = press(1) })
+	c.yes = P.UI.Button(c, { text = "", width = 150, onClick = press(1) })
 	c.yes:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -16, 16)
 	function c:Say()
 		self.title:SetText(asks.title)
 		self.text:SetText(type(asks.text) == "function" and asks.text() or asks.text or "")
 		self.note:SetText(asks.note and asks.note() or "")
-		self:SetHeight(math.max(60, 40 + self.text:GetStringHeight()) + 14 + self.yes:GetHeight() + 16)
+		self:SetHeight(math.max(60, 41 + self.text:GetStringHeight()) + 16 + self.yes:GetHeight() + 16)
 		for k, b in pairs({ [1] = self.yes, [2] = self.no }) do
-			local g = self.dialog["GetButton" .. k](self.dialog)
-			local on = not g.IsEnabled or g:IsEnabled()
+			local g = self.dialog and self.dialog["GetButton" .. k](self.dialog)
+			local on = not g or not g.IsEnabled or g:IsEnabled()
 			b:SetAlpha(on and 1 or .4) b:EnableMouse(on and true or false)
 		end
 	end
+	function c:Place() -- in the phone with the page dark behind it, or on the game screen
+		local on = Phone.IsShown() and not Phone.closing
+		self.inside = on
+		if on and not self.dim then
+			self.dim = Phone.Layer("alert")
+			self.dim:EnableMouse(true)
+			P.Glass(self.dim, "black", .5)
+		end
+		if self.dim then self.dim:SetShown(on) end
+		local wide = on and math.min(WIDE, P.W - 24) or WIDE
+		self:SetScale(on and ph.screen:GetEffectiveScale() / UIParent:GetEffectiveScale() or 1)
+		self:SetWidth(wide)
+		self.title:SetWidth(wide - 128) self.text:SetWidth(wide - 96)
+		self.yes:SetWidth((wide - 42) / 2) self.no:SetWidth((wide - 42) / 2)
+		self:ClearAllPoints()
+		if on then self:SetPoint("CENTER", ph.screen, "CENTER", 0, 0)
+		elseif self.dialog then self:SetPoint("CENTER", self.dialog, "CENTER", 0, 0)
+		else self:SetPoint("TOP", UIParent, "TOP", 0, -100) end
+		self.cover:SetShown(self.dialog ~= nil)
+		self.cover:ClearAllPoints()
+		if self.dialog then self.cover:SetAllPoints(self.dialog) end
+	end
 	c:SetScript("OnUpdate", function(self, dt)
 		self.t = (self.t or 0) + dt
-		if asks and theirs(asks.which) ~= self.dialog then return self:Hide() end -- answered, run out, or taken back
+		if not asks or asks.which and theirs(asks.which) ~= self.dialog or asks.alive and not asks.alive() then return self:Hide() end -- answered, run out, or taken back
+		if self.inside ~= (Phone.IsShown() and not Phone.closing) then self:Place() self:Say() end
 		if self.t > .2 then self.t = 0 self:Say() end
 	end)
 	c:SetScript("OnHide", function(self)
 		if self.dialog then self.dialog:SetAlpha(1) end -- (the game uses the same window for other questions)
+		if self.dim then self.dim:Hide() end
+		local o = asks
 		self.dialog, asks = nil, nil
+		if o and o.gone then P.Guard(self.app, "prompt", o.gone, self.answered or false) end
 	end)
 	c:Hide()
 	return c
@@ -190,17 +233,16 @@ end
 function P.Prompting() return asks ~= nil end
 function P.Prompt(app, o)
 	local d = theirs(o.which)
-	if not d then return false end
+	if o.which and not d then return false end
 	for _, c in pairs(card) do c:Hide() end
 	local k = P.IsGlass() and 1 or 2
 	card[k] = card[k] or build()
 	local c = card[k]
-	asks, c.dialog, c.t = o, d, 0
+	asks, c.app, c.dialog, c.t, c.answered = o, app, d, 0, nil
 	c.picture:SetFile(o.picture)
 	c.yes:SetText(o.yes or "Accept") c.no:SetText(o.no or "Decline")
-	d:SetAlpha(0)
-	c:ClearAllPoints()
-	c:SetPoint("CENTER", d, "CENTER", 0, 0)
+	if d then d:SetAlpha(0) end
+	c:Place()
 	if away then away:Hide() end
 	if ph.banner then ph.banner:Hide() end
 	c:Say()

@@ -75,6 +75,7 @@ function P.Stop(app)
 	if app.frame then app.frame:UnregisterAllEvents() end
 	app.events, app.handlers = {}, {}
 	app:ClearLive()
+	app:KeepOpen(false)
 	app:SetBadge(0)
 	if P.Phone.current == app then P.Phone.GoHome(true) end
 	P.Phone.SettleApp()
@@ -512,8 +513,10 @@ end
 -- app:SetLive({ left, right, color, screen, arg }): what is going on now, in the pill at the top of the phone. app:ClearLive()
 function App:SetLive(o) P.SetLive(self, o) end
 function App:ClearLive() P.SetLive(self, nil) end
--- app:Prompt({ which = "CONFIRM_SUMMON", title, text, note, picture, yes, no }): a question of the game's as a card of ours, see Notify.lua
+-- app:Prompt({ which = "CONFIRM_SUMMON", title, text, note, picture, yes, no, pressed }): a question with two buttons, the game's or your own, see Notify.lua
 function App:Prompt(o) return P.Prompt(self, o) end
+-- app:KeepOpen(true): a click beside the phone doesn't put it away while this app is on it, for something the player does in the game meanwhile
+function App:KeepOpen(on) P.held = on and self or P.held ~= self and P.held or nil end
 -- app:Alert({ title, text, buttons = { { "Cancel" }, { "Delete", fn, danger = true } } })
 function App:Alert(o) o.app = self P.Phone.Alert(o) end
 function App:PlaySound(id) P.Sound(id) end
