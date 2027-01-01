@@ -8,8 +8,9 @@ local _, P = ...
 local Phone = P.Phone
 local SIZE, NEAR, GAP = 46, 9, 8
 local all, ghost = {}, nil
--- The phone itself, for an action bar: the home button, dragged there. It looks and moves like an app, and is none
+-- The phone itself: the home button, dragged off the phone. It looks and moves like an app's shortcut, and is no app
 local PHONE = { id = "*phone", name = "WoW Mobile", system = true, mark = P.MEDIA .. "logo", marks = true }
+local function known(id) return id == PHONE.id and PHONE or P.apps[id] end
 
 local function news(app) -- the number, and whether there is something without one
 	if app == PHONE then return #P.notes, false end
@@ -88,6 +89,7 @@ local function badge(b, corner, x, y) -- red, in either style and on every wallp
 end
 -- open it, or put it away if it's what is open
 function P.Flip(app)
+	if app == PHONE then return Phone.Toggle() end
 	if Phone.current == app and (Phone.JustTapped() or Phone.IsShown()) then return Phone.Hide() end -- (a click beside the phone put it away already)
 	Phone.OpenApp(app.id)
 end
@@ -334,9 +336,9 @@ end
 
 local function fill()
 	if not P.db then return end
-	for id, b in pairs(all) do if not P.db.shortcuts[id] or not P.apps[id] or not P.Enabled(P.apps[id]) then b:Hide() end end
+	for id, b in pairs(all) do if not P.db.shortcuts[id] or not known(id) or not P.Enabled(known(id)) then b:Hide() end end
 	for id, at in pairs(P.db.shortcuts) do
-		local app = P.apps[id]
+		local app = known(id)
 		if app and P.Enabled(app) then
 			all[id] = all[id] or make(app)
 			all[id].at = at
@@ -417,13 +419,13 @@ function P.GhostShortcut(app, free, start) -- free: it doesn't line up with the 
 	return { x = x, y = y, slot = over }
 end
 
--- The home button (or the bar that stands for it): off the phone and onto an action bar, there it takes the phone out and puts it away
+-- The home button (or the bar that stands for it), dragged off the phone: on the game screen or an action bar it takes the phone out and puts it away
 function P.DragHome(b)
 	local from, out
 	local function stop(put)
 		b:SetScript("OnUpdate", nil)
 		from = nil
-		if put and out and out.slot and lock(PHONE, out.slot) then P.SettleGhost() P.Sound("tap") else P.SettleGhost(true) end
+		if not put or not out then P.SettleGhost(true) elseif P.Shortcut(PHONE, out) then P.SettleGhost() P.Sound("tap") else P.GhostShortcut() P.Sound("tap") end
 		out = nil
 		P.After(0, function() if not from then b.dragged = nil end end) -- (letting go isn't a click)
 	end
@@ -433,7 +435,7 @@ function P.DragHome(b)
 		local s = self:GetEffectiveScale() / UIParent:GetEffectiveScale()
 		from, self.dragged = { (self:GetLeft() + self:GetRight()) / 2 * s, (self:GetTop() + self:GetBottom()) / 2 * s, .5 }, true
 		self:SetScript("OnUpdate", function()
-			out = P.BesidePhone() and P.GhostShortcut(PHONE, true, from) or nil
+			out = P.BesidePhone() and P.GhostShortcut(PHONE, nil, from) or nil
 			if not out then P.GhostShortcut() end
 		end)
 	end)

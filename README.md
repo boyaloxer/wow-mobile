@@ -14,7 +14,7 @@ WoW Mobile comes standard with Settings and Camera, but additional apps can be d
 - **Yours to change.** The phone is glass and takes its colors from your wallpaper. Change the size, switch to a tablet, move your apps, turn off what you
   don't need.
 - **Out of the way.** Open it from the minimap or with a key. Click beside it and it's gone.
-- **Apps on your game screen.** Hold an app, drag it off the phone, and it stays there: one click opens it, and a red number says there's news. Let go over a button of an action bar, and it locks in there like an ability, with a key and all. The home button goes there the same way, and opens the phone.
+- **Apps on your game screen.** Hold an app, drag it off the phone, and it stays there: one click opens it, and a red number says there's news. Let go over a button of an action bar, and it locks in there like an ability, with a key and all. The home button can be dragged out the same way: it opens the phone.
 
 ## Apps
 
