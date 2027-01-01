@@ -6,9 +6,9 @@ WoW Mobile is an addon that can be as simple or extensive as a player wants. Oth
 
 ## For players
 
-Keep it as light as you want, or pack it with every app you can find. It starts out empty, and only what you install is on it.
+WoW Mobile comes standard with Settings and Camera, but additional apps can be downloaded as extensions via CurseForge.
 
-![Two phones: one with no apps, one full of them](docs/light-or-full.jpg)
+![Add what you want. Two phones: one with the stock apps, one full of extensions.](docs/light-or-full.jpg)
 
 - **One place for everything.** Your apps share one home screen, one look and one list of notifications.
 - **Yours to change.** The phone is glass and takes its colors from your wallpaper. Change the size, switch to a tablet, move your apps, turn off what you
