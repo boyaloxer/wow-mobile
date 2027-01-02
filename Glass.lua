@@ -192,6 +192,7 @@ function P.Fade(host, at)
 	m:SetTexture(P.MEDIA .. "glass\\fade", "CLAMP", "CLAMP")
 	m:SetAllPoints(t)
 	t:AddMaskTexture(m)
+	P.PagePicture(host, at - 3, at + 6) -- and goes on a little under the tabs: rounded to whole dots, a line of the page could show between the two
 	return t
 end
 
