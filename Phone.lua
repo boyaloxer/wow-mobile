@@ -554,10 +554,7 @@ function Phone.Hide()
 		Phone.out = 1
 	end, "away")
 end
-local tapped -- when a click beside the phone put it away
-function Phone.JustTapped() return tapped == GetTime() end
 function Phone.Toggle()
-	if tapped == GetTime() then return end -- the same click, on a button that takes the phone out: it stays away
 	if Phone.IsShown() then Phone.Hide() else Phone.Show() end
 end
 
@@ -565,13 +562,28 @@ end
 function WoWMobile:Hide() Phone.Hide() end
 function WoWMobile:Show() Phone.Show(true) end
 
--- A click beside the phone puts it away. The click still does what it does in the game: we only hear of it.
+-- A click on nothing, beside the phone, puts it away. We only hear of the click; one that is meant for something leaves the phone where it is:
+-- a button, a window, somebody or something in the world, the place for a spell.
 -- Turning the camera is a press that moves or lasts, so it doesn't count. Nor does a click that is meant for the phone: linking
 -- something with Shift, or carrying something over to it.
 local press
 local function beside(x, y)
 	local s = ph.shell:GetEffectiveScale()
 	return x < ph.shell:GetLeft() * s - 10 or x > ph.shell:GetRight() * s + 10 or y < ph.shell:GetBottom() * s - 10 or y > ph.shell:GetTop() * s + 10
+end
+local function takesClicks(f)
+	if f == WorldFrame or f == UIParent then return false end
+	if f.IsForbidden and f:IsForbidden() then return true end -- the game's own, and not ours to ask
+	if f.IsMouseClickEnabled then return f:IsMouseClickEnabled() end -- (some only want to know that the pointer is there: the click goes through them)
+	return true
+end
+local function onSomething()
+	for _, f in ipairs(GetMouseFoci and GetMouseFoci() or { GetMouseFocus and GetMouseFocus() }) do
+		local ok, takes = pcall(takesClicks, f)
+		if takes or not ok then return true end
+	end
+	if UnitExists("mouseover") or SpellIsTargeting and SpellIsTargeting() then return true end
+	return GameTooltip and GameTooltip:IsShown() and GameTooltip:GetAlpha() > .9 or false -- a mailbox, an herb: all the game tells is its name (it fades when the pointer has left)
 end
 P.On("GLOBAL_MOUSE_DOWN", function(button)
 	press = nil
@@ -580,7 +592,7 @@ P.On("GLOBAL_MOUSE_DOWN", function(button)
 	if P.held and P.held == Phone.current then return end
 	if IsModifierKeyDown() or GetCursorInfo() then return end
 	local x, y = GetCursorPosition()
-	if beside(x, y) then press = { x = x, y = y, at = GetTime() } end
+	if beside(x, y) and not onSomething() then press = { x = x, y = y, at = GetTime() } end
 end)
 P.On("GLOBAL_MOUSE_UP", function(button)
 	local p = press
@@ -588,7 +600,6 @@ P.On("GLOBAL_MOUSE_UP", function(button)
 	if not p or button ~= "LeftButton" or not Phone.IsShown() then return end
 	local x, y = GetCursorPosition()
 	if GetTime() - p.at > .35 or math.abs(x - p.x) + math.abs(y - p.y) > 8 then return end
-	tapped = GetTime()
 	Phone.Hide()
 end)
 P.On("PLAYER_REGEN_DISABLED", function() if P.db and P.db.combatHide then Phone.Hide() end end)

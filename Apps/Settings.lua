@@ -93,7 +93,7 @@ app:AddScreen("main", { title = "Settings",
 		use:Row({ glyph = "sound", glyphColor = { .95, .3, .5 }, title = "Sounds", toggle = bool("sound") })
 		use:Row({ glyph = "timer", glyphColor = { .95, .6, .15 }, title = "24-hour clock", toggle = bool("clock24") })
 		use:Row({ glyph = "phone", glyphColor = { .45, .48, .56 }, title = "Minimap button", toggle = bool("minimap") })
-		use:Row({ glyph = "share", glyphColor = { .2, .52, .98 }, title = "Click away to close", sub = "A click beside the phone", toggle = bool("tapAway") })
+		use:Row({ glyph = "share", glyphColor = { .2, .52, .98 }, title = "Click away to close", sub = "On an empty part of the screen", toggle = bool("tapAway") })
 		use:Row({ glyph = "close", glyphColor = { .45, .48, .56 }, title = "Put away in combat", sub = "Closes when a fight starts", toggle = bool("combatHide") })
 		s:Layout()
 		local about = s:Add(UI.Group(s.body), 18)

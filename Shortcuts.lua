@@ -85,7 +85,7 @@ end
 -- open it, or put it away if it's what is open
 function P.Flip(app)
 	if app == PHONE then return Phone.Toggle() end
-	if Phone.current == app and (Phone.JustTapped() or Phone.IsShown()) then return Phone.Hide() end -- (a click beside the phone put it away already)
+	if Phone.current == app and Phone.IsShown() then return Phone.Hide() end
 	Phone.OpenApp(app.id)
 end
 

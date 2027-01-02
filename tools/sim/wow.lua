@@ -174,6 +174,7 @@ function S:Lines()
 end
 function S:GetStringWidth() local w = 0 for _, l in ipairs(self:Lines()) do w = math.max(w, width(self, l)) end return w end
 function S:GetStringHeight() if (self.text or "") == "" then return 0 end local n = #self:Lines() return n * self.size * 1.2 + (n - 1) * (self.spacing or 0) end
+function F:IsMouseClickEnabled() return not self.noclicks end
 inherit(F, R) inherit(T, R) inherit(S, R) inherit(M, T)
 local BC, EC = {}, {} inherit(BC, B) inherit(BC, F) inherit(EC, E) inherit(EC, F)
 inherit(L, R)
@@ -222,6 +223,8 @@ function GetInventoryItemDurability(s) if s == 5 then return 74, 100 end end
 function GetCursorPosition() return SIM.cursor[1], SIM.cursor[2] end
 function IsMouseButtonDown() return SIM.down or false end
 function IsModifierKeyDown() return SIM.shift or false end function GetCursorInfo() return SIM.carry end
+function GetMouseFoci() return SIM.over and { SIM.over } or { WorldFrame } end
+UnitExists = UnitExists or function(u) return u == "mouseover" and SIM.unit or false end
 function SIM.tap(x, y, hold, dx) SIM.cursor = { x, y } SIM.fire("GLOBAL_MOUSE_DOWN", "LeftButton") if hold then SIM.go(hold) end SIM.cursor = { x + (dx or 0), y } SIM.fire("GLOBAL_MOUSE_UP", "LeftButton") end
 function PlaySound() SIM.sounds = SIM.sounds + 1 end
 function GetMoney() return 12847362 end function UnitLevel() return 42 end function UnitXP() return 31000 end function UnitXPMax() return 50000 end function GetXPExhaustion() return 21000 end function GetMaxPlayerLevel() return 60 end
