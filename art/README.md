@@ -1,6 +1,6 @@
 # Icons
 
-One solid shape for each app, with what it does cut out of it. Flat, no gradients, and it has to work in a single color. **[STYLE.md](STYLE.md) shows all of them and explains the style.**
+One solid shape for each app, with what it does cut out of it. Flat, no gradients, and it has to work in a single color.
 
 - `svg/`: the drawings, black on nothing.
 - `tiles/`: 128 x 128 TGA files in their app's color, ready for `icon` in `RegisterApp`. The phone rounds the corners.
