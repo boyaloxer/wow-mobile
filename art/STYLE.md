@@ -4,16 +4,32 @@ Read this before you draw a new one. It goes for WoW Mobile and its apps, and fo
 
 ![Every icon we have](style-icons.png)
 
-## The short version
+## What makes a good one
 
-1. **One thing, one idea.** A coin that is also a chart. Say it in one sentence; if that takes an "and then", it is two icons.
-2. **A solid shape**, nearly white, on **one flat color**. No gradients, no shadows, no outlines, no texture.
-3. **Details are cut out** of the shape, so that the color shows through. Nothing is drawn on top in a third color.
-4. **It works small.** The minimap button is about 20 pixels. Look at it at 22 before you show it to anybody.
-5. **It says what the addon does**, not what its name is made of. KickScope aims at the spell, so the spell is in it.
-6. **Funny beats clever.** Fish bones in the bin, a skull on a shopping bag.
+**One thing everybody knows, with the addon's job hidden inside it.** These three do it best. Hold a new idea next to them:
 
-![How they are made](style-rules.png)
+- **Market:** a coin, and the price chart is cut right through the middle of it. Gold and prices in one shape.
+- **Logs:** a sword, and its edge is the timeline of the fight. You see a weapon first, then you notice that the blade is the log.
+- **Blue Posts:** a message bubble with Blizzard's snowflake in it. The bubble says that somebody is talking, the snowflake says who.
+
+A picture of what the addon does is not enough; that is where the first ideas for Layers and Summons stopped.
+
+![What works, what doesn't, and how they are made](style-rules.png)
+
+## Two questions before you show it
+
+1. **Can you tell what it is?** Without the name beside it, and at 22 pixels. Turned down for this: a soul shard with taxi checks (nobody
+   recognizes it), half a person in a portal (a sword and a shield), a cast cut short (a battery), a sheep in a scope (a white blot).
+2. **Can you tell what it's for?** Turned down for this: stacked shapes for Layers (could be anything), a layer cake for Layers (only
+   plays with the word), an anvil for every kind of crafting (only blacksmithing), a boot in the scope (KickScope aims at the spell).
+
+## How it is drawn
+
+- **A solid shape**, nearly white, on **one flat color**. No gradients, shadows, outlines or texture.
+- **Details are cut out** of the shape, so that the color shows through. Nothing is drawn on top in a third color.
+- **Every mark means something.** If you have to ask what a detail is for, it goes. Some of the early icons have a small diamond that is
+  only decoration, on the arm of Buffs for example. Don't do that again.
+- Funny is welcome: fish bones in the bin, a skull on a shopping bag.
 
 ## Measures
 
@@ -31,19 +47,12 @@ Nine of them, all a little muted: blue `#34557d`, green `#66742f`, red `#a8402d`
 
 Take one of these first. Some have a color of their own, as muted as the rest: Blue Posts `#2f5896`, Glass HUD `#216e80`, Good Riddance `#4a5568`, Poison Vendor `#4b7d2e`, KickScope Forever `#8e2f2b`.
 
-## The diamond
-
-Many of the early icons have a small diamond cut out of them: the dot of the exclamation mark in WoW Mobile's own icon. Use it where a small mark is needed anyway, like the lock of a chest. It is not a must; the newer icons of our other addons do without. For magic there is a spark with four points.
-
 ## On the pictures for GitHub and CurseForge
 
 The same drawing stands on a tile of frosted glass. The glass and the small squares before the lines of text take their color from the background, not from the icon's own tile. The background only has to look good: calm, one main color, like a photo of something real. It does not have to be about the addon.
 
-## What did not work
+## Also not
 
-- **A cast bar with a bolt through it:** everybody saw a battery.
-- **A boot in the scope:** the addon aims at the spell, not at the kick.
-- **A sheep in the scope:** nice when it is big, a white blot when it is small.
 - **Pixel art** that is not really on a grid of pixels.
 - **Somebody real, or a character of somebody else's.** A pose is fine, the person has to be ours.
 

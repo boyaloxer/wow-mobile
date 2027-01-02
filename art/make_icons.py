@@ -43,22 +43,44 @@ def icons():
         else: d.text((x, y1), color(i["color"]), font=font("Regular", 14), fill=GRAY)
     im.save(os.path.join(HERE, "style-icons.png"), optimize=True)
 
+GOOD = (("market", "teal", "Market", "A coin, and the price chart is cut right through the middle of it.", "Gold and prices in one shape, and nothing else is needed."),
+    ("logs", "red", "Logs", "A sword, and its edge is the timeline of the fight.", "You see a weapon first, then you notice that the blade is the log."),
+    ("blueposts", "#2f5896", "Blue Posts", "A message bubble with Blizzard's snowflake in it.", "The bubble says that somebody is talking, the snowflake says who."))
+BAD = (("You can't tell what it's for", (("layers-step", "green", "Says nothing", "For Layers. Neat shapes, but they could stand for anything."),
+        ("layers-cake", "green", "Only plays with the word", "For Layers, as in layer cake. It looks like an app for recipes."),
+        ("../svg/crafting", "brown", "Says too little", "For every kind of crafting. An anvil is only blacksmithing."),
+        ("style/boot", "#8e2f2b", "The wrong thing in the middle", "For KickScope. It aims at the spell, not at the boot."))),
+    ("You can't tell what it is", (("summons-shard", "purple", "Nobody recognizes it", "A soul shard with taxi checks. You have to be told."),
+        ("layers-door", "green", "Reads as something else", "Half a person walking into a portal. You see a sword and a shield."),
+        ("style/battery", "#8e2f2b", "Reads as something else", "A cast that is cut short. Everybody sees a battery."),
+        ("style/sheep", "#8e2f2b", "Falls apart when small", "Nice when it is big. At 22 pixels it is a white blot."))))
 def rules():
-    W, M = 1800, 70; im = Image.new("RGB", (W, 1830), PAGE); d = ImageDraw.Draw(im); H = lambda t, y: (d.text((M, y), t, font=font("Bold", 30), fill=DARK), d.line((M, y + 46, W - M, y + 46), fill=DARK, width=2)); T = lambda t, x, y, w=520, s=20, f="Regular", c=GRAY: [d.text((x, y + k * (s + 7)), l, font=font(f, s), fill=c) for k, l in enumerate(wrap(d, t, font(f, s), w))]
-    def put(svg, c, size, x, y): p = tile(svg, c, size); im.paste(p, (x, y), p)
-    d.text((M, 58), "How they are made", font=font("Bold", 64), fill=DARK)
-    H("Colors", 190); w = (W - 2 * M - 8 * 16) / 9
-    for n, (k, c) in enumerate(COLORS.items()): x = M + n * (w + 16); d.rounded_rectangle((x, 262, x + w, 262 + 120), 18, fill=c); d.text((x + 14, 278), "Aa", font=font("Bold", 30), fill=ink(c)); d.text((x, 394), k.capitalize(), font=font("SemiBold", 20), fill=DARK); d.text((x, 421), c, font=font("Regular", 17), fill=GRAY)
-    H("Measures", 500); z = 360; x, y = M, 576; put("svg/poisonvendor.svg", "#4b7d2e", z, x, y); r = round(z * ROOM); d.rectangle((x + r, y + r, x + z - r, y + z - r), outline="#ffd94a", width=2)
-    X = x + z + 50
-    for k, (a, b) in enumerate((("Room", "The yellow line: 15% from every side. The drawing stays inside it; only a tip may stick out."), ("Corners", "24% of the width. On the phone the phone rounds them, so tiles for it are square."), ("Lines", "What matters is about 6% of the width or thicker. Small cuts, like the teeth, may be thinner if it also works without them."), ("Ink", "#f4f5f3, nearly white. On amber it is #14161a, nearly black."))): d.text((X, y + k * 92), a, font=font("SemiBold", 22), fill=DARK); T(b, X + 110, y + 1 + k * 92, 500)
-    X = 1190; d.text((X, y), "Look at it small", font=font("SemiBold", 22), fill=DARK); xx = X
-    for s in (128, 64, 36, 22): put("svg/poisonvendor.svg", "#4b7d2e", s, xx, y + 40); put("svg/market.svg", "teal", s, xx, y + 190); d.text((xx, y + 332), str(s), font=font("Regular", 17), fill=GRAY); xx += s + 34
-    H("Like this", 1000)
-    for n, (f, c, a, b) in enumerate((("market", "teal", "One thing, one idea", "A coin that is also a chart. You need no words for it."), ("goodriddance", "#4a5568", "Funny beats clever", "What is thrown away here is a fish. Everybody gets it."), ("layers", "green", "The shape tells it", "Solid, seen from the side or the front, with what it does cut out of it."), ("service-buffs", "amber", "The diamond", "Many carry this small cut. It is the dot of the mark on WoW Mobile's own icon."))): x = M + n * 420; put(f"svg/{f}.svg", c, 190, x, 1072); d.text((x, 1276), a, font=font("SemiBold", 21), fill=DARK); T(b, x, 1306, 380, 18)
-    H("Not like this", 1410)
-    for n, (f, c, a, b) in enumerate((("battery", "#8e2f2b", "Looks like something else", "Meant as a cast that is cut short. Everybody sees a battery."), ("boot", "#8e2f2b", "The wrong thing in the middle", "KickScope aims at the spell, not at the boot. The picture has to say what the addon does."), ("sheep", "#8e2f2b", "Too much for a small one", "Nice when it is big. At 22 pixels it is a white blot."))): x = M + n * 560; put(f"mockups/style/{f}.svg", c, 190, x, 1482); put(f"mockups/style/{f}.svg", c, 36, x + 210, 1482); put(f"mockups/style/{f}.svg", c, 22, x + 210, 1530); d.text((x, 1686), a, font=font("SemiBold", 21), fill=DARK); T(b, x, 1716, 500, 18)
-    im.save(os.path.join(HERE, "style-rules.png"), optimize=True)
+    W, M = 1800, 70; im = Image.new("RGB", (W, 2600), PAGE); d = ImageDraw.Draw(im)
+    def H(t, y): d.text((M, y), t, font=font("Bold", 30), fill=DARK); d.line((M, y + 46, W - M, y + 46), fill=DARK, width=2)
+    def T(t, x, y, w=520, s=20, c=GRAY, f="Regular"):
+        for l in wrap(d, t, font(f, s), w): d.text((x, y), l, font=font(f, s), fill=c); y += s + 7
+        return y
+    def put(svg, c, size, x, y): p = tile(svg, c, size); im.paste(p, (round(x), round(y)), p)
+    d.text((M, 58), "What makes a good one", font=font("Bold", 64), fill=DARK)
+    T("One thing everybody knows, with the addon's job hidden inside it.", M, 146, 1600, 26)
+    y = 226; H("Like this", y); y += 76
+    for n, (f, c, a, b, why) in enumerate(GOOD):
+        x = M + n * 568; put(f"svg/{f}.svg", c, 300, x, y)
+        for k, z in enumerate((64, 36, 22)): put(f"svg/{f}.svg", c, z, x + 324, y + (0, 80, 132)[k])
+        d.text((x, y + 318), a, font=font("Bold", 26), fill=DARK); T(why, x, T(b, x, y + 358, 480, 20, DARK, "Medium") + 6, 480, 20)
+    y += 530
+    for head, row in BAD:
+        H("Not like this: " + head[0].lower() + head[1:], y); y += 72
+        for n, (f, c, a, b) in enumerate(row):
+            x = M + n * 424; put(f"mockups/{f}.svg", c, 190, x, y); put(f"mockups/{f}.svg", c, 36, x + 208, y); put(f"mockups/{f}.svg", c, 22, x + 208, y + 48)
+            d.text((x, y + 204), a, font=font("SemiBold", 21), fill=DARK); T(b, x, y + 234, 370, 18)
+        y += 340
+    H("Colors", y); y += 72; w = (W - 2 * M - 8 * 16) / 9
+    for n, (k, c) in enumerate(COLORS.items()): x = M + n * (w + 16); d.rounded_rectangle((x, y, x + w, y + 110), 18, fill=c); d.text((x + 14, y + 14), "Aa", font=font("Bold", 30), fill=ink(c)); d.text((x, y + 120), k.capitalize(), font=font("SemiBold", 20), fill=DARK); d.text((x, y + 147), c, font=font("Regular", 17), fill=GRAY)
+    y += 226; H("Measures", y); y += 76; z = 360; put("svg/poisonvendor.svg", "#4b7d2e", z, M, y); r = round(z * ROOM); d.rectangle((M + r, y + r, M + z - r, y + z - r), outline="#ffd94a", width=2); yy = y + 4
+    for a, b in (("Room", "The yellow line: 15% from every side. The drawing stays inside it; only a tip may stick out."), ("Corners", "24% of the width. On the phone the phone rounds them, so tiles for it are square."), ("Lines", "What matters is about 6% of the width or thicker. Small cuts, like the teeth, may be thinner if it also works without them."), ("Ink", "#f4f5f3, nearly white. On amber it is #14161a, nearly black."), ("Small", "Always look at it at 22 pixels too. That is the minimap button.")):
+        d.text((480, yy), a, font=font("SemiBold", 22), fill=DARK); yy = max(T(b, 600, yy + 1, 1050), yy + 27) + 22
+    im.crop((0, 0, W, y + z + 60)).save(os.path.join(HERE, "style-rules.png"), optimize=True)
 
 if __name__ == "__main__":
     a = sys.argv[1:]

@@ -2,9 +2,9 @@
 "colors": {"blue": "#34557d", "green": "#66742f", "red": "#a8402d", "purple": "#5f4a73", "teal": "#2f7866", "brown": "#8a5a2b", "wine": "#7d2f45", "slate": "#4c5560", "amber": "#d69a2d"},
 "icons": [
   {"file": "phone", "name": "WoW Mobile", "group": "WoW Mobile", "color": "blue", "idea": "A phone with an exclamation mark, like a quest waiting for you"},
-  {"file": "market", "name": "Market", "group": "WoW Mobile", "color": "teal", "idea": "A coin with a price that goes up"},
-  {"file": "logs", "name": "Logs", "group": "WoW Mobile", "color": "red", "idea": "A sword, for who hit hardest"},
-  {"file": "blueposts", "name": "Blue Posts", "group": "WoW Mobile", "color": "#2f5896", "idea": "A speech bubble with a snowflake, for Blizzard"},
+  {"file": "market", "name": "Market", "group": "WoW Mobile", "color": "teal", "idea": "A coin with the price chart cut through it"},
+  {"file": "logs", "name": "Logs", "group": "WoW Mobile", "color": "red", "idea": "A sword whose edge is the timeline of the fight"},
+  {"file": "blueposts", "name": "Blue Posts", "group": "WoW Mobile", "color": "#2f5896", "idea": "Blizzard's snowflake in a message bubble"},
   {"file": "customart", "name": "Custom Art", "group": "WoW Mobile", "color": "wine", "idea": "A wide brush that paints a phone"},
   {"file": "hud", "name": "Glass HUD", "group": "WoW Mobile", "color": "#216e80", "idea": "You, and the bars beside you"},
   {"file": "layers", "name": "Layers", "group": "WoW Mobile", "color": "green", "idea": "Somebody steps into another world"},
