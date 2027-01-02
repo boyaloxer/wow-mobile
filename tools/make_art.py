@@ -303,7 +303,14 @@ def glyphs():
     for i, (n, f) in enumerate(G):
         c.save(); c.translate(i % 8*64+4, i//8*64+4); c.scale(56/24, 56/24); c.rectangle(-1, -1, 26, 26); c.clip(); c.push_group()
         c.set_source_rgb(1, 1, 1); c.set_line_width(2.1); c.set_line_cap(1); c.set_line_join(1); f(c); c.pop_group_to_source(); c.paint(); c.restore()
-    save(toim(s), "glyphs"); return dict(G), [n for n, _ in G]
+    im = toim(s); names = [n for n, _ in G]
+    for n in ("sims", "character", "saved", "sliders"): # drawn by hand: art/glyphs, white on black in a mask, like the apps' own marks
+        import cairosvg, io, re
+        t = re.search(r"<mask[^>]*>(.*)</mask>", open(os.path.join(ROOT, "art", "glyphs", n + ".svg")).read())[1]
+        m = cairosvg.svg2png(f'<svg xmlns="http://www.w3.org/2000/svg" width="448" height="448" viewBox="-4 -4 104 104"><rect x="-9" y="-9" width="130" height="130"/>{t}</svg>'.encode())
+        a = Image.open(io.BytesIO(m)).convert("L").resize((56, 56), Image.LANCZOS); cell = Image.new("RGBA", a.size, "white"); cell.putalpha(a)
+        i = len(names); im.paste(cell, (i % 8*64+4, i//8*64+4)); names.append(n)
+    save(im, "glyphs"); return dict(G), names
 
 def icon(name, top, bot, draw, root=OUT):
     s, c = surf(128, 128); squircle(c, 1, 1, 126); c.set_source(lin(0, 0, 0, 128, [(0, top), (1, bot)])); c.fill()

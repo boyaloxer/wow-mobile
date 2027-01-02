@@ -214,7 +214,7 @@ Glyphs: `back chevron close check plus gear camera bell moon sun flip timer pale
 and from `Supports(7)` on `search calendar hammer book target flag eye horseshoe cart question exclaim down up`.
 A tab can have a white drawing of your own instead: `{ screen, label, mark = file, marks = true }`.
 
-`Picture` to `GameIcon`, `scroll:Note(text)` (small print), `picture`, `strong` and `big` in rows and the last five glyphs need `WoWMobile:Supports(5)`.
+`Picture` to `GameIcon`, `scroll:Note(text)` (small print), `picture`, `strong` and `big` in rows and the last five glyphs need `WoWMobile:Supports(5)`. The glyphs `sims`, `character`, `saved` and `sliders` need `WoWMobile:Supports(10)`.
 
 What makes a page look finished: a picture on every row of a list, one thing on it that is bigger than the rest, and color only where it means something (a class, up or down, what is chosen).
 

@@ -403,6 +403,10 @@ function UI.Segment(parent, o)
 		labels[i]:SetPoint("CENTER")
 		press(b, function() run(f, "segment", o.set, opt[1]) f:Refresh(true) end)
 	end
+	local wide = 0 -- many words on a narrow phone: all of them a little smaller, so that none touches the next
+	for _, l in ipairs(labels) do wide = math.max(wide, l:GetStringWidth() or 0) end
+	local size = math.max(10, math.floor(13 * ((w - 6) / n - 10) / math.max(wide, 1)))
+	if size < 13 then for _, l in ipairs(labels) do P.SetFont(l, size, "medium") end end
 	f:Refresh()
 	return f
 end

@@ -42,11 +42,15 @@ WoW Mobile comes standard with Settings and Camera, but additional apps can be d
 
 **[Custom Art](https://github.com/boyaloxer/wow-mobile-custom-art)**: your own backgrounds, frames, fonts and buttons
 
+[![Sims](https://raw.githubusercontent.com/boyaloxer/wow-mobile-sims/main/docs/sims.jpg)](https://github.com/boyaloxer/wow-mobile-sims)
+
+**[Sims](https://github.com/boyaloxer/wow-mobile-sims)**: WoWSims in the game: your DPS, other items and enchants, presets. Early, and for rogues only
+
 [![Glass HUD](https://raw.githubusercontent.com/boyaloxer/wow-mobile-hud/main/docs/glass-hud.jpg)](https://github.com/boyaloxer/wow-mobile-hud)
 
 **[Glass HUD](https://github.com/boyaloxer/wow-mobile-hud)**: your frames, minimap, quests, action bars, bags, buffs and chat in the same glass
 
-Real prices, logs, blue posts and your own pictures come through the
+Real prices, logs, blue posts, simulations and your own pictures come through the
 [Charging Dock (WoW Mobile Companion App)](https://github.com/boyaloxer/wow-mobile-charging-dock), a small program for Windows and Mac.
 [Download the latest release](https://github.com/boyaloxer/wow-mobile-charging-dock/releases/latest) (tried on a Mac with Market; the other apps not yet).
 
