@@ -44,7 +44,7 @@ WoW Mobile comes standard with Settings and Camera, but additional apps can be d
 
 [![Sims](https://raw.githubusercontent.com/boyaloxer/wow-mobile-sims/main/docs/sims.jpg)](https://github.com/boyaloxer/wow-mobile-sims)
 
-**[Sims](https://github.com/boyaloxer/wow-mobile-sims)**: WoWSims in the game: your DPS, other items and enchants, presets. Early, and for rogues only
+**[Sims](https://github.com/boyaloxer/wow-mobile-sims)**: WoWSims in the game: your DPS, other items and enchants, presets. Early, for every class WoWSims simulates
 
 [![Glass HUD](https://raw.githubusercontent.com/boyaloxer/wow-mobile-hud/main/docs/glass-hud.jpg)](https://github.com/boyaloxer/wow-mobile-hud)
 
