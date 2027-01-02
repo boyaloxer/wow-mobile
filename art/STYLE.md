@@ -6,13 +6,26 @@ Read this before you draw a new one. It goes for WoW Mobile and its apps, and fo
 
 ## What makes a good one
 
-**One thing everybody knows, with the addon's job hidden inside it.** These three do it best. Hold a new idea next to them:
+**One shape, two meanings. The part that tells you what the addon does is a part the object needs anyway.**
 
-- **Market:** a coin, and the price chart is cut right through the middle of it. Gold and prices in one shape.
-- **Logs:** a sword, and its edge is the timeline of the fight. You see a weapon first, then you notice that the blade is the log.
-- **Blue Posts:** a message bubble with Blizzard's snowflake in it. The bubble says that somebody is talking, the snowflake says who.
+**Logs** is the one to measure against. A sword needs an edge, and here the edge is the timeline of the fight. Neither half is the usual
+symbol for a log, that would be a sheet of paper. The timeline says "log", the sword says "combat", and you put "combat log" together
+yourself.
 
-A picture of what the addon does is not enough; that is where the first ideas for Layers and Summons stopped.
+The test: take the clever part away. Is the object still whole? Then the part was only put on it.
+
+| | | |
+| --- | --- | --- |
+| **Best** | Two ideas that are the same shape | Logs: without the timeline the blade has no edge |
+| **Good** | Two ideas that explain each other | Market: a coin with the price chart cut through it. Blue Posts: a message bubble, and the snowflake says whose |
+| **Fine** | A symbol put on an object | Poison Vendor: a bag with a skull. Literal, but it gets the job done |
+
+Aim for best, settle for fine when nothing better comes up. It has to be recognized first: a clever icon nobody can read is worse than a
+literal one. And it is more than a picture of what the addon does; that is where the first ideas for Layers and Summons stopped.
+
+Twelve more drawn by this rule, for addons that don't exist:
+
+![One shape, two meanings](mockups/two-in-one.png)
 
 ![What works, what doesn't, and how they are made](style-rules.png)
 

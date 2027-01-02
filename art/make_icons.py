@@ -62,7 +62,7 @@ def rules():
         return y
     def put(svg, c, size, x, y): p = tile(svg, c, size); im.paste(p, (round(x), round(y)), p)
     d.text((M, 58), "What makes a good one", font=font("Bold", 64), fill=DARK)
-    T("One thing everybody knows, with the addon's job hidden inside it.", M, 146, 1600, 26)
+    T("One shape, two meanings: the part that tells you what the addon does is a part the object needs anyway.", M, 146, 1600, 26)
     y = 226; H("Like this", y); y += 76
     for n, (f, c, a, b, why) in enumerate(GOOD):
         x = M + n * 568; put(f"svg/{f}.svg", c, 300, x, y)
